@@ -15,3 +15,5 @@ O modelo do plano está em `.docs/RULES.md`, seção 4.
 - **Por fase:** `fase-1-fundacao-plan.md` a `fase-5-evolucao-plan.md` (ordem de execução, marcos, gates e critério de saída).
 - **Início:** `INICIAR-NOVA-SESSAO.md` traz o passo a passo para começar o desenvolvimento.
 - Um plano só vira `pronto para implementar` depois da validação do Advisor e da resolução das perguntas bloqueantes.
+
+- **Estado (2026-12-22):** o plano `0001-plataforma-esqueleto-plan.md` teve as fatias 1 a 7 executadas (a 7 é a documentação). O PR e a prova do CI dependem do responsável; os ADRs 0016 a 0019 aguardam aceite.

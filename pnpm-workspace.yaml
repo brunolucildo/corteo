@@ -1,0 +1,29 @@
+packages:
+  - apps/*
+  - packages/*
+
+engineStrict: true
+
+# Versões recentes (abaixo da idade mínima de release do pnpm) liberadas de propósito.
+minimumReleaseAgeExclude:
+  - '@nestjs/common@12.7.6'
+  - '@nestjs/core@12.7.6'
+  - '@nestjs/platform-express@12.7.6'
+  - '@nestjs/testing@12.7.6'
+  - '@nestjs/swagger@12.2.0'
+
+# Dependências autorizadas a executar scripts de instalação (build nativo).
+allowBuilds:
+  '@swc/core': true
+  # Ignorados de propósito: binários vêm por pacotes opcionais ou o script é dispensável.
+  esbuild: false
+  protobufjs: false
+  ssh2: false
+  cpu-features: false
+  # Telemetria de terceiros (dependência do Swagger UI); dispensável.
+  '@scarf/scarf': false
+
+# openapi-typescript declara typescript ^5; o projeto usa 6 (peer do typescript-eslint). Só gera tipos.
+peerDependencyRules:
+  allowedVersions:
+    openapi-typescript>typescript: '6'

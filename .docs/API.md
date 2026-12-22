@@ -2,7 +2,7 @@
 
 > **Público:** agentes de código e pessoas que vão atuar no projeto.
 > **Fonte de verdade:** este arquivo (alvo); depois, o OpenAPI gerado pela API.
-> **Status:** alvo (projeto novo: nada implementado)
+> **Status:** alvo; implementado até aqui: `GET /v1/saude`, `problem+json`, correlação, CORS e geração do OpenAPI (spec 0001)
 > **Última revisão aprovada por:** Bruno Lucildo em 2026-12-22
 
 ## 1. Estilo e contrato
@@ -11,7 +11,22 @@
 - **OpenAPI gerado** a partir do NestJS e **cliente tipado gerado** para web e mobile (ADR 0011).
 - Identificadores de rotas em **português sem acento** (R7A3), p. ex. `/agendamentos`.
 
-> ⚠ A DEFINIR: ferramenta de geração do cliente tipado — impacto: monorepo e CI — dono: Bruno Lucildo
+**Implementado (premissa não confirmada, ADR 0016):** `@nestjs/swagger` gera o OpenAPI (`pnpm cliente:gerar` produz `apps/api/openapi.json`, **não versionado**) e `openapi-typescript` mais `openapi-fetch` geram o cliente em `packages/cliente-api` (`src/gerado/`, também não versionado). `typecheck`, `build` e `test:e2e` regeneram o cliente. `pnpm verificar:contrato` prova que mudar o contrato quebra a compilação da web. A documentação interativa da API não é exposta nesta spec.
+
+## 1.1 Rotas existentes
+
+| Método e caminho | Resposta | Observação |
+| --- | --- | --- |
+| `GET /v1/saude` | `200` `{ estado: "ok", componentes: { api: "ok", banco: "ok" } }` | `operationId: obterSaude`; sem autenticação |
+| `GET /v1/saude` com banco fora | `503` `application/problem+json` com `componentes: { api: "ok", banco: "indisponivel" }` | a API sobe sem banco e consulta com timeout curto (2 s) |
+
+O prefixo global `v1` é aplicado a todas as rotas; a rota sem prefixo (`/saude`) devolve 404.
+
+## 1.2 Erros, correlação e CORS (premissa não confirmada, ADR 0017)
+
+- **Erro:** `application/problem+json` com `type` (`about:blank`), `title`, `status`, `detail`, `instance` (sem query string) e `correlationId`; no 503, também `componentes`. Erros 5xx não expõem mensagem nem stack.
+- **Correlação:** `X-Correlation-Id` aceito se casar `^[A-Za-z0-9._-]{8,64}$`, senão a API gera um UUID; sempre devolvido no cabeçalho da resposta e no `correlationId`.
+- **CORS:** apenas a origem da variável `WEB_ORIGEM`, métodos `GET` e `HEAD`; sem a variável, nenhum cabeçalho CORS é enviado.
 
 ## 2. Autenticação
 
@@ -45,6 +60,8 @@ Autenticação própria: token de acesso curto e refresh com rotação, com sess
 | Item | Estado | Origem | Impacto | Dono (se pendente) |
 | --- | --- | --- | --- | --- |
 | REST, OpenAPI gerado, cliente tipado gerado | decidido | contexto §6 e R4c, 2026-12-22 | contratos | — |
+| Ferramentas do contrato: `@nestjs/swagger`, `openapi-typescript`, `openapi-fetch`; arquivos gerados não versionados | premissa não confirmada (ADR 0016 e 0018) | spec 0001 | monorepo e CI | Bruno Lucildo |
+| Detalhes do `problem+json` (`about:blank`, `correlationId`, `componentes` no 503), `X-Correlation-Id` e CORS por `WEB_ORIGEM` | premissa não confirmada (ADR 0017) | spec 0001 | contratos | Bruno Lucildo |
 | Rotas em português sem acento | decidido | R7A3, 2026-12-22 | nomes | — |
 | SSE para tempo real | decidido | R5A, 2026-12-22 | agenda | — |
 | Identificação da barbearia na requisição: cabeçalho `X-Barbearia` | decidido | quiz da Fase 1, 2026-12-22 | rotas e RLS | — |

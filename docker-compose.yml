@@ -1,0 +1,23 @@
+# Banco de desenvolvimento local. Os testes de integração NÃO usam este banco:
+# cada teste sobe o próprio contêiner (testcontainers).
+services:
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-corteo}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env (veja .env.example)}
+      POSTGRES_DB: ${POSTGRES_DB:-corteo}
+    ports:
+      # Porta do host diferente da padrão (5432) para não colidir com um PostgreSQL local.
+      - '127.0.0.1:${POSTGRES_PORTA:-54329}:5432'
+    volumes:
+      - corteo_pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  corteo_pgdata:
