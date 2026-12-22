@@ -79,7 +79,7 @@
 - Proteção contra agendamentos simultâneos conflitantes garantida pelo banco (ADR 0009).
 - O cliente **solicita** reagendamento; o cancelamento é direto.
 
-> ⚠ A DEFINIR: antecedência mínima para cancelar e quem aprova a solicitação de reagendamento — impacto: fluxo de cancelamento e status — dono: Bruno Lucildo
+> **Decidido (2026-12-22, Fase 2):** o cliente cancela até **2 horas antes** do horário (o administrador cancela a qualquer momento antes do atendimento); a solicitação de reagendamento é **aprovada ou recusada pelo administrador**. Um agendamento **nasce Agendado**, o barbeiro ou o administrador o confirma, e "qualquer profissional" escolhe quem tem **menos atendimentos no dia** (empate pela ordem de cadastro). O intervalo dos horários de início é **configurado por serviço**.
 
 ### 6.2 Serviços e profissionais
 
@@ -136,6 +136,6 @@ Ver as marcas `A DEFINIR` acima e a seção "Decisões e premissas". Pendências
 | Uma assinatura ativa por vez por cliente na mesma barbearia | decidido | R8, 2026-12-22 | modelo de assinatura | — |
 | Critério de sucesso do portfolio | A DEFINIR | R1 | definição de pronto | Bruno Lucildo |
 | Significado de "app básico" | A DEFINIR | R8 | escopo mobile | Bruno Lucildo |
-| Regras de cancelamento e reagendamento | A DEFINIR | contexto §4.1 | fluxo de agenda | Bruno Lucildo |
+| Cancelamento até 2 horas antes; reagendamento aprovado pelo administrador; status inicial Agendado; "qualquer profissional" por menor carga; intervalo de início por serviço | decidido | quiz da Fase 2, 2026-12-22 | fluxo de agenda | — |
 | Detalhes de créditos de plano e de rateio de comissão | A DEFINIR | contexto §5.3 e R2 | cálculo financeiro | Bruno Lucildo |
 | Registro manual de pagamento vale para mensalidades; app não processa serviço avulso | decidido | confirmação G4, 2026-12-22 | escopo de `pagamentos` | — |

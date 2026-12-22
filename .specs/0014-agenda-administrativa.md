@@ -1,0 +1,132 @@
+# 0014 — Agenda administrativa (web)
+
+> Spec executável. Preencha todas as seções; `TODO` é lacuna, não requisito.
+> Use `create-spec` para criar, `refine-spec` para auditar e `implement-me` para executar.
+
+- **Status:** rascunho
+- **Slug:** agenda-administrativa
+- **Data:** 2026-12-22
+- **Atualizado em:** 2026-12-22
+- **Owner:** Bruno Lucildo
+- **Relacionados:** `.plans/fase-2-agendamentos-breakdown.md`; depende de 0011, 0012 e 0013; `.docs/BUSINESS.md` §6.1, `DESIGN.md`; specs 0007, 0008 e 0009 (Fase 1)
+
+## 1. Escopo
+
+### Dentro do escopo
+
+- Agenda do administrador na web, nas visões **dia**, **semana** e **mês**, geral e por profissional.
+- **Criação manual** de agendamento (cliente cadastrado, serviços, profissional ou qualquer, horário entre os disponíveis).
+- **Edição** (serviços, profissional, horário e observações), **cancelamento** e **troca de profissional**.
+- Filtros por profissional, serviço e status.
+- Atalho para criar **bloqueio** de período usando a regra da 0008.
+- **Histórico de agendamentos e atendimentos** nos detalhes do cliente (0009) e do profissional (0007).
+- Atualização ao vivo pelo fluxo da 0013; identificação de conflitos.
+
+### Fora do escopo
+
+- Modelo, restrição de exclusão e cancelamento na API → 0011; horários disponíveis → 0012.
+- Aprovação de reagendamento solicitado pelo cliente → 0017.
+- Mudança de status do atendimento (Confirmado, Em atendimento, Concluído, Cliente ausente) → 0019.
+- Dashboard com indicadores → backlog.
+- Exportação e relatórios → backlog.
+- Agenda do barbeiro no app → 0018.
+
+## 2. Contexto
+
+O administrador tem acesso à agenda completa da barbearia (`contexto §3.7`). Esta spec monta as telas sobre o núcleo (0011), a disponibilidade (0012) e o tempo real (0013). O administrador **não tem o limite de 7 dias** do cliente e cancela a qualquer momento antes do atendimento. O conflito de horário é decidido pelo banco; a tela só exibe o resultado.
+
+Decisões compartilhadas: o fuso é o da barbearia; auditoria dos agendamentos feitos pelo administrador; dados pessoais fora de logs; estados vazio, carregando e erro em toda tela.
+
+## 3. Necessidade de negócio
+
+| Item | Descrição |
+| --- | --- |
+| Usuário/papel afetado | Administrador |
+| Decisão ou ação que muda | O administrador enxerga e opera toda a agenda sem planilhas nem mensagens |
+| Resultado esperado | Criar, ajustar e cancelar atendimentos rápido, vendo conflitos e disponibilidade |
+| Métrica de sucesso | O administrador cria e cancela um agendamento pela web e outra sessão vê a mudança ao vivo |
+
+## 4. Requisitos
+
+| ID | Requisito | Prioridade | Critério de aceite |
+| --- | --- | --- | --- |
+| R1 | A agenda tem visões dia, semana e mês, com navegação entre datas, no fuso da barbearia | Must | Given a visão semanal, When avança uma semana, Then mostra os agendamentos da semana seguinte |
+| R2 | A agenda pode ser geral ou de um profissional, com filtros por profissional, serviço e status | Must | Given o filtro por profissional e status, When aplica, Then mostra só os que atendem aos dois |
+| R3 | A agenda exibe jornada, intervalos, folgas, férias, ausências e bloqueios do profissional, diferenciando ocupado, livre e indisponível | Must | Given um bloqueio, When abre o dia, Then ele aparece como indisponível |
+| R4 | O administrador cria agendamento escolhendo cliente cadastrado (0009), serviços, profissional ou "qualquer" e um horário entre os disponíveis | Must | Given os campos válidos, When confirma, Then o agendamento é criado com status Agendado e aparece na agenda |
+| R5 | Conflito de horário recusado pelo servidor aparece com mensagem clara e a lista de horários é recarregada | Must | Given um horário ocupado por outra sessão, When confirma, Then vê "horário indisponível" e a lista atualizada |
+| R6 | O administrador edita serviços, profissional, horário e observações enquanto o atendimento não começou; itens novos usam os valores vigentes e itens mantidos conservam o valor original | Must | Given um item mantido e um novo, When salva, Then o primeiro mantém o preço original e o segundo usa o atual |
+| R7 | O administrador cancela um agendamento antes do atendimento, com motivo opcional, e o horário é liberado | Must | Given um Agendado, When cancela, Then o status vira Cancelado e o horário volta a ser oferecido |
+| R8 | O administrador troca o profissional de um agendamento escolhendo entre os livres que executam os serviços | Must | Given um profissional livre, When troca, Then o agendamento muda de profissional sem conflito |
+| R9 | Atalho para criar um bloqueio de período na agenda, usando a regra e os endpoints da 0008 | Should | Given a agenda do dia, When cria o bloqueio, Then ele aparece e remove os horários oferecidos |
+| R10 | O detalhe do cliente (0009) e o do profissional (0007) mostram histórico de agendamentos e atendimentos com paginação | Must | Given um cliente com agendamentos, When abre o detalhe, Then vê o histórico paginado e ordenado do mais recente |
+| R11 | A agenda se atualiza ao vivo pelo fluxo da 0013, com reconsulta ao reconectar | Must | Given duas sessões, When uma cria um agendamento, Then a outra o vê sem recarregar |
+| R12 | Somente administradores acessam as telas e os endpoints de criação, edição e cancelamento administrativos | Must | Given um barbeiro, When chama a edição, Then recebe 403 |
+| R13 | Estados vazio, carregando e erro em todas as telas; acessibilidade AA (foco visível, rótulos, teclado) | Should | Given um dia sem agendamentos, When abre, Then vê o estado vazio com ação de criar |
+
+## 5. Fluxos e estados
+
+- **Caminho feliz:** abrir a agenda → escolher visão e filtros → criar, editar ou cancelar → ver a mudança refletida.
+- **Vazio:** dia ou semana sem agendamentos mostra estado vazio com ação "Novo agendamento".
+- **Carregando:** esqueleto da grade; botões bloqueados durante envio.
+- **Erro:** conflito (409), regra violada (422), perda do fluxo ao vivo, falha de rede com "Tentar novamente".
+- **Sucesso parcial:** edição que troca profissional e horário falha por inteiro se qualquer parte conflitar.
+- **Cancelamento/retry:** fechar o formulário descarta alterações, com aviso se houver mudanças não salvas.
+
+## 6. Acceptance Criteria
+
+- [ ] Given um administrador, When cria um agendamento com "qualquer profissional", Then vê quem foi atribuído.
+- [ ] Given duas sessões, When uma cria e a outra tenta o mesmo horário, Then a segunda recebe a mensagem de conflito.
+- [ ] Given um agendamento com preço alterado no serviço, When o administrador edita só as observações, Then o preço original se mantém.
+- [ ] Given a troca de profissional, When o novo profissional tem conflito, Then é recusada com mensagem clara.
+- [ ] Given o detalhe do cliente, When abre, Then mostra o histórico dos seus agendamentos.
+- [ ] Given um barbeiro, When tenta abrir a agenda administrativa, Then é recusado.
+- [ ] Given o E2E (Playwright), When roda, Then cobre criar, editar, cancelar, trocar profissional e atualização ao vivo.
+
+## 7. O que fazer
+
+1. Criar as telas de agenda (dia, semana e mês), filtros e o painel lateral de detalhe.
+2. Criar o formulário de agendamento com busca de cliente, serviços e escolha de horário pela consulta da 0012.
+3. Implementar edição, cancelamento e troca de profissional pelos endpoints do núcleo, estendendo a API quando preciso (edição e troca) e atualizando `API.md`.
+4. Integrar o fluxo ao vivo da 0013 e o atalho de bloqueio da 0008.
+5. Acrescentar o histórico aos detalhes do cliente e do profissional.
+6. Escrever testes de integração e E2E.
+
+## 8. O que não fazer
+
+- Não decidir conflito na interface: a decisão é do servidor.
+- Não implementar mudança de status do atendimento (0019) nem decisão de reagendamento (0017).
+- Não expor dados pessoais além do necessário em listagens e em logs.
+- Não criar dashboard.
+
+## 9. Riscos e dependências
+
+| Tipo | Descrição | Mitigação |
+| --- | --- | --- |
+| Dependência | 0011, 0012 e 0013 | Executar depois delas |
+| Risco | Tela de agenda grande demais para uma execução | Entregar primeiro a visão do dia e a criação, depois semana, mês e filtros dentro da mesma spec; se passar, devolver ao `breakdown-specs` |
+| Risco | Edição concorrente do mesmo agendamento | Resposta de conflito e reconsulta; sem lock otimista na tela |
+| Risco | Spec com muitos requisitos Must | Mantida por compartilhar a tela, o contrato e o risco; reavaliar no refinamento |
+
+## 10. Resultado
+
+- **Comando/verificação:** testes de integração e E2E Playwright (web e API).
+- **Evidência esperada:** testes verdes cobrindo criar, editar, cancelar, trocar profissional, filtros e ao vivo.
+- **Comportamento observável:** o administrador opera a agenda inteira pela web e vê mudanças de outras sessões sem recarregar.
+
+## 11. Perguntas abertas e premissas
+
+| Pergunta/Premissa | Impacto | Bloqueante? | Quem decide |
+| --- | --- | --- | --- |
+| Decidido (2026-12-22): o administrador edita agendamento Agendado ou Confirmado até o início do atendimento | regras de edição | — | Bruno Lucildo |
+| Decidido (2026-12-22): o administrador cria agendamento a qualquer data futura, nunca no passado | agenda | — | Bruno Lucildo |
+| Decidido (2026-12-22): a visão mensal mostra a contagem de agendamentos por dia e clicar abre o dia | design | — | Bruno Lucildo |
+| Direção visual e tokens (A DEFINIR em `DESIGN.md`) | aparência | Não (design system neutro) | Bruno Lucildo |
+
+## 12. Refinamento
+
+| Data | O que mudou | Motivo |
+| --- | --- | --- |
+| 2026-12-22 | Criada em rascunho | `breakdown-specs` da Fase 2 |
+| 2026-12-22 | Decisões do quiz de 2026-12-22 aplicadas (premissas aceitas e garantia de entrega dos eventos) | Quiz da Fase 2 |
+| 2026-12-22 | Visão mensal decidida: contagem por dia | Quiz das pendências não bloqueantes |
