@@ -2,7 +2,7 @@
 
 > **Público:** agentes de código e pessoas que vão atuar no projeto.
 > **Fonte de verdade:** este arquivo (alvo); depois, os testes do repositório.
-> **Status:** alvo (projeto novo: nada implementado)
+> **Status:** alvo; executor e convenções do esqueleto implementados (spec 0001) como premissa não confirmada (ADR 0016)
 > **Última revisão aprovada por:** Bruno Lucildo em 2026-12-22
 
 ## 1. Princípio
@@ -30,11 +30,26 @@ Quanto mais alto o teste, mais componentes reais. Banco, RLS e restrição de ex
 ## 4. Como o ambiente de teste é montado
 
 - Fakes versus reais: banco **real**. Gateway (Mercado Pago), e-mail (Resend), Supabase Storage e Expo Push: **A DEFINIR** (fake, sandbox ou dublê).
-- Relógio e fuso: regras de agenda dependem de data e hora; o relógio deve ser injetável nos testes (a definir na spec do esqueleto).
-- Dados: nunca dados reais de pessoas (`RULES.md`).
+- Dados: nunca dados reais de pessoas (`RULES.md`); os testes usam valores sentinela fictícios.
 
-> ⚠ A DEFINIR: executor de testes (unitário, integração e componente) — impacto: scripts e CI — dono: Bruno Lucildo
-> ⚠ A DEFINIR: como subir o contêiner do banco nos testes e como rodar as migrations — impacto: tempo e confiabilidade da suíte — dono: Bruno Lucildo
+### 4.1 Executor e convenções (implementado)
+
+- **Executor:** Vitest 5 com `unplugin-swc` (para os metadados de decorators do NestJS), em `apps/api` (`vitest.config.ts` e `vitest.integration.config.ts`). A web e o mobile ainda não têm testes de componente.
+- **Nomes:** `*.spec.ts` roda sem Docker (`pnpm test`), inclusive os testes de app com `@nestjs/testing` e `supertest` (`*.app.spec.ts`). `*.integration.spec.ts` **exige Docker** e só roda em `pnpm test:integration`. Os arquivos ficam ao lado do código testado.
+- **Banco nos testes de integração:** `testcontainers` / `@testcontainers/postgresql` sobem um contêiner **próprio** `postgres:18-alpine` por arquivo, aplicam as migrations (migrator do `drizzle-orm`) e o derrubam ao final; o banco do `docker-compose.yml` não é usado (ADR 0019). Timeouts: 60 s por teste e 120 s por hook; arquivos em série.
+- **E2E:** Playwright (chromium) em `e2e/api` e `e2e/web`, configuração em `playwright.config.ts`. Portas fixas em `e2e/portas.ts` (API 3100, API com banco fora 3101, porta sem servidor 3102, web 3200). Pré-requisito: `pnpm db:up` e migrations aplicadas; `pnpm test:e2e` faz o build antes (a URL da API é embutida no build da web).
+- **Contrato:** `pnpm verificar:contrato` altera o OpenAPI, regenera o cliente e exige que o typecheck da web falhe; depois restaura e exige que passe. Responde ao item da seção 6.
+
+### 4.2 Relógio injetável (porta `Relogio`) — definido aqui, a implementar na spec 0003
+
+As regras de agenda dependem de data e hora; nenhum código de negócio deve chamar `Date.now()` ou `new Date()` diretamente. Contrato proposto (premissa não confirmada; **ainda não existe no código**, a spec 0003 o implementa):
+
+- Porta `Relogio` na camada `domain` (ou `shared`), com um único método `agora(): Date` (instante UTC).
+- Implementação de produção `RelogioSistema` em `infrastructure`, injetada pelo NestJS.
+- Implementação de teste `RelogioFixo` (instante fixo, avançável), usada nos testes unitários e de integração.
+- O fuso da barbearia é aplicado por quem consome o instante, nunca pelo relógio (datas em UTC, `ARCHITECTURE.md` §6).
+
+> ⚠ A DEFINIR: dublês de Mercado Pago, e-mail, Supabase Storage e Expo Push (fake, sandbox ou dublê) — impacto: specs de integração — dono: Bruno Lucildo
 
 ## 5. Testes que o projeto exige por decisão
 
@@ -48,7 +63,7 @@ Esses testes são obrigatórios na suíte, mas **não** são gate de merge (`QA.
 
 ## 6. Testes de contrato
 
-> ⚠ A DEFINIR: como verificar que o cliente gerado e o OpenAPI continuam coerentes com a API — impacto: web e mobile — dono: Bruno Lucildo
+O OpenAPI é gerado do código (`@nestjs/swagger`) e o cliente tipado é gerado dele (`openapi-typescript` e `openapi-fetch`); a coerência é provada por `pnpm verificar:contrato` (§4.1) e pelo teste `openapi.app.spec.ts`, que confere os códigos 200 e 503 de `/v1/saude`. Quando houver o app mobile, repetir a prova para ele.
 
 ## 7. Como escrever um teste novo
 
@@ -68,4 +83,7 @@ Esses testes são obrigatórios na suíte, mas **não** são gate de merge (`QA.
 | Cobertura numérica em `domain` e `application` | decidido (valor A DEFINIR) | R5A | gate | Bruno Lucildo |
 | Sem exclusões de teste | decidido | R5A | cobertura | — |
 | Testes obrigatórios de isolamento, de agenda e de idempotência | decidido | G4 do bloco 2, 2026-12-22 | qualidade | — |
-| Executor de testes e dublês de integrações | A DEFINIR | R5A | scripts | Bruno Lucildo |
+| Executor Vitest + unplugin-swc, testcontainers, convenção `*.integration.spec.ts`, Playwright com portas fixas | premissa não confirmada (ADR 0016 e 0019) | spec 0001 | scripts | Bruno Lucildo |
+| Porta `Relogio` (`agora()`, `RelogioSistema`, `RelogioFixo`) | premissa não confirmada; a implementar na spec 0003 | plano da spec 0001 | testes de agenda | Bruno Lucildo |
+| Verificação do contrato (`verificar:contrato`) | premissa não confirmada (ADR 0018) | spec 0001 | web e mobile | Bruno Lucildo |
+| Dublês de integrações (gateway, e-mail, arquivos, push) | A DEFINIR | R5A | specs de integração | Bruno Lucildo |

@@ -17,3 +17,9 @@ coverage/
 # Artefatos do E2E com Playwright
 playwright-report/
 test-results/
+
+# Gerados (OpenAPI e cliente tipado): não versionar, regenerar com pnpm cliente:gerar
+apps/api/openapi.json
+packages/cliente-api/src/gerado/
+next-env.d.ts
+*.tsbuildinfo

@@ -1,0 +1,32 @@
+import { Global, Inject, Module, type OnModuleDestroy } from '@nestjs/common';
+import { criarConexaoBanco, type ConexaoBanco } from './banco.js';
+import { SondaBanco, SondaBancoPostgres } from './sonda-banco.js';
+
+const CONEXAO_BANCO = Symbol('CONEXAO_BANCO');
+
+@Global()
+@Module({
+  providers: [
+    {
+      provide: CONEXAO_BANCO,
+      useFactory: (): ConexaoBanco | undefined => {
+        const url = process.env['DATABASE_URL'];
+        return url ? criarConexaoBanco(url) : undefined;
+      },
+    },
+    {
+      provide: SondaBanco,
+      useFactory: (conexao: ConexaoBanco | undefined): SondaBanco =>
+        new SondaBancoPostgres(conexao?.banco),
+      inject: [CONEXAO_BANCO],
+    },
+  ],
+  exports: [SondaBanco],
+})
+export class BancoModule implements OnModuleDestroy {
+  constructor(@Inject(CONEXAO_BANCO) private readonly conexao: ConexaoBanco | undefined) {}
+
+  async onModuleDestroy(): Promise<void> {
+    await this.conexao?.pool.end();
+  }
+}

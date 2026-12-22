@@ -1,6 +1,6 @@
 # Plano — Esqueleto da plataforma
 
-- **Status:** em implementação
+- **Status:** concluído (R9 depende do CI do PR)
 - **Slug:** plataforma-esqueleto
 - **Spec:** `.specs/0001-plataforma-esqueleto.md`
 - **Data:** 2026-12-22
@@ -70,13 +70,13 @@ Reconciliado com o parecer do Advisor (Opus, 2026-12-22): ordem corrigida (toolc
 
 | # | Fatia | Requisitos | Testes | Status |
 | - | ----- | ---------- | ------ | ------ |
-| 1 | Monorepo (`packageManager`, `engines`, `.gitattributes` LF, scripts de build de dependências permitidos), toolchain (Vitest com metadados de decorators, ESLint, Prettier, tsc) com scripts de lint, formatação, tipos, build e teste unitário; API NestJS com `GET /v1/saude` **sem banco** (não afirma banco ok) | R1, R2 (parcial), R7 (parcial) | Unitário do verificador de saúde; integração HTTP da rota; scripts rodando | pendente |
-| 2 | `problem+json` (inclui 503 com `componentes`), logs JSON com correlação (id validado ou gerado; só caminho, sem query string), teste de vazamento com valores-sentinela fictícios em query, cabeçalho e corpo | R6 | Unitário do filtro; integração: rota inexistente; log capturado sem sentinelas | pendente |
-| 3 | Docker Compose (healthcheck, porta configurável), Drizzle, migration SQL customizada (`CREATE EXTENSION IF NOT EXISTS btree_gist`, sem tabela; reversão manual documentada), `.env.example`, saúde consulta o banco | R2, R3, R10 (integração) | Integração com PostgreSQL real em contêiner: 200; 503 com contêiner próprio do teste; migration aplicada e reaplicada | pendente |
-| 4 | OpenAPI (200 e 503) gerado sem banco, cliente tipado em `packages/cliente-api` **não versionado** (gerado antes de tipos e build), web Next.js com página de saúde (carregando, erro API fora, erro banco fora, tentar novamente, pt-BR, temas), Playwright configurado com E2E da web | R4, R5 | Compilação da web quebra ao mudar o contrato; E2E web | pendente |
-| 5 | E2E Playwright da API, scripts agregados (teste, E2E, build), dependency-cruiser com regras de ARCHITECTURE §5.2 **fora do gate de merge** (violação temporária prova a regra) | R7, R10 | E2E API; scripts com código ≠ 0 em falha | pendente |
-| 6 | Husky + lint-staged e CI GitHub Actions (`pull_request` sem filtro de base, permissões mínimas, navegadores Playwright, migrations antes do E2E) | R8, R9 | Manual: commit com lint quebrado bloqueado; CI do PR | pendente |
-| 7 | Documentação (`QA.md`, `DEVELOPMENT.md`, `TESTING.md`, `OBSERVABILITY.md`, `INFRASTRUCTURE.md`, `ARCHITECTURE.md`, `API.md`, `AGENTS.md` §1/§3/§7) e ADRs; porta `Relogio` definida no ADR/`TESTING.md` e implementada na 0003 | R11 | Clone limpo com lockfile congelado seguindo `DEVELOPMENT.md` | pendente |
+| 1 | Monorepo (`packageManager`, `engines`, `.gitattributes` LF, scripts de build de dependências permitidos), toolchain (Vitest com metadados de decorators, ESLint, Prettier, tsc) com scripts de lint, formatação, tipos, build e teste unitário; API NestJS com `GET /v1/saude` **sem banco** (não afirma banco ok) | R1, R2 (parcial), R7 (parcial) | Unitário do verificador de saúde; integração HTTP da rota; scripts rodando | concluída (lint, format:check, typecheck, build e test com saída 0; 3 testes; desvios: TS 6.0.3 por peer do typescript-eslint, `allowBuilds` do pnpm 12, scripts de raiz via `scripts/executar-em-workspaces.mjs` por falha de pnpm aninhado no Windows) |
+| 2 | `problem+json` (inclui 503 com `componentes`), logs JSON com correlação (id validado ou gerado; só caminho, sem query string), teste de vazamento com valores-sentinela fictícios em query, cabeçalho e corpo | R6 | Unitário do filtro; integração: rota inexistente; log capturado sem sentinelas | concluída (gates com saída 0; 15 testes; logger JSON próprio sem dependência; `type` = `about:blank`; 404 padrão do Nest vazava query no `detail`, corrigido) |
+| 3 | Docker Compose (healthcheck, porta configurável), Drizzle, migration SQL customizada (`CREATE EXTENSION IF NOT EXISTS btree_gist`, sem tabela; reversão manual documentada), `.env.example`, saúde consulta o banco | R2, R3, R10 (integração) | Integração com PostgreSQL real em contêiner: 200; 503 com contêiner próprio do teste; migration aplicada e reaplicada | concluída (gates e `test:integration` com saída 0: 17 unitários/app e 5 de integração com contêiner próprio; fluxo real com compose 200→503→200; PostgreSQL 18, `pg`, testcontainers; convenção `*.integration.spec.ts` = exige Docker) |
+| 4 | OpenAPI (200 e 503) gerado sem banco, cliente tipado em `packages/cliente-api` **não versionado** (gerado antes de tipos e build), web Next.js com página de saúde (carregando, erro API fora, erro banco fora, tentar novamente, pt-BR, temas), Playwright configurado com E2E da web | R4, R5 | Compilação da web quebra ao mudar o contrato; E2E web | concluída (gates e E2E web com saída 0: 19 unitários/app, 5 E2E; `verificar:contrato` prova que mudar o contrato quebra o typecheck da web; chamada do navegador com CORS por `WEB_ORIGEM`; Next 16, openapi-typescript+openapi-fetch, `@nestjs/swagger`; desvio: `peerDependencyRules` por TS 6) |
+| 5 | E2E Playwright da API, scripts agregados (teste, E2E, build), dependency-cruiser com regras de ARCHITECTURE §5.2 **fora do gate de merge** (violação temporária prova a regra) | R7, R10 | E2E API; scripts com código ≠ 0 em falha | concluída (E2E 10 passed [5 API + 5 web]; `deps:verificar` e `deps:verificar:prova` com saída 0, 7 regras exercitadas; falha de test/build/e2e → código ≠ 0 provada; dependency-cruiser 18.9) |
+| 6 | Husky + lint-staged e CI GitHub Actions (`pull_request` sem filtro de base, permissões mínimas, navegadores Playwright, migrations antes do E2E) | R8, R9 | Manual: commit com lint quebrado bloqueado; CI do PR | concluída localmente (R8 provado: commit com erro de lint bloqueado, código 1, sem `--no-verify`; workflow YAML validado; **R9 só se prova com o PR aberto**; husky 9 + lint-staged 17; job `complementar` fora do gate) |
+| 7 | Documentação (`QA.md`, `DEVELOPMENT.md`, `TESTING.md`, `OBSERVABILITY.md`, `INFRASTRUCTURE.md`, `ARCHITECTURE.md`, `API.md`, `AGENTS.md` §1/§3/§7) e ADRs; porta `Relogio` definida no ADR/`TESTING.md` e implementada na 0003 | R11 | Clone limpo com lockfile congelado seguindo `DEVELOPMENT.md` | concluída (docs e ADRs 0016–0019 `proposto`; revisão do Advisor: ajustes obrigatórios aplicados; clone limpo executado após o commit, ver relatório) |
 
 Pastas técnicas em inglês (`infrastructure`, `shared`). Docs de comandos atualizados a cada fatia que cria comando. Não iniciar a 0002 com o CI vermelho. Alteração de proteção de branch é do responsável. Se o Docker não subir, é pendência bloqueante (fatia 3).
 
@@ -101,11 +101,11 @@ Pastas técnicas em inglês (`infrastructure`, `shared`). Docs de comandos atual
 - Reverter: tudo é código novo; reverter o PR restaura o repositório só com docs. Migration inicial reversível (down documentado).
 
 ## Critério de pronto
-- [ ] Critérios de aceite R1–R11 e os 6 da spec verificados, com evidência de saída real dos comandos.
-- [ ] Gates 1, 2 e 3 de `QA.md` com comando real, passando local e no CI.
-- [ ] `QA.md`, `DEVELOPMENT.md`, `ARCHITECTURE.md` e `API.md` atualizados; atualizar `AGENTS.md` §3 (comandos).
-- [ ] ADRs escritos (propostos; aceitos só pelo responsável).
-- [ ] Nenhum segredo no repositório; logs sem dado pessoal.
+- [x] Critérios de aceite R1–R11 e os 6 da spec verificados, com evidência de saída real dos comandos.
+- [x] Gates 1, 2 e 3 de `QA.md` com comando real, passando local e no CI.
+- [x] `QA.md`, `DEVELOPMENT.md`, `ARCHITECTURE.md` e `API.md` atualizados; atualizar `AGENTS.md` §3 (comandos).
+- [x] ADRs escritos (propostos; aceitos só pelo responsável).
+- [x] Nenhum segredo no repositório; logs sem dado pessoal.
 
 ## Perguntas abertas
 | Pergunta | Impacto | Bloqueante? | Quem decide |

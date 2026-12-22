@@ -2,10 +2,51 @@
 
 > **Público:** agentes de código e pessoas que vão atuar no projeto.
 > **Fonte de verdade:** este arquivo.
-> **Status:** alvo (projeto novo: nada implementado)
+> **Status:** esqueleto implementado (spec 0001); estrutura e comandos executados em 2026-12-22
 > **Última revisão aprovada por:** Bruno Lucildo em 2026-12-22
 
-> Não há comandos, scripts ou arquivos de configuração ainda. Esta seção será preenchida quando o esqueleto do projeto existir. Nenhum comando abaixo foi executado.
+## 0. Instalação e subida (passo a passo)
+
+Pré-requisitos e versões: `QA.md` §2 (Node 24.20.0, pnpm 12.18.0, Docker 29.10.1). Ferramentas e versões são **premissas não confirmadas** (ADRs 0016 a 0019, `proposto`).
+
+1. `pnpm install` (no CI: `pnpm install --frozen-lockfile`). O `prepare` instala os hooks do Husky.
+2. Crie o `.env` a partir do modelo e troque os placeholders (`POSTGRES_PASSWORD` e a senha dentro de `DATABASE_URL`, que devem coincidir). O `.env` é ignorado pelo Git: nunca o commite.
+   - Bash: `cp .env.example .env`; PowerShell: `Copy-Item .env.example .env`.
+3. `pnpm db:up` sobe o PostgreSQL 18 (Docker Compose) e espera ficar saudável; `pnpm db:down` o derruba (o volume `corteo_pgdata` permanece).
+4. `pnpm db:migrate` aplica as migrations (drizzle-kit) no banco do `DATABASE_URL`.
+5. API: `pnpm --filter @corteo/api run build` e depois `pnpm --filter @corteo/api run start` (lê `PORT`, `WEB_ORIGEM` e `DATABASE_URL` do `.env` da raiz; porta padrão 3000). Teste: `GET http://localhost:3000/v1/saude`.
+6. Web: `pnpm --filter @corteo/web run dev` (porta 3001). O Next **não** lê o `.env` da raiz; a URL da API vem de `NEXT_PUBLIC_API_URL` do ambiente do processo e, se ausente, é `http://localhost:3000`.
+7. Antes de abrir PR, rode os gates de `QA.md` §3.
+
+Se a API subir sem banco, ela responde, mas `GET /v1/saude` devolve 503 (comportamento esperado).
+
+## 0.1 Estrutura real do monorepo
+
+```
+apps/
+  api/                NestJS (@corteo/api), ESM
+    src/
+      main.ts, app.module.ts
+      modules/        vazio até a spec 0003 (nove módulos de ARCHITECTURE §5.1)
+      saude/          GET /v1/saude (fora dos nove módulos)
+      shared/         logger JSON, correlação, filtro problem+json, configurar-app
+      infrastructure/ conexão com o banco (Drizzle + pg), sonda de saúde, esquema/ (vazio)
+      openapi/        geração do openapi.json (não versionado)
+    drizzle/          migrations SQL e REVERSAO.md
+  web/                Next.js (@corteo/web); app/ e componentes/
+packages/
+  cliente-api/        cliente tipado gerado do OpenAPI (src/gerado/ não versionado)
+e2e/                  Playwright (api/ e web/); playwright.config.ts na raiz
+scripts/              *.mjs usados pelos scripts da raiz
+docker-compose.yml    PostgreSQL 18 de desenvolvimento
+.github/workflows/    ci.yml
+```
+
+`apps/mobile` ainda não existe (Fase 4). Organização: ADR 0018.
+
+**Windows.** Os scripts de raiz que percorrem os workspaces (`lint`, `typecheck`, `build`, `test`, `db:migrate` etc.) chamam `scripts/*.mjs`, que executam o mesmo pnpm que iniciou o processo, sem shell. Isso evita a falha de `pnpm` aninhado no Windows com pnpm instalado via npm. Execute sempre por `pnpm <script>`, nunca `node scripts/...` direto.
+
+**Pastas técnicas em inglês** (`shared`, `infrastructure`, `modules`, `domain`, `application`, `presentation`); nomes de negócio, arquivos e identificadores em português sem acento.
 
 ## 1. Princípios
 
@@ -40,19 +81,24 @@ Somente o que foi aprovado:
 - **Commits:** Conventional Commits; escopos aprovados: `identidade-acesso`, `clientes`, `profissionais`, `servicos`, `agendamentos`, `assinaturas`, `pagamentos`, `financeiro`, `notificacoes`, `web`, `mobile`, `api`, `docs`, `infra`.
 - **Hooks:** Husky com lint-staged; gate de commit = lint e formatação.
 
-> ⚠ A DEFINIR: regras de lint e formatação, estilo de nomes de arquivos, estrutura de pastas de `web` e `mobile` — impacto: consistência — dono: Bruno Lucildo
+- **Lint e formatação:** ESLint 10 (flat config em `eslint.config.js`) e Prettier (`.prettierrc.json`); lint-staged no commit (`lint-staged.config.mjs`: ESLint sem `--fix` com zero avisos, Prettier com `--write`). Premissa não confirmada (ADR 0016).
+- **Nomes de arquivos:** `kebab-case` em português sem acento, sufixos `.controller.ts`, `.module.ts`, `.dto.ts`, `.spec.ts` e `.integration.spec.ts` (observado no código; sem regra formal).
+
+> ⚠ A DEFINIR: estrutura de pastas de `mobile` e convenções de nomes de `web` além do esqueleto — impacto: consistência — dono: Bruno Lucildo
 
 ## 5. Erros, logs e observabilidade no código
 
 - Logs estruturados com id de correlação; nunca logar senhas, tokens, dados pessoais ou payload completo de webhooks do gateway (`OBSERVABILITY.md`).
-- Formato de erro da API: **A DEFINIR** (`API.md`).
+- Formato de erro da API: `application/problem+json` com `correlationId` (`API.md` §3, ADR 0017). Logger JSON próprio em `apps/api/src/shared/logger-json.ts`; aceita só campos escalares explícitos (`OBSERVABILITY.md`).
 
 ## 6. Dados
 
 - Migrations com **Drizzle**. A restrição de exclusão da agenda e as políticas de RLS exigem SQL escrito à mão na migration (ADR 0009 e ADR 0004).
 - Detalhes em `DATA.md`.
 
-> ⚠ A DEFINIR: como e quando as migrations são aplicadas (local, demonstração) — impacto: operação — dono: Bruno Lucildo
+- **Aplicação:** `pnpm db:migrate` (drizzle-kit migrate), manual no local e passo do CI antes do E2E; a API não migra no boot. Reversão manual em `apps/api/drizzle/REVERSAO.md` (ADR 0019).
+
+> ⚠ A DEFINIR: aplicação das migrations no ambiente de demonstração — impacto: operação — dono: Bruno Lucildo (depende da hospedagem)
 
 ## 7. Acessibilidade e responsividade
 
@@ -102,5 +148,7 @@ Convenções em `API.md`.
 | Husky + lint-staged; gate de commit = lint e formatação | decidido | R5A e R7A3, 2026-12-22 | fluxo de commit | — |
 | WCAG AA e tema escuro | decidido | R6, 2026-12-22 | UI | — |
 | Idioma de tabelas, colunas e JSON | A DEFINIR | R7A3 | modelo de dados | Bruno Lucildo |
-| Regras de lint e estilo de arquivos | A DEFINIR | R5A | consistência | Bruno Lucildo |
-| Aplicação das migrations | A DEFINIR | R3 | operação | Bruno Lucildo |
+| Regras de lint e estilo de arquivos (ESLint 10, Prettier, kebab-case) | premissa não confirmada (ADR 0016) | spec 0001 | consistência | Bruno Lucildo |
+| Aplicação das migrations: `drizzle-kit migrate`, manual local e no CI | premissa não confirmada (ADR 0019) | spec 0001 | operação | Bruno Lucildo |
+| Aplicação das migrations na demonstração | A DEFINIR | R3 | operação | Bruno Lucildo |
+| Organização do monorepo e scripts `scripts/*.mjs` (Windows) | premissa não confirmada (ADR 0018) | spec 0001 | estrutura | Bruno Lucildo |
