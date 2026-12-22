@@ -8,7 +8,7 @@
 
 - **Tipo:** projeto de portfolio, sem uso profissional, sem prazo, desenvolvido por uma pessoa, só com planos gratuitos.
 - **Responsável:** Bruno Lucildo.
-- **Estado atual:** documentação aprovada; **nada implementado**. O repositório ainda não tem código, `package.json` nem remoto Git.
+- **Estado atual:** documentação aprovada; **nada implementado**. O repositório (remoto `https://github.com/brunolucildo/corteo.git`, branch `main`) ainda não tem código nem `package.json`.
 
 ## 2. Leia antes de trabalhar
 
@@ -46,7 +46,7 @@
 
 ### Git
 
-Conventional Commits com descrição em pt-BR; branch padrão `main`, sem commit direto (exceto o commit raiz); toda mudança por branch e PR, que o responsável revisa e mescla; **nunca merge automático**. O push está **desligado** até o remoto do GitHub existir. Hooks de pre-commit: Husky com lint-staged.
+Conventional Commits com descrição em pt-BR; branch padrão `main`, sem commit direto (exceto o commit raiz); toda mudança por branch e PR, que o responsável revisa e mescla; **nunca merge automático**. O push só é permitido para `https://github.com/brunolucildo/corteo.git`. Hooks de pre-commit: Husky com lint-staged.
 
 ### Execução assistida por IA
 
@@ -69,7 +69,7 @@ spec pronta ────► plano em .plans (obrigatório) ─► implement-me <
 código fora do padrão ─► refactor-slices
 ```
 
-**Skills do projeto** (a instalar no G5, em `.claude/skills/`): `create-spec`, `refine-spec`, `feature-concept`, `breakdown-specs`, `implement-me`, `commit-and-push` e `refactor-slices` (esta ficará **bloqueada** até haver código e os itens pendentes do `target-architecture.md` serem decididos).
+**Skills do projeto** (instaladas em `.claude/skills/`): `create-spec`, `refine-spec`, `feature-concept`, `breakdown-specs`, `implement-me`, `commit-and-push` e `refactor-slices` (**bloqueada**: `target-architecture.md` com `ESTADO: BLOQUEADO`, 7 itens pendentes, até haver código e esses itens serem decididos). Skill de terceiros: `frontend-design` (direção visual de interface; copiada sem alterações do plugin oficial).
 
 ## 6. Mapa de `.docs/`
 
@@ -77,7 +77,7 @@ código fora do padrão ─► refactor-slices
 
 ## 7. Estrutura do repositório
 
-**Hoje:** `.docs/`, `.adrs/` (ADRs 0001 a 0015), `.plans/`, `README.md`, `AGENTS.md`, `CLAUDE.md`. As pastas `.specs/` e `.claude/skills/` nascem na instalação do fluxo (G5).
+**Hoje:** `.docs/`, `.adrs/` (ADRs 0001 a 0015), `.plans/`, `README.md`, `AGENTS.md`, `CLAUDE.md`. `.specs/` (com `_template.md`), `.claude/skills/` e `.gitignore` foram criados na instalação do fluxo (G5).
 
 **Alvo (monorepo pnpm):** `apps/api` (NestJS; módulos em `apps/api/src/modules/`), `apps/web` (Next.js), `apps/mobile` (Expo), `packages/*`.
 

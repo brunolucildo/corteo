@@ -1,0 +1,19 @@
+# Artefatos de execução da skill refactor-slices
+.claude/refactor/
+
+# Dependências e ambiente (entradas comuns da stack)
+node_modules/
+.env
+.env.*
+!.env.example
+*.log
+
+# Saídas de build das ferramentas escolhidas (Next.js, NestJS, Expo, cobertura)
+.next/
+dist/
+.expo/
+coverage/
+
+# Artefatos do E2E com Playwright
+playwright-report/
+test-results/

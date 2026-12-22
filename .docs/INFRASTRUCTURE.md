@@ -25,7 +25,7 @@ Não há staging separado.
 
 ## 4. CI/CD
 
-- O repositório ficará no **GitHub**, acesso por HTTPS (R7A1). O remoto ainda não existe.
+- O repositório está no **GitHub**, acesso por HTTPS: `https://github.com/brunolucildo/corteo.git`, branch `main` (confirmado em 2026-12-22).
 - Os gates de merge (lint, tipos, build e E2E) devem rodar em CI (`QA.md`).
 
 > ⚠ A DEFINIR: ferramenta de CI, pipeline e quando cada gate roda — impacto: merge — dono: Bruno Lucildo
@@ -60,7 +60,7 @@ Nenhum custo previsto (só planos gratuitos). Contas de desenvolvedor das lojas,
 | Somente planos gratuitos | decidido | R2, 2026-12-22 | todas as escolhas | — |
 | Ambientes: local mais um de demonstração | sugestão aprovada | R5B, 2026-12-22 | operação | — |
 | Docker Compose no local | sugestão aprovada | R3b, 2026-12-22 | ambiente | — |
-| GitHub, HTTPS | decidido | R7A1, 2026-12-22 | CI | — |
+| GitHub, HTTPS, repositório `brunolucildo/corteo` | decidido | R7A1 e G5, 2026-12-22 | CI | — |
 | Hospedagem | A DEFINIR (adiada) | R3b | custo e SSE | Bruno Lucildo |
 | CI, release, rollback | A DEFINIR | R7A1 | merge | Bruno Lucildo |
 | Variáveis e segredos | A DEFINIR | R5B | segurança | Bruno Lucildo |
