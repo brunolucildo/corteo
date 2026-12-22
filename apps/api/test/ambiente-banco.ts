@@ -71,6 +71,8 @@ export async function subirAmbienteBanco(opcoes: OpcoesAmbiente = {}): Promise<A
   if (opcoes.migrar ?? true) await migrarComoAdmin(urlAdmin);
 
   const poolAdmin = new pg.Pool({ connectionString: urlAdmin, max: 2 });
+  // Testes que derrubam o contêiner não podem matar o processo com 'error' de conexão ociosa.
+  poolAdmin.on('error', () => undefined);
   return {
     contenedor,
     urlSuper,

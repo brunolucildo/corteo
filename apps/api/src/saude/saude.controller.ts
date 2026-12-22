@@ -1,8 +1,10 @@
 import { Controller, Get } from '@nestjs/common';
 import { ApiExtraModels, ApiOkResponse, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { Publica } from '../shared/autenticacao/index.js';
 import { ProblemaSaudeDto, RespostaSaudeDto } from './saude.dto.js';
 import { VerificadorSaude, type RespostaSaude } from './verificador-saude.js';
 
+@Publica()
 @ApiTags('saude')
 @ApiExtraModels(ProblemaSaudeDto)
 @Controller('saude')

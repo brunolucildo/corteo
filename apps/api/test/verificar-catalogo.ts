@@ -3,7 +3,15 @@
 import type pg from 'pg';
 
 /** Tabelas de `public` sem `tenant_id` por decisão (núcleo, fora da RLS). Crescer exige revisão. */
-export const TABELAS_SEM_TENANT = ['barbearia'] as const;
+export const TABELAS_SEM_TENANT = [
+  'barbearia',
+  // Identidade global (ADR 0005, spec 0003): sem tenant_id e fora da RLS por decisão.
+  'conta',
+  'consentimento',
+  'sessao',
+  'sessao_refresh',
+  'limite_tentativa',
+] as const;
 
 export interface ProblemaCatalogo {
   tabela: string;

@@ -60,7 +60,14 @@ Detalhamento por tela nasce nas specs.
 
 ## 9. Estado da implementação
 
-Nada implementado.
+Web (spec 0003, sem Tailwind nem shadcn por ora): telas de cadastro, entrar, área e sessões, mais páginas provisórias de termos e privacidade, em `apps/web/app/` e `apps/web/componentes/`. **Padrões criados** (premissas não confirmadas, registrados aqui para as próximas telas):
+
+- **Formulário:** campos rotulados (`campo-texto.tsx`), erro por campo vindo da API (`erros[].campo`) ligado ao campo, foco no primeiro erro, botão com `aria-disabled` enquanto envia; caixas de aceite de termos e privacidade começam **desmarcadas**.
+- **Mensagens neutras:** o login mostra a mesma mensagem para e-mail inexistente e senha errada; no `429` mostra o tempo de espera (`Retry-After`).
+- **Estados:** carregando, vazio, erro com ação "Tentar novamente" (lista de sessões) e redirecionamento ao login quando a sessão acaba.
+- **Sessão:** acesso só em memória; renovação transparente com promessa única e `navigator.locks` entre abas (ADR 0023).
+
+Mobile e demais telas: nada implementado.
 
 ## Decisões e premissas
 
@@ -72,4 +79,5 @@ Nada implementado.
 | Interface em pt-BR | decidido | R4c, 2026-12-22 | textos | — |
 | Direção visual, paleta, tipografia, layout, movimento | A DEFINIR | R6 | identidade | Bruno Lucildo |
 | Ferramenta automatizada de acessibilidade | A DEFINIR | R6 | QA | Bruno Lucildo |
+| Padrões de formulário, mensagens neutras e estados das telas de autenticação (sem Tailwind/shadcn por ora) | premissa não confirmada | spec 0003 | UI | Bruno Lucildo |
 | Caixa de títulos e botões em pt-BR | A DEFINIR | skill `web-design-guidelines` | textos da UI | Bruno Lucildo |

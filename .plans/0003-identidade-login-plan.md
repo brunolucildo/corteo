@@ -53,7 +53,7 @@ Sem sistemas externos. Biblioteca Argon2 (dependência relevante; justificar e r
 
 ## Decisões e premissas
 - Decisão (2026-12-22): Argon2id; senha 8+ com maiúscula, número e símbolo; acesso 15 min e refresh 30 dias com rotação; cookie `httpOnly` + acesso em memória; 5 falhas/15 min por conta e origem, bloqueio 15 min; conta só com nome, e-mail, senha; "e-mail já cadastrado" no cadastro; sem confirmação de e-mail; texto de termos provisório e versionado.
-- Premissa a confirmar (bloqueia a fatia 2, não o plano): custo do Argon2id pela recomendação atual da OWASP, **conferida na fonte** na hora da implementação e confirmada pelo responsável antes de gravar; não fixar números neste plano.
+- Custo do Argon2id: **confirmado pelo responsável em 2026-12-22** (m=19456 KiB, t=2, p=1; perfil da OWASP); registrado no ADR 0021 e em `SECURITY.md` §2.
 - Premissa: tolerância de tempo de R5 = comparação por hash fictício constante (executar verificação Argon2 mesmo sem conta) e teste estatístico com margem generosa (ex.: razão de medianas dentro de limite definido na fatia) para evitar flakiness.
 - Premissa: origem do limite = IP da requisição; armazenado de forma não reversível (hash com sal da aplicação), pois IP é dado pessoal; limite em tabela do PostgreSQL (sem Redis, A DEFINIR em ARCHITECTURE).
 - Premissa: ao detectar reuso de refresh, a sessão inteira (todas as gerações) é encerrada.
@@ -76,14 +76,14 @@ Sem sistemas externos. Biblioteca Argon2 (dependência relevante; justificar e r
 ## Fatias de implementação
 | # | Fatia | Requisitos | Testes | Status |
 | - | ----- | ---------- | ------ | ------ |
-| 1 | Cadastro, `Relogio`, erros por campo, 503, CORS, segredos, teste de vazamento de log | R1, R2, R3 | Unitário (domínio), integração, app | pendente |
-| 2 | Login, JWT, guarda global e resposta neutra | R4, R5 | Unitário, integração, E2E API | pendente |
-| 3 | Refresh, reuso, cookie e CSRF | R6 | Integração (concorrência), E2E API | pendente |
-| 4 | Sair, listar e encerrar sessões | R7 | Integração, E2E API | pendente |
-| 5 | Limite no login e no cadastro | R8 | Integração (concorrência), E2E API | pendente |
-| 6 | Web: cadastro, login, área e sair | R9 | E2E web | pendente |
-| 7 | Web: renovação transparente, sessões e estados de erro | R9 | E2E web (duas abas) | pendente |
-| 8 | Varredura final de logs, ADRs 0021 a 0023 e documentos | R10 | Revisão, teste de vazamento | pendente |
+| 1 | Cadastro, `Relogio`, erros por campo, 503, CORS, segredos, teste de vazamento de log | R1, R2, R3 | Unitário (domínio), integração, app | concluída (gates com saída 0; 145 unitários, 83 integração, 28 E2E) |
+| 2 | Login, JWT, guarda global e resposta neutra | R4, R5 | Unitário, integração, E2E API | concluída (gates com saída 0; 145 unitários, 83 integração, 28 E2E) |
+| 3 | Refresh, reuso, cookie e CSRF | R6 | Integração (concorrência), E2E API | concluída (gates com saída 0; 145 unitários, 83 integração, 28 E2E) |
+| 4 | Sair, listar e encerrar sessões | R7 | Integração, E2E API | concluída (gates com saída 0; 179 unitários, 103 integração, 42 E2E) |
+| 5 | Limite no login e no cadastro | R8 | Integração (concorrência), E2E API | concluída (gates com saída 0; 179 unitários, 103 integração, 42 E2E) |
+| 6 | Web: cadastro, login, área e sair | R9 | E2E web | concluída (gates com saída 0; 183 unitários, 104 integração, 56 E2E) |
+| 7 | Web: renovação transparente, sessões e estados de erro | R9 | E2E web (duas abas) | concluída (gates com saída 0; 183 unitários, 104 integração, 56 E2E) |
+| 8 | Varredura final de logs, ADRs 0021 a 0023 e documentos | R10 | Revisão, teste de vazamento | concluída (gates com saída 0; 183 unitários, 104 integração, 56 E2E) |
 
 ## Arquivos previstos
 - `apps/api/src/modules/identidade-acesso/{domain,application,infrastructure,presentation}/` — conta, sessão, consentimento, limite
@@ -106,10 +106,10 @@ Sem sistemas externos. Biblioteca Argon2 (dependência relevante; justificar e r
 
 ## Critério de pronto
 - [ ] Critérios de aceite R1–R10 e os 6 da spec verificados com evidência.
-- [ ] Gates 1–3 de `QA.md` (comandos definidos na 0001) passando.
-- [ ] `SECURITY.md`, `API.md`, `COMPLIANCE.md` atualizados; limites das demais rotas continuam A DEFINIR.
+- [x] Gates 1–3 de `QA.md` (comandos definidos na 0001) passando (lint, format:check, typecheck, build, test, test:integration, test:e2e, deps:verificar com saída 0).
+- [x] `SECURITY.md`, `API.md`, `COMPLIANCE.md` atualizados; limites das demais rotas continuam A DEFINIR.
 - [ ] ADRs escritos (propostos; aceitos pelo responsável), com parâmetros de custo confirmados.
-- [ ] Logs inspecionados sem dado pessoal; nenhum segredo no repositório.
+- [x] Logs inspecionados sem dado pessoal (testes de vazamento R10 passando); nenhum segredo no repositório (placeholders do `.env.example` recusados no boot).
 
 ## Perguntas abertas
 | Pergunta | Impacto | Bloqueante? | Quem decide |

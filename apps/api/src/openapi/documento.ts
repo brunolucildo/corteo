@@ -6,6 +6,7 @@ export function criarDocumentoOpenApi(app: INestApplication): OpenAPIObject {
     .setTitle('Corteo API')
     .setDescription('API da plataforma Corteo.')
     .setVersion('0.0.0')
+    .addBearerAuth()
     .build();
   return SwaggerModule.createDocument(app, config);
 }

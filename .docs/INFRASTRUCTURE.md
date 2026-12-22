@@ -34,7 +34,7 @@ Não há staging separado.
 - **Gatilhos:** `pull_request` (sem filtro de branch base, para PRs encadeados) e `push` em `main`. Permissões mínimas (`contents: read`); `concurrency` cancela execuções antigas da mesma ref; actions fixadas por SHA.
 - **Job `gate`** (gate de merge, `QA.md` §3; PostgreSQL 18 como serviço do job, Node 24, pnpm da `packageManager`): `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm format:check`, `pnpm typecheck`, `pnpm build`, `pnpm db:papeis`, `pnpm db:migrate`, instalação do chromium e `pnpm test:e2e`. Em falha, publica `playwright-report/` e `test-results/` (7 dias).
 - **Job `complementar`** (`continue-on-error`, informativo, **fora do gate**; não exija na proteção de branch): `pnpm deps:verificar`, `pnpm test` e `pnpm test:integration` (testcontainers).
-- Os valores de banco do CI são fictícios e não secretos. Alterar a proteção de branch é decisão do responsável.
+- Os valores de banco e os segredos `JWT_SEGREDO` e `LIMITE_SEGREDO` do CI são fictícios e não secretos (definidos no `env` do workflow); o E2E também define segredos fictícios e `TRUST_PROXY=1` no `playwright.config.ts`. Alterar a proteção de branch é decisão do responsável.
 
 > ⚠ A DEFINIR: condições e limites do plano gratuito do GitHub Actions — a conferir no provedor — dono: Bruno Lucildo
 > ⚠ A DEFINIR: estratégia de release e rollback do ambiente de demonstração — impacto: operação — dono: Bruno Lucildo
@@ -50,7 +50,10 @@ Modelo em `.env.example` (copie para `.env`, ignorado pelo Git; nunca commite va
 | `DATABASE_URL` | URL do papel de aplicação `corteo_app` (sem BYPASSRLS); host, porta e banco refletem as variáveis acima | API, E2E |
 | `DATABASE_ADMIN_URL` | URL do papel administrativo `corteo_admin` (BYPASSRLS); nunca usada pela API | `db:papeis` (lê a senha), `db:migrate`, CLI `barbearia:criar` |
 | `PORT` | porta da API (padrão 3000) | API |
-| `WEB_ORIGEM` | única origem liberada no CORS (sem ela, nenhum cabeçalho CORS) | API |
+| `WEB_ORIGEM` | única origem liberada no CORS, com credenciais; sem ela, nenhum cabeçalho CORS e o modo cookie fica indisponível (`403`) | API |
+| `JWT_SEGREDO` | segredo que assina o token de acesso (mínimo de 32 bytes; a API não sobe sem ele) | API |
+| `LIMITE_SEGREDO` | chave do HMAC do limite de tentativas (mínimo de 32 bytes; a API não sobe sem ele) | API |
+| `TRUST_PROXY` | opcional; `false` (padrão), `true` ou inteiro (nº de proxies confiáveis); define de onde vem o IP do limite | API |
 | `NEXT_PUBLIC_API_URL` | URL da API embutida no build da web (padrão `http://localhost:3000`) | web |
 
 Os usuários das duas URLs são fixos (`corteo_app` e `corteo_admin`); as senhas são escolhidas por você no `.env` e `pnpm db:papeis` as aplica aos papéis (`POSTGRES_*` é o superusuário, usado só pelo Compose e por esse script; `POSTGRES_HOST` opcional, padrão `127.0.0.1`). **Ordem:** `pnpm db:up` → `pnpm db:papeis` → `pnpm db:migrate`. Um `.env` criado antes da spec 0002 (só `DATABASE_URL` do superusuário) precisa ser refeito a partir de `.env.example`; o script não lê nem sobrescreve o `.env` por você. Em volume antigo, `db:papeis` transfere o schema `drizzle` ao papel administrativo, sem apagar o volume.
@@ -91,6 +94,7 @@ Nenhum custo previsto (só planos gratuitos). Contas de desenvolvedor das lojas,
 | Pipeline de CI (`gate` e `complementar`) | premissa não confirmada (ADR 0016) | spec 0001 | merge | Bruno Lucildo |
 | Release e rollback | A DEFINIR | R7A1 | operação | Bruno Lucildo |
 | Lista de variáveis de ambiente (`.env.example`) e Compose com PostgreSQL 18 | premissa não confirmada (ADR 0016 e 0019) | spec 0001 | onboarding | Bruno Lucildo |
+| `JWT_SEGREDO`, `LIMITE_SEGREDO` e `TRUST_PROXY` (variáveis e valores fictícios de CI); onde guardá-los por ambiente segue A DEFINIR | premissa não confirmada (ADRs 0021 e 0022) | spec 0003 | operação e segurança | Bruno Lucildo |
 | `DATABASE_URL` (papel de aplicação) e `DATABASE_ADMIN_URL` (administrativo), `db:papeis` no CI e na demonstração | premissa não confirmada (ADR 0020) | spec 0002 | operação | Bruno Lucildo |
 | Hospedagem permite papel com `BYPASSRLS` | A DEFINIR (pendência não bloqueante do ADR 0020) | spec 0002 | hospedagem | Bruno Lucildo |
 | Segredos por ambiente (demonstração) | A DEFINIR | R5B | segurança | Bruno Lucildo |

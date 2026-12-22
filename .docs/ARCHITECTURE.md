@@ -47,7 +47,7 @@ apps/
 packages/     código compartilhado (contratos, cliente gerado etc.)
 ```
 
-**Estado atual (spec 0001):** existem `apps/api`, `apps/web` e `packages/cliente-api` (cliente tipado gerado do OpenAPI; arquivos gerados não versionados), além de `e2e/`, `scripts/`, `docker-compose.yml` e `.github/`. **Faltam:** `apps/mobile` (Fase 4), os nove módulos em `apps/api/src/modules/` e qualquer outro pacote em `packages/`. Na API, `src/saude/` (rota de saúde), `src/shared/` e `src/infrastructure/` ficam fora dos módulos. A spec 0002 acrescentou `src/nucleo/` (núcleo da plataforma: hoje só `barbearia/`, com `domain`, `application` e `infrastructure`, fora dos nove módulos e da RLS), `src/cli/` (CLI que usa o papel administrativo) e, em `apps/api/`, `scripts/` (`db-papeis.ts`) e `test/` (helpers dos testes de integração). Detalhes: `DEVELOPMENT.md` §0.1 e ADR 0018.
+**Estado atual (spec 0001):** existem `apps/api`, `apps/web` e `packages/cliente-api` (cliente tipado gerado do OpenAPI; arquivos gerados não versionados), além de `e2e/`, `scripts/`, `docker-compose.yml` e `.github/`. **Faltam:** `apps/mobile` (Fase 4), oito dos nove módulos em `apps/api/src/modules/` (só `identidade-acesso` existe, spec 0003) e qualquer outro pacote em `packages/`. Na API, `src/saude/` (rota de saúde), `src/shared/` e `src/infrastructure/` ficam fora dos módulos. A spec 0002 acrescentou `src/nucleo/` (núcleo da plataforma: hoje só `barbearia/`, com `domain`, `application` e `infrastructure`, fora dos nove módulos e da RLS), `src/cli/` (CLI que usa o papel administrativo) e, em `apps/api/`, `scripts/` (`db-papeis.ts`) e `test/` (helpers dos testes de integração). Detalhes: `DEVELOPMENT.md` §0.1 e ADR 0018.
 
 > ⚠ A DEFINIR: nomes e conteúdo de pacotes futuros em `packages/` além de `cliente-api` — impacto: fronteiras entre apps — dono: Bruno Lucildo
 
@@ -114,6 +114,13 @@ Aprovada como **gate-alvo**. Ferramenta escolhida na spec 0001: **dependency-cru
 - Dois papéis de banco: `corteo_app` (API) e `corteo_admin` (migrations e CLI), criados por `pnpm db:papeis`. Detalhes em `DATA.md` §6.
 - `src/nucleo/barbearia/`: domínio (código de entrada, fuso IANA, estado), casos de uso (`CriarBarbearia`, `ConsultarBarbeariaPorCodigo`), leitura pelo papel da aplicação (`LeituraBarbeariaPostgres`) e escrita só administrativa (`RepositorioBarbeariaAdmin`, usada só pela CLI). O `BarbeariaModule` expõe apenas a consulta por código.
 
+### 6.2 Módulo `identidade-acesso` e autenticação (spec 0003, ADRs 0021 a 0023 `proposto`)
+
+- `src/modules/identidade-acesso/{domain,application,infrastructure,presentation}`: domínio (e-mail, nome, senha, cadastro, consentimento, sessão, agente, limites; recebe `agora: Date`), casos de uso (cadastrar, entrar, renovar, sair, listar e encerrar sessões, autenticar acesso, obter conta) sobre portas (`HashSenha`, `TokenAcesso`, `GeradorRefresh`, repositórios), repositórios Postgres e Argon2/`jose` em `infrastructure`, controlador e DTOs em `presentation`. Contrato público em `index.ts`.
+- **Guarda global** em `src/shared/autenticacao/` (`GuardaAutenticacao`, decorators `@Publica()` e `@ContaAutenticada()`, porta `VerificadorAcesso`): nega por padrão; abertas só saúde, cadastro, entrar, renovar e sair. A guarda confere a sessão por PK a cada requisição.
+- Portas e lógica puras em `src/shared/` (`Relogio`, `LimiteRequisicoes`, `ExecutorTransacional`, `configuracao.ts`); implementações em `src/infrastructure/` (`RelogioSistema`, `LimiteRequisicoesPostgres`, esquema Drizzle das cinco tabelas de identidade, todas globais). Segredos validados em `main.ts`, não no `AppModule`.
+- Tabelas de identidade acessadas só por `ExecutorTransacional.semBarbearia`; a RLS não se aplica (conta global, ADR 0005); o isolamento entre contas é por filtro `conta_id` e teste com duas contas.
+
 ## 7. Fronteiras e contratos
 
 - API REST; OpenAPI gerado do NestJS; cliente tipado gerado para web e mobile (ADR 0011). Detalhes em `API.md`.
@@ -153,8 +160,11 @@ Mercado Pago (gateway), Resend (e-mail), Supabase Storage (arquivos), Expo Notif
 | 0018 | Organização do monorepo | proposto |
 | 0019 | Migrations e contêiner próprio de teste | proposto |
 | 0020 | Propagação do tenant, papéis de banco e executor transacional | proposto |
+| 0021 | Autenticação: Argon2id, JWT de acesso, sessões e refresh em tabela | proposto |
+| 0022 | Limite de requisições em tabela, com chave por HMAC e reserva atômica | proposto |
+| 0023 | Token na web e proteção contra CSRF | proposto |
 
-Os ADRs 0001 a 0015 foram aceitos no G4 do bloco 1 (2026-12-22). Os ADRs 0016 a 0020 estão `propostos`: só viram `aceito` com a decisão explícita do responsável.
+Os ADRs 0001 a 0015 foram aceitos no G4 do bloco 1 (2026-12-22). Os ADRs 0016 a 0023 estão `propostos`: só viram `aceito` com a decisão explícita do responsável.
 
 ## 11. Dívidas e lacunas conhecidas
 
@@ -186,6 +196,7 @@ Os ADRs 0001 a 0015 foram aceitos no G4 do bloco 1 (2026-12-22). Os ADRs 0016 a 
 | Propagação do tenant à RLS: configuração local à transação; papéis de banco aplicação (sem `BYPASSRLS`) e administrativo | decidido | quiz da Fase 1, 2026-12-22 | modelo de acesso a dados | — |
 | Nomes `app.tenant_id`, `corteo_app`, `corteo_admin`, pasta `nucleo/` e regras novas do dependency-cruiser | premissa não confirmada (ADR 0020) | spec 0002 | acesso a dados e estrutura | Bruno Lucildo |
 | Hospedagem permite papel com `BYPASSRLS` | A DEFINIR (pendência não bloqueante do ADR 0020) | spec 0002 | operação | Bruno Lucildo |
+| Módulo `identidade-acesso`, guarda global negando por padrão, `shared/autenticacao/`, portas em `shared/` e tabelas globais de identidade | premissa não confirmada (ADRs 0021 a 0023) | spec 0003 | estrutura e segurança | Bruno Lucildo |
 | Garantia de entrega dos eventos: tabela transacional + job; SSE em memória | decidido | quiz da Fase 2, 2026-12-22 | comissão e notificações | — |
 | Ferramenta de verificação de dependências: dependency-cruiser | premissa não confirmada (ADR 0016) | spec 0001 | QA | Bruno Lucildo |
 | Pacote `@corteo/cliente-api` e organização do monorepo | premissa não confirmada (ADR 0018) | spec 0001 | monorepo | Bruno Lucildo |

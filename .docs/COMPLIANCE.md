@@ -2,7 +2,7 @@
 
 > **Público:** agentes de código e pessoas que vão atuar no projeto.
 > **Fonte de verdade:** este arquivo.
-> **Status:** alvo (projeto novo: nada implementado)
+> **Status:** alvo; cadastro com consentimento versionado implementado na spec 0003 (texto provisório)
 > **Última revisão aprovada por:** Bruno Lucildo em 2026-12-22
 
 > Este documento **não é parecer jurídico**. Onde o responsável não sabe a resposta, o item fica **A DEFINIR**, com quem deve responder.
@@ -28,6 +28,21 @@ Nome, e-mail, telefone, CPF e data de nascimento (R5C). Finalidade formal e base
 | Logs | Nunca registrar senhas, tokens, dados pessoais ou payload completo de webhooks | R5B |
 | Dados em teste | Sem dados reais de pessoas em teste, exemplo ou log | `RULES.md` |
 
+### 3.1 Dados da conta e consentimento (spec 0003, implementado)
+
+| Dado | Onde | Observação |
+| --- | --- | --- |
+| Nome, e-mail, hash Argon2id da senha | `conta` | sem telefone, CPF ou data de nascimento no cadastro; senha nunca em claro nem em log |
+| Aceite de termos e de privacidade, com **data e versão** | `consentimento` (um registro por documento) | caixas começam desmarcadas; o cliente envia a versão exibida e a API recusa versão desatualizada; **texto e versão provisórios** (`2026-12-22-provisorio`), marcados como tal nas páginas `/termos` e `/privacidade` |
+| Rótulo grosso do agente, datas e encerramento da sessão | `sessao` | **sem IP e sem origem**; o `User-Agent` bruto não é gravado (minimização) |
+| Hash do refresh token | `sessao_refresh` | só SHA-256; o token não é recuperável |
+| HMAC do par e-mail + IP (ou do IP) e contadores | `limite_tentativa` | sem e-mail nem IP em claro; serve à segurança (força bruta) |
+
+Logs de requisição e de erro não têm e-mail, senha, token, cookie, IP, chave do limite nem `User-Agent` (teste de vazamento, `TESTING.md`). A resposta do cadastro e do login é neutra onde possível; o `409` do cadastro revela a existência do e-mail e por isso é limitado (ADR 0022).
+
+> ⚠ A DEFINIR: retenção de `sessao`, `sessao_refresh`, `limite_tentativa` e `consentimento` (hoje nada é apagado) — impacto: jobs de limpeza — dono: Bruno Lucildo (validar com profissional jurídico)
+> ⚠ A DEFINIR: texto e versão definitivos dos termos e da privacidade; base legal do tratamento da conta e dos registros de segurança — impacto: cadastro — dono: Bruno Lucildo
+
 ## 4. Pontos que precisam de parecer ou de decisão do responsável
 
 > ⚠ A DEFINIR: base legal de cada tratamento (consentimento, execução de contrato, outra) — impacto: cadastro e cobrança — dono: Bruno Lucildo (validar com profissional jurídico)
@@ -45,4 +60,5 @@ Nome, e-mail, telefone, CPF e data de nascimento (R5C). Finalidade formal e base
 | LGPD obrigatória desde o início | decidido | confirmação 2026-12-22 | todo o projeto | — |
 | Anonimização na exclusão | sugestão aprovada | R5C, 2026-12-22 | modelo de dados | — |
 | Consentimento com data e versão | sugestão aprovada | R5C, 2026-12-22 | cadastro | — |
+| Dados da conta, aceite versionado provisório e minimização da sessão (sem IP nem origem) | premissa não confirmada (ADRs 0021 e 0022) | spec 0003 | cadastro | Bruno Lucildo |
 | Base legal, retenção, termos, direitos do titular, incidentes, controlador e operador | A DEFINIR | R5C | LGPD | Bruno Lucildo |

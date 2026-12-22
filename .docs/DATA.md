@@ -2,7 +2,7 @@
 
 > **Público:** agentes de código e pessoas que vão atuar no projeto.
 > **Fonte de verdade:** este arquivo (alvo); depois, o schema em `apps/api`.
-> **Status:** alvo; núcleo de barbearia e isolamento por tenant implementados (spec 0002)
+> **Status:** alvo; núcleo de barbearia e isolamento por tenant (spec 0002) e tabelas de identidade (spec 0003) implementados
 > **Última revisão aprovada por:** Bruno Lucildo em 2026-12-22
 
 ## 1. Princípios aprovados
@@ -22,7 +22,7 @@
 
 | Módulo | Entidades candidatas |
 | --- | --- |
-| `identidade-acesso` | usuário (conta global), vínculo com barbearia e papel, sessão, redefinição de senha, consentimento, registro de auditoria |
+| `identidade-acesso` | usuário (conta global), vínculo com barbearia e papel, sessão, redefinição de senha, consentimento, registro de auditoria; **implementados** conta, consentimento, sessão, refresh da sessão e limite de tentativas (§7); faltam vínculo, redefinição de senha e auditoria |
 | Núcleo | barbearia (tenant), com fuso, código ou link de entrada e identidade visual (logo e cores); **implementado** nome, código, fuso e estado (seção 6), sem identidade visual ainda |
 | `clientes` | cliente (por barbearia) |
 | `profissionais` | profissional, jornada, intervalo, folga/férias/ausência, bloqueio, serviços executados, percentual de comissão |
@@ -42,11 +42,13 @@
 | CPF | sim | A DEFINIR (possível exigência do gateway, a conferir) |
 | Data de nascimento | sim | A DEFINIR |
 
+**Conta (spec 0003):** a tabela `conta` guarda nome, e-mail (normalizado) e o hash da senha. O cadastro **não** coleta telefone, CPF nem data de nascimento. A `sessao` guarda só um **rótulo grosso do agente** (ex.: "Chrome em Windows", até 40 caracteres), **sem IP e sem origem**; o `User-Agent` bruto não é gravado. O limite de tentativas guarda só um HMAC (sem e-mail nem IP em claro). Detalhes em §7 e `COMPLIANCE.md`.
+
 > ⚠ A DEFINIR: finalidade e base legal de cada dado pessoal; minimização — impacto: `COMPLIANCE.md` e schema — dono: Bruno Lucildo
 
 ## 4. Retenção
 
-> ⚠ A DEFINIR: prazos de retenção por tipo de dado (agendamentos, financeiro, sessões, auditoria, logs) — impacto: jobs de limpeza e LGPD — dono: Bruno Lucildo (validar com parecer jurídico)
+> ⚠ A DEFINIR: prazos de retenção por tipo de dado (agendamentos, financeiro, sessões, refresh de sessão, tentativas de login, consentimento, auditoria, logs) — impacto: jobs de limpeza e LGPD — dono: Bruno Lucildo (validar com parecer jurídico). Hoje `sessao`, `sessao_refresh` e `limite_tentativa` **não são apagadas** (a aplicação não tem `DELETE` nas duas primeiras; `limite_tentativa` só apaga o contador no sucesso).
 
 ## 5. Lacunas
 
@@ -91,10 +93,26 @@ Os papéis são criados por `pnpm db:papeis`, não por migration. Ordem: `pnpm d
 5. A RLS também não protege contra o papel administrativo (`BYPASSRLS`): jobs e CLI que o usem devem filtrar por `tenant_id` explicitamente.
 6. Todo acesso da aplicação passa por `ExecutorTransacional` (`comBarbearia` ou `semBarbearia`); a transação define o tenant, nada fica em sessão.
 
+## 7. Tabelas de identidade (spec 0003, implementado)
+
+Premissas não confirmadas até a aceitação dos ADRs 0021 e 0022. **Todas globais** (sem `tenant_id`, fora da RLS, ADR 0005); cada uma está em `TABELAS_SEM_TENANT` (`test/verificar-catalogo.ts`), com `REVOKE ALL … FROM PUBLIC` e privilégio mínimo a `corteo_app`; acesso só por `ExecutorTransacional.semBarbearia`. Migrations `0003` a `0006`; reversão em `apps/api/drizzle/REVERSAO.md`.
+
+| Tabela | Colunas principais | Privilégios de `corteo_app` | Observações |
+| --- | --- | --- | --- |
+| `conta` | `id`, `nome` (1 a 120), `email` (único, 3 a 254, `CHECK` de e-mail normalizado), `senha_hash` (PHC Argon2id), `criada_em` | `SELECT`, `INSERT` | nunca alterada nem apagada nesta spec |
+| `consentimento` | `id`, `conta_id` (FK), `documento` (`termos` ou `privacidade`), `versao`, `aceito_em`; único por (`conta_id`, `documento`, `versao`) | `SELECT`, `INSERT` | um registro por documento no cadastro; texto e versão provisórios (`2026-12-22-provisorio`) |
+| `sessao` | `id`, `conta_id` (FK), `agente` (rótulo grosso, 1 a 40), `criada_em`, `expira_em` (30 dias, absoluto), `encerrada_em` | `SELECT`, `INSERT`, `UPDATE (encerrada_em)` | sem IP nem origem; toda consulta filtra por `conta_id` |
+| `sessao_refresh` | `hash` (PK, SHA-256 hexadecimal do token), `sessao_id` (FK), `emitido_em`, `usado_em` | `SELECT`, `INSERT`, `UPDATE (usado_em)` | sem coluna de família: a sessão é a família; rotação sob `SELECT … FOR UPDATE` da sessão |
+| `limite_tentativa` | `chave` (PK, HMAC-SHA256 hexadecimal), `escopo`, `falhas`, `janela_inicio`, `bloqueado_ate` | `SELECT`, `INSERT`, `DELETE`, `UPDATE (falhas, janela_inicio, bloqueado_ate)` | `chave` e `escopo` nunca mudam; sem e-mail nem IP em claro |
+
+Tempos vêm do `Relogio` injetado, nunca do `now()` do banco, para regra de negócio.
+
 ## Decisões e premissas
 
 | Item | Estado | Origem | Impacto | Dono (se pendente) |
 | --- | --- | --- | --- | --- |
+| Tabelas `conta`, `consentimento`, `sessao`, `sessao_refresh` e `limite_tentativa`: globais, sem RLS, grants por coluna; `sessao` com rótulo do agente e sem origem; refresh só como SHA-256 | premissa não confirmada (ADRs 0021 e 0022) | spec 0003 | identidade | Bruno Lucildo |
+| Retenção de `sessao`, `sessao_refresh`, `limite_tentativa` e `consentimento` | A DEFINIR | spec 0003 | LGPD e jobs | Bruno Lucildo |
 | PostgreSQL | decidido (confirmado) | confirmação 2026-12-22 | todo o projeto | — |
 | Drizzle | decidido | R3, 2026-12-22 | acesso a dados | — |
 | Banco único com `tenant_id` e RLS | sugestão aprovada | R4, 2026-12-22 | segurança | — |

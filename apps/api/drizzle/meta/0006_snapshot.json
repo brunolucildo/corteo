@@ -1,0 +1,450 @@
+{
+  "id": "98249d49-5be7-4c8d-b993-09dd653bb848",
+  "prevId": "d6f6cf62-e294-42d6-ab29-a53c20241048",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.barbearia": {
+      "name": "barbearia",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "nome": {
+          "name": "nome",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "codigo_entrada": {
+          "name": "codigo_entrada",
+          "type": "varchar(8)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fuso_horario": {
+          "name": "fuso_horario",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ativa": {
+          "name": "ativa",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "criada_em": {
+          "name": "criada_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "atualizada_em": {
+          "name": "atualizada_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "barbearia_codigo_entrada_unique": {
+          "name": "barbearia_codigo_entrada_unique",
+          "nullsNotDistinct": false,
+          "columns": ["codigo_entrada"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "barbearia_codigo_entrada_formato": {
+          "name": "barbearia_codigo_entrada_formato",
+          "value": "codigo_entrada ~ '^[2-9A-HJKMNP-Z]{8}$'"
+        },
+        "barbearia_nome_nao_vazio": {
+          "name": "barbearia_nome_nao_vazio",
+          "value": "length(btrim(nome)) > 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.consentimento": {
+      "name": "consentimento",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "conta_id": {
+          "name": "conta_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "documento": {
+          "name": "documento",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "versao": {
+          "name": "versao",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "aceito_em": {
+          "name": "aceito_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "consentimento_conta_id_idx": {
+          "name": "consentimento_conta_id_idx",
+          "columns": [
+            {
+              "expression": "conta_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "consentimento_conta_id_conta_id_fk": {
+          "name": "consentimento_conta_id_conta_id_fk",
+          "tableFrom": "consentimento",
+          "tableTo": "conta",
+          "columnsFrom": ["conta_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "consentimento_conta_documento_versao_unique": {
+          "name": "consentimento_conta_documento_versao_unique",
+          "nullsNotDistinct": false,
+          "columns": ["conta_id", "documento", "versao"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "consentimento_documento_valido": {
+          "name": "consentimento_documento_valido",
+          "value": "documento in ('termos', 'privacidade')"
+        },
+        "consentimento_versao_tamanho": {
+          "name": "consentimento_versao_tamanho",
+          "value": "char_length(versao) between 1 and 64"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.conta": {
+      "name": "conta",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "nome": {
+          "name": "nome",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "senha_hash": {
+          "name": "senha_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "criada_em": {
+          "name": "criada_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "conta_email_unique": {
+          "name": "conta_email_unique",
+          "nullsNotDistinct": false,
+          "columns": ["email"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "conta_nome_tamanho": {
+          "name": "conta_nome_tamanho",
+          "value": "char_length(btrim(nome)) between 1 and 120"
+        },
+        "conta_email_tamanho": {
+          "name": "conta_email_tamanho",
+          "value": "char_length(email) between 3 and 254"
+        },
+        "conta_email_normalizado": {
+          "name": "conta_email_normalizado",
+          "value": "email = lower(btrim(email))"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.limite_tentativa": {
+      "name": "limite_tentativa",
+      "schema": "",
+      "columns": {
+        "chave": {
+          "name": "chave",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "escopo": {
+          "name": "escopo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "falhas": {
+          "name": "falhas",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "janela_inicio": {
+          "name": "janela_inicio",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "bloqueado_ate": {
+          "name": "bloqueado_ate",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "limite_tentativa_chave_hmac": {
+          "name": "limite_tentativa_chave_hmac",
+          "value": "chave ~ '^[0-9a-f]{64}$'"
+        },
+        "limite_tentativa_escopo_tamanho": {
+          "name": "limite_tentativa_escopo_tamanho",
+          "value": "char_length(escopo) between 1 and 40"
+        },
+        "limite_tentativa_falhas_positivas": {
+          "name": "limite_tentativa_falhas_positivas",
+          "value": "falhas >= 1"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.sessao": {
+      "name": "sessao",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "conta_id": {
+          "name": "conta_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "agente": {
+          "name": "agente",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "criada_em": {
+          "name": "criada_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expira_em": {
+          "name": "expira_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "encerrada_em": {
+          "name": "encerrada_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "sessao_conta_id_idx": {
+          "name": "sessao_conta_id_idx",
+          "columns": [
+            {
+              "expression": "conta_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "sessao_conta_id_conta_id_fk": {
+          "name": "sessao_conta_id_conta_id_fk",
+          "tableFrom": "sessao",
+          "tableTo": "conta",
+          "columnsFrom": ["conta_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "sessao_agente_tamanho": {
+          "name": "sessao_agente_tamanho",
+          "value": "char_length(agente) between 1 and 40"
+        },
+        "sessao_expira_depois_de_criada": {
+          "name": "sessao_expira_depois_de_criada",
+          "value": "expira_em > criada_em"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.sessao_refresh": {
+      "name": "sessao_refresh",
+      "schema": "",
+      "columns": {
+        "hash": {
+          "name": "hash",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "sessao_id": {
+          "name": "sessao_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "emitido_em": {
+          "name": "emitido_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "usado_em": {
+          "name": "usado_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "sessao_refresh_sessao_id_idx": {
+          "name": "sessao_refresh_sessao_id_idx",
+          "columns": [
+            {
+              "expression": "sessao_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "sessao_refresh_sessao_id_sessao_id_fk": {
+          "name": "sessao_refresh_sessao_id_sessao_id_fk",
+          "tableFrom": "sessao_refresh",
+          "tableTo": "sessao",
+          "columnsFrom": ["sessao_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "sessao_refresh_hash_sha256": {
+          "name": "sessao_refresh_hash_sha256",
+          "value": "hash ~ '^[0-9a-f]{64}$'"
+        }
+      },
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {},
+  "schemas": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

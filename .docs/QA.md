@@ -9,13 +9,13 @@
 
 ## 1. Baseline
 
-Medido em 2026-12-22 no esqueleto da spec 0001 (Windows 11, Node 24.20.0):
+Medido em 2026-12-22 (Windows 11, Node 24.20.0): esqueleto da spec 0001, atualizado ao fim da spec 0003 (fatia 8):
 
 | Suíte | Comando | Resultado |
 | --- | --- | --- |
-| Unitário e de app (sem Docker) | `pnpm test` | 19 testes em 6 arquivos, todos passando (só `apps/api`; a web ainda não tem testes) |
-| Integração (exige Docker) | `pnpm test:integration` | 5 testes em 2 arquivos, todos passando |
-| E2E Playwright (chromium) | `pnpm test:e2e` | 10 testes (5 de API e 5 de web), todos passando (medido na fatia 5 do plano) |
+| Unitário e de app (sem Docker) | `pnpm test` | 183 testes (só `apps/api`; a web ainda não tem testes de componente), todos passando (spec 0003) |
+| Integração (exige Docker) | `pnpm test:integration` | 104 testes, todos passando (spec 0003) |
+| E2E Playwright (chromium) | `pnpm test:e2e` | 56 testes (API e web), todos passando (spec 0003) |
 
 Cobertura e tempo de CI não foram medidos. `QUALITY.md` não existe e deve nascer quando houver a primeira medição de cobertura.
 
@@ -58,6 +58,7 @@ Ferramentas e versões: ADR 0016 (`proposto`).
 
 > **Risco registrado:** sem esses testes no gate, regras de domínio, a RLS e a restrição de exclusão da agenda só são protegidas se alguém rodar a suíte. Reavaliar agora que o CI existe.
 > **Risco da spec 0002:** os testes que provam o isolamento entre barbearias (`TESTING.md` §4.3) rodam em `pnpm test:integration`, no job `complementar` (`continue-on-error`), **fora do gate de merge**. Um PR que quebre a RLS ainda pode ser mesclado com os três gates verdes; o responsável deve conferir o job `complementar` antes de mesclar. Decisão de promovê-lo ao gate: do responsável.
+> **Risco da spec 0003:** os testes de **concorrência** (duas renovações simultâneas, cadastros simultâneos, 40 reservas paralelas do limite) e de **isolamento entre contas** (sessões filtradas por `conta_id`, sessão alheia 404) também rodam em `pnpm test:integration`, no job `complementar`, **fora do gate**; o E2E do gate cobre os mesmos fluxos pela API e pela web, mas sem as corridas. Confira o job `complementar` antes de mesclar. Os valores medidos por suíte estão na tabela acima (183 unitários e de app, 104 integração, 56 E2E).
 
 > **CI (`.github/workflows/ci.yml`):** o job `gate` roda lint, `format:check`, `typecheck`, `build`, `db:papeis`, `db:migrate` e `test:e2e` com PostgreSQL como serviço (`DATABASE_URL` do papel `corteo_app` e `DATABASE_ADMIN_URL` do papel `corteo_admin`, fictícias); o job `complementar` (`continue-on-error`, informativo, **não deve ser exigido** na proteção de branch) roda `deps:verificar`, `test` e `test:integration`. Detalhes em `INFRASTRUCTURE.md`. A prova de que o CI funciona só existe com o PR aberto; condições do plano gratuito do GitHub Actions continuam a conferir.
 

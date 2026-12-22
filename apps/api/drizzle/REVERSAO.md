@@ -41,3 +41,32 @@ DROP OWNED BY corteo_admin; -- ATENÇÃO: apaga objetos do papel administrativo 
 DROP ROLE corteo_app;
 DROP ROLE corteo_admin;
 ```
+
+## 0003_tabelas_conta_consentimento
+
+```sql
+-- Remova antes sessao_refresh e sessao (0005 e 0004), que referenciam conta. Apaga contas e aceites.
+DROP TABLE IF EXISTS consentimento;
+DROP TABLE IF EXISTS conta;
+```
+
+## 0004_tabela_sessao
+
+```sql
+-- Remova antes sessao_refresh (0005). Encerra de fato todas as sessões (todos precisam logar de novo).
+DROP TABLE IF EXISTS sessao;
+```
+
+## 0005_tabela_sessao_refresh
+
+```sql
+-- Invalida todos os refresh tokens emitidos.
+DROP TABLE IF EXISTS sessao_refresh;
+```
+
+## 0006_tabela_limite_tentativa
+
+```sql
+-- Zera todos os contadores e bloqueios de tentativas (quem estava bloqueado volta a poder tentar).
+DROP TABLE IF EXISTS limite_tentativa;
+```

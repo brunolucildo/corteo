@@ -9,7 +9,10 @@ import {
 import type { Response } from 'express';
 import { caminhoSemQuery } from './caminho.js';
 import { obterIdCorrelacao, type RequisicaoCorrelacionada } from './correlacao.js';
+import { BancoIndisponivelError } from './executor-transacional.js';
+import { LimiteExcedidoException } from './limite-requisicoes.js';
 import { LoggerJson } from './logger-json.js';
+import { errosPorCampo, type ErroCampo } from './requisicao-invalida.js';
 
 export const TIPO_CONTEUDO_PROBLEMA = 'application/problem+json';
 
@@ -21,6 +24,7 @@ export interface Problema {
   instance: string;
   correlationId: string;
   componentes?: Record<string, string>;
+  erros?: ErroCampo[];
 }
 
 const DETALHE_ERRO_INTERNO = 'Erro interno. Informe o identificador de correlação ao suporte.';
@@ -52,14 +56,62 @@ function extrairComponentes(resposta: string | object): Record<string, string> |
   return saida;
 }
 
+const DETALHE_INDISPONIVEL = 'Serviço indisponível.';
+
+/**
+ * Erros do analisador de corpo (body-parser) não são `HttpException`. O texto original cita um
+ * trecho do corpo (que pode ter senha), então só o tipo e o status são usados.
+ */
+function erroDeCorpo(excecao: unknown): { status: number; detail: string } | undefined {
+  if (typeof excecao !== 'object' || excecao === null) return undefined;
+  const { type } = excecao as { type?: unknown };
+  if (type === 'entity.parse.failed') {
+    return { status: 400, detail: 'Corpo da requisição inválido.' };
+  }
+  if (type === 'entity.too.large') {
+    return { status: 413, detail: 'Corpo da requisição grande demais.' };
+  }
+  if (type === 'encoding.unsupported' || type === 'charset.unsupported') {
+    return { status: 415, detail: 'Codificação do corpo não suportada.' };
+  }
+  return undefined;
+}
+
 export function montarProblema(
   excecao: unknown,
   instance: string,
   correlationId: string,
 ): Problema {
+  if (excecao instanceof BancoIndisponivelError) {
+    return {
+      type: 'about:blank',
+      title: STATUS_CODES[503] ?? 'Service Unavailable',
+      status: 503,
+      detail: DETALHE_INDISPONIVEL,
+      instance,
+      correlationId,
+    };
+  }
+
+  // O Nest embrulha o erro do body-parser numa BadRequestException (o original fica em `cause`).
+  const corpo =
+    erroDeCorpo(excecao) ??
+    (excecao instanceof HttpException ? erroDeCorpo(excecao.cause) : undefined);
+  if (corpo) {
+    return {
+      type: 'about:blank',
+      title: STATUS_CODES[corpo.status] ?? 'Erro',
+      status: corpo.status,
+      detail: corpo.detail,
+      instance,
+      correlationId,
+    };
+  }
+
   if (excecao instanceof HttpException && excecao.getStatus() < 500) {
     const status = excecao.getStatus();
     const resposta = excecao.getResponse();
+    const erros = errosPorCampo(excecao);
     return {
       type: 'about:blank',
       title: STATUS_CODES[status] ?? 'Erro',
@@ -67,6 +119,7 @@ export function montarProblema(
       detail: extrairDetalhe(resposta, excecao.message),
       instance,
       correlationId,
+      ...(erros ? { erros } : {}),
     };
   }
 
@@ -81,7 +134,7 @@ export function montarProblema(
       title: STATUS_CODES[status] ?? 'Erro',
       status,
       detail:
-        status === HttpStatus.SERVICE_UNAVAILABLE ? 'Serviço indisponível.' : DETALHE_ERRO_INTERNO,
+        status === HttpStatus.SERVICE_UNAVAILABLE ? DETALHE_INDISPONIVEL : DETALHE_ERRO_INTERNO,
       instance,
       correlationId,
       ...(componentes ? { componentes } : {}),
@@ -118,6 +171,10 @@ export class FiltroProblema implements ExceptionFilter {
       });
     }
 
+    // 429: o mesmo `Retry-After` para qualquer chave (conta existente ou não).
+    if (excecao instanceof LimiteExcedidoException) {
+      res.setHeader('Retry-After', String(excecao.retentarEmSegundos));
+    }
     res.status(problema.status).type(TIPO_CONTEUDO_PROBLEMA).send(JSON.stringify(problema));
   }
 }

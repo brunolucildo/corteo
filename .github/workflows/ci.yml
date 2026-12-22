@@ -21,6 +21,9 @@ env:
   POSTGRES_PORTA: '5432'
   DATABASE_URL: postgresql://corteo_app:corteo_app_ci_nao_secreta@127.0.0.1:5432/corteo
   DATABASE_ADMIN_URL: postgresql://corteo_admin:corteo_admin_ci_nao_secreta@127.0.0.1:5432/corteo
+  # Segredos FICTÍCIOS de CI (não são segredos reais; só existem durante o job).
+  JWT_SEGREDO: ci-jwt-segredo-ficticio-nao-secreto-0123456789abcdef
+  LIMITE_SEGREDO: ci-limite-segredo-ficticio-nao-secreto-0123456789abcdef
   PORT: '3000'
   WEB_ORIGEM: http://localhost:3001
   NEXT_PUBLIC_API_URL: http://localhost:3000
