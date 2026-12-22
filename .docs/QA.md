@@ -5,7 +5,7 @@
 > **Status:** esqueleto implementado (spec 0001); comandos abaixo executados em 2026-12-22
 > **Última revisão aprovada por:** Bruno Lucildo em 2026-12-22
 
-> As ferramentas e versões desta página são **premissas não confirmadas** até os ADRs 0016 a 0019 serem aceitos. Se um comando divergir do repositório, vale o `package.json` raiz.
+> As ferramentas e versões desta página são **premissas não confirmadas** até os ADRs 0016 a 0020 serem aceitos. Se um comando divergir do repositório, vale o `package.json` raiz.
 
 ## 1. Baseline
 
@@ -37,7 +37,7 @@ Ferramentas e versões: ADR 0016 (`proposto`).
 | --- | --- | --- | --- | --- | --- |
 | 1 | Lint e formatação nos arquivos em stage | antes de commitar (Husky `pre-commit` → `pnpm exec lint-staged`) | automático no `git commit` | padrão de código | R5A e R7A3 |
 | 2 | Lint, formatação, tipos e build | antes de mesclar (CI) | `pnpm lint`, `pnpm format:check`, `pnpm typecheck`, `pnpm build` | o projeto compila sem erros de tipo | R5B |
-| 3 | E2E com Playwright | antes de mesclar (CI) | `pnpm test:e2e` (exige `pnpm db:up` e migrations aplicadas) | fluxos críticos de web e API | R5A e R5B |
+| 3 | E2E com Playwright | antes de mesclar (CI) | `pnpm test:e2e` (exige `pnpm db:up`, `pnpm db:papeis` e migrations aplicadas) | fluxos críticos de web e API | R5A e R5B |
 
 `pnpm test:e2e` gera o cliente, faz o build da API e da web e roda o Playwright, que sobe a API, uma segunda API com banco inalcançável e a web (`playwright.config.ts`).
 
@@ -57,8 +57,9 @@ Ferramentas e versões: ADR 0016 (`proposto`).
 **Decisão do responsável (G4, 2026-12-22):** o gate de merge é **somente** os três acima.
 
 > **Risco registrado:** sem esses testes no gate, regras de domínio, a RLS e a restrição de exclusão da agenda só são protegidas se alguém rodar a suíte. Reavaliar agora que o CI existe.
+> **Risco da spec 0002:** os testes que provam o isolamento entre barbearias (`TESTING.md` §4.3) rodam em `pnpm test:integration`, no job `complementar` (`continue-on-error`), **fora do gate de merge**. Um PR que quebre a RLS ainda pode ser mesclado com os três gates verdes; o responsável deve conferir o job `complementar` antes de mesclar. Decisão de promovê-lo ao gate: do responsável.
 
-> **CI (`.github/workflows/ci.yml`):** o job `gate` roda lint, `format:check`, `typecheck`, `build`, `db:migrate` e `test:e2e` com PostgreSQL como serviço; o job `complementar` (`continue-on-error`, informativo, **não deve ser exigido** na proteção de branch) roda `deps:verificar`, `test` e `test:integration`. Detalhes em `INFRASTRUCTURE.md`. A prova de que o CI funciona só existe com o PR aberto; condições do plano gratuito do GitHub Actions continuam a conferir.
+> **CI (`.github/workflows/ci.yml`):** o job `gate` roda lint, `format:check`, `typecheck`, `build`, `db:papeis`, `db:migrate` e `test:e2e` com PostgreSQL como serviço (`DATABASE_URL` do papel `corteo_app` e `DATABASE_ADMIN_URL` do papel `corteo_admin`, fictícias); o job `complementar` (`continue-on-error`, informativo, **não deve ser exigido** na proteção de branch) roda `deps:verificar`, `test` e `test:integration`. Detalhes em `INFRASTRUCTURE.md`. A prova de que o CI funciona só existe com o PR aberto; condições do plano gratuito do GitHub Actions continuam a conferir.
 
 ## 4. Como subir o ambiente
 
@@ -68,12 +69,13 @@ Passo a passo completo em `DEVELOPMENT.md` §0. Resumo:
 pnpm install
 cp .env.example .env      # troque os placeholders
 pnpm db:up                # PostgreSQL 18 via Docker Compose
-pnpm db:migrate
+pnpm db:papeis            # papéis corteo_app e corteo_admin (antes das migrations)
+pnpm db:migrate           # como corteo_admin (DATABASE_ADMIN_URL)
 pnpm --filter @corteo/api run build && pnpm --filter @corteo/api run start
 pnpm --filter @corteo/web run dev
 ```
 
-O app mobile ainda não existe (Fase 4).
+Ordem obrigatória: `db:up` → `db:papeis` → `db:migrate`. Um `.env` criado antes da spec 0002 precisa ser refeito a partir de `.env.example` (nova `DATABASE_ADMIN_URL`; `DATABASE_URL` passa a usar `corteo_app`). Para criar uma barbearia: `pnpm --filter @corteo/api run barbearia:criar --nome <nome> --fuso <IANA>`. O app mobile ainda não existe (Fase 4).
 
 ## 5. Checklist manual
 
@@ -94,7 +96,7 @@ O app mobile ainda não existe (Fase 4).
 **API**
 - [ ] Resposta de erro no formato definido em `API.md`.
 - [ ] Rota protegida recusa chamada sem sessão e sem permissão.
-- [ ] Uma barbearia não enxerga dados de outra.
+- [ ] Uma barbearia não enxerga dados de outra (coberto por `pnpm test:integration`, `TESTING.md` §4.3; rode-o antes de mesclar).
 
 ## 6. Dívidas de QA conhecidas
 

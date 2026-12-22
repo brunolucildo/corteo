@@ -1,2 +1,3 @@
-// Esquema Drizzle. Sem tabela de negócio na spec 0001; as tabelas entram a partir da spec 0002.
-export {};
+// Esquema Drizzle. Tabelas de negócio entram a partir da spec 0006; use `./tenant.ts` nelas.
+export { barbearia } from './barbearia.js';
+export { colunaTenantId, indicePorTenant } from './tenant.js';

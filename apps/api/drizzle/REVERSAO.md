@@ -10,3 +10,34 @@ de `drizzle.__drizzle_migrations` se for reaplicar.
 -- Só funciona se nenhum objeto depender da extensão (ex.: a restrição de exclusão da agenda).
 DROP EXTENSION IF EXISTS btree_gist;
 ```
+
+## 0001_tabela_barbearia
+
+```sql
+-- Não existe dado de negócio referenciando `barbearia` ainda; com tabelas de negócio, remova-as antes.
+DROP TABLE IF EXISTS barbearia;
+```
+
+## 0002_funcao_isolamento_por_barbearia
+
+```sql
+-- Antes, desfaça a RLS das tabelas que a usaram (ALTER TABLE ... DISABLE ROW LEVEL SECURITY;
+-- DROP POLICY isolamento_por_barbearia ON ...).
+DROP FUNCTION IF EXISTS habilitar_isolamento_por_barbearia(regclass);
+```
+
+## Papéis de banco (`pnpm db:papeis`, spec 0002)
+
+Os papéis `corteo_app` e `corteo_admin` NÃO são criados por migration; o script `pnpm db:papeis`
+(superusuário `POSTGRES_*`) os cria e os atualiza. Reversão manual, só depois de reverter todas as
+migrations que concedem privilégios a eles e com o banco sem objetos pertencentes a eles:
+
+```sql
+-- Como superusuário. Se `drizzle` foi transferido ao papel administrativo, devolva-o antes:
+ALTER SCHEMA drizzle OWNER TO corteo;
+ALTER TABLE drizzle.__drizzle_migrations OWNER TO corteo;
+DROP OWNED BY corteo_app;   -- revoga privilégios concedidos
+DROP OWNED BY corteo_admin; -- ATENÇÃO: apaga objetos do papel administrativo (tabelas, função)
+DROP ROLE corteo_app;
+DROP ROLE corteo_admin;
+```

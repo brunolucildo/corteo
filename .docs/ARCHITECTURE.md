@@ -2,7 +2,7 @@
 
 > **Público:** agentes de código e pessoas que vão atuar no projeto.
 > **Fonte de verdade:** este arquivo.
-> **Status:** alvo, com o esqueleto da spec 0001 implementado (API com `GET /v1/saude`, web mínima, cliente gerado); nenhum módulo de negócio ainda
+> **Status:** alvo, com o esqueleto (spec 0001) e o núcleo de barbearia e isolamento por tenant (spec 0002) implementados; nenhum módulo de negócio ainda
 > **Última revisão aprovada por:** Bruno Lucildo em 2026-12-22
 
 ## 1. Visão
@@ -34,7 +34,7 @@ Tudo aqui é **alvo**, exceto o que a seção 4 marca como implementado. Hoje o 
 | E2E | Playwright (web e API) | `@playwright/test` ^1.66 | regra fixa do fluxo |
 | Testes e qualidade | Vitest 5, ESLint 10, Prettier 3, dependency-cruiser 18, Husky 9 | premissa não confirmada | ADR 0016 |
 
-> Versões: as da coluna acima vêm dos manifestos (`package.json`); as marcadas como premissa dependem da aceitação dos ADRs 0016 a 0019. ⚠ A DEFINIR: versões de mobile, Tailwind, shadcn/ui, pg-boss e Expo (ainda não instalados) — dono: Bruno Lucildo
+> Versões: as da coluna acima vêm dos manifestos (`package.json`); as marcadas como premissa dependem da aceitação dos ADRs 0016 a 0020. ⚠ A DEFINIR: versões de mobile, Tailwind, shadcn/ui, pg-boss e Expo (ainda não instalados) — dono: Bruno Lucildo
 > ⚠ A DEFINIR: Redis — o contexto inicial diz "quando necessário"; hoje nenhum caso de uso o exige (jobs usam pg-boss) — impacto: infraestrutura — dono: Bruno Lucildo
 
 ## 4. Estrutura do repositório (alvo e estado atual)
@@ -47,7 +47,7 @@ apps/
 packages/     código compartilhado (contratos, cliente gerado etc.)
 ```
 
-**Estado atual (spec 0001):** existem `apps/api`, `apps/web` e `packages/cliente-api` (cliente tipado gerado do OpenAPI; arquivos gerados não versionados), além de `e2e/`, `scripts/`, `docker-compose.yml` e `.github/`. **Faltam:** `apps/mobile` (Fase 4), os nove módulos em `apps/api/src/modules/` e qualquer outro pacote em `packages/`. Na API, `src/saude/` (rota de saúde), `src/shared/` e `src/infrastructure/` ficam fora dos módulos. Detalhes: `DEVELOPMENT.md` §0.1 e ADR 0018.
+**Estado atual (spec 0001):** existem `apps/api`, `apps/web` e `packages/cliente-api` (cliente tipado gerado do OpenAPI; arquivos gerados não versionados), além de `e2e/`, `scripts/`, `docker-compose.yml` e `.github/`. **Faltam:** `apps/mobile` (Fase 4), os nove módulos em `apps/api/src/modules/` e qualquer outro pacote em `packages/`. Na API, `src/saude/` (rota de saúde), `src/shared/` e `src/infrastructure/` ficam fora dos módulos. A spec 0002 acrescentou `src/nucleo/` (núcleo da plataforma: hoje só `barbearia/`, com `domain`, `application` e `infrastructure`, fora dos nove módulos e da RLS), `src/cli/` (CLI que usa o papel administrativo) e, em `apps/api/`, `scripts/` (`db-papeis.ts`) e `test/` (helpers dos testes de integração). Detalhes: `DEVELOPMENT.md` §0.1 e ADR 0018.
 
 > ⚠ A DEFINIR: nomes e conteúdo de pacotes futuros em `packages/` além de `cliente-api` — impacto: fronteiras entre apps — dono: Bruno Lucildo
 
@@ -97,7 +97,7 @@ A tabela acima foi confirmada pelo responsável em 2026-12-22 (G4 do bloco 1).
 
 ### 5.5 Verificação automática
 
-Aprovada como **gate-alvo**. Ferramenta escolhida na spec 0001: **dependency-cruiser** 18 (`.dependency-cruiser.cjs`, comando `pnpm deps:verificar`; `pnpm deps:verificar:prova` prova que ele detecta violação). Cobre as regras de 5.2, a proibição de importar camadas internas de outro módulo (5.4) e ciclos. Roda **fora do gate de merge** (`QA.md` §3), no job informativo do CI. Como `modules/` está vazio, as regras só serão exercitadas pelo código real a partir da spec 0003. Premissa não confirmada (ADR 0016).
+Aprovada como **gate-alvo**. Ferramenta escolhida na spec 0001: **dependency-cruiser** 18 (`.dependency-cruiser.cjs`, comando `pnpm deps:verificar`; `pnpm deps:verificar:prova` prova que ele detecta violação). Cobre as regras de 5.2 (aplicadas a `modules/<nome>/` e a `nucleo/<nome>/`), a proibição de importar camadas internas de outro módulo (5.4) e ciclos, e três regras da spec 0002: `nucleo-so-por-application` (fora do núcleo, só a camada `application` de um núcleo é importável), `api-sem-cli` (nada em `src/` fora de `src/cli/` importa a CLI) e `api-sem-conexao-administrativa` (só `src/cli/` e os `*.spec.ts` importam arquivos `-admin.ts`). Roda **fora do gate de merge** (`QA.md` §3), no job informativo do CI. Como `modules/` está vazio, as regras só serão exercitadas pelo código real a partir da spec 0003. Premissa não confirmada (ADR 0016).
 
 ## 6. Dados e multi-tenancy
 
@@ -107,7 +107,12 @@ Aprovada como **gate-alvo**. Ferramenta escolhida na spec 0001: **dependency-cru
 - **Conflito de agenda:** restrição de exclusão no PostgreSQL por profissional (ADR 0009).
 - Detalhes em `DATA.md`.
 
-> ⚠ A DEFINIR: como o tenant da requisição chega ao banco para a RLS — impacto: toda consulta — dono: Bruno Lucildo
+### 6.1 Propagação do tenant e núcleo (spec 0002, ADR 0020 `proposto`)
+
+- A barbearia da requisição chega ao banco por `set_config('app.tenant_id', id, true)`, local à transação; a política RLS lê essa configuração e, sem ela, devolve zero linhas.
+- A porta `ExecutorTransacional` (`src/shared/executor-transacional.ts`) é o único caminho de acesso do papel de aplicação; a implementação `ExecutorTransacionalPostgres` (`src/infrastructure/executor-transacional-postgres.ts`) usa `pool.connect()` próprio, descarta conexão em falha de protocolo e recusa papel com `SUPERUSER` ou `BYPASSRLS` (falha fechada).
+- Dois papéis de banco: `corteo_app` (API) e `corteo_admin` (migrations e CLI), criados por `pnpm db:papeis`. Detalhes em `DATA.md` §6.
+- `src/nucleo/barbearia/`: domínio (código de entrada, fuso IANA, estado), casos de uso (`CriarBarbearia`, `ConsultarBarbeariaPorCodigo`), leitura pelo papel da aplicação (`LeituraBarbeariaPostgres`) e escrita só administrativa (`RepositorioBarbeariaAdmin`, usada só pela CLI). O `BarbeariaModule` expõe apenas a consulta por código.
 
 ## 7. Fronteiras e contratos
 
@@ -147,12 +152,13 @@ Mercado Pago (gateway), Resend (e-mail), Supabase Storage (arquivos), Expo Notif
 | 0017 | Formato de erro `problem+json`, correlação e log sem query string | proposto |
 | 0018 | Organização do monorepo | proposto |
 | 0019 | Migrations e contêiner próprio de teste | proposto |
+| 0020 | Propagação do tenant, papéis de banco e executor transacional | proposto |
 
-Os ADRs 0001 a 0015 foram aceitos no G4 do bloco 1 (2026-12-22). Os ADRs 0016 a 0019 estão `propostos`: só viram `aceito` com a decisão explícita do responsável.
+Os ADRs 0001 a 0015 foram aceitos no G4 do bloco 1 (2026-12-22). Os ADRs 0016 a 0020 estão `propostos`: só viram `aceito` com a decisão explícita do responsável.
 
 ## 11. Dívidas e lacunas conhecidas
 
-- Hospedagem e tratamento de segredos em ambiente publicado seguem **A DEFINIR** (ver tabelas dos documentos). Versões, ferramenta de dependências e formato de erro da API são hoje premissas não confirmadas (ADRs 0016 a 0019).
+- Hospedagem e tratamento de segredos em ambiente publicado seguem **A DEFINIR** (ver tabelas dos documentos). Versões, ferramenta de dependências, formato de erro da API e o modelo de papéis de banco são hoje premissas não confirmadas (ADRs 0016 a 0020).
 - E2E do app mobile nativo não é coberto pelo Playwright; só testes de componente por ora (decisão revisável na Fase 4).
 
 ## 12. Regras ao evoluir a arquitetura
@@ -178,6 +184,8 @@ Os ADRs 0001 a 0015 foram aceitos no G4 do bloco 1 (2026-12-22). Os ADRs 0016 a 
 | Redis | A DEFINIR | contexto §6 | infraestrutura | Bruno Lucildo |
 | Tabela de dependência entre camadas (seção 5.2) | decidido | confirmação G4, 2026-12-22 | gate de arquitetura | — |
 | Propagação do tenant à RLS: configuração local à transação; papéis de banco aplicação (sem `BYPASSRLS`) e administrativo | decidido | quiz da Fase 1, 2026-12-22 | modelo de acesso a dados | — |
+| Nomes `app.tenant_id`, `corteo_app`, `corteo_admin`, pasta `nucleo/` e regras novas do dependency-cruiser | premissa não confirmada (ADR 0020) | spec 0002 | acesso a dados e estrutura | Bruno Lucildo |
+| Hospedagem permite papel com `BYPASSRLS` | A DEFINIR (pendência não bloqueante do ADR 0020) | spec 0002 | operação | Bruno Lucildo |
 | Garantia de entrega dos eventos: tabela transacional + job; SSE em memória | decidido | quiz da Fase 2, 2026-12-22 | comissão e notificações | — |
 | Ferramenta de verificação de dependências: dependency-cruiser | premissa não confirmada (ADR 0016) | spec 0001 | QA | Bruno Lucildo |
 | Pacote `@corteo/cliente-api` e organização do monorepo | premissa não confirmada (ADR 0018) | spec 0001 | monorepo | Bruno Lucildo |

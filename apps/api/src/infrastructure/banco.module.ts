@@ -1,5 +1,10 @@
 import { Global, Inject, Module, type OnModuleDestroy } from '@nestjs/common';
+import { ExecutorTransacional } from '../shared/executor-transacional.js';
 import { criarConexaoBanco, type ConexaoBanco } from './banco.js';
+import {
+  ExecutorTransacionalIndisponivel,
+  ExecutorTransacionalPostgres,
+} from './executor-transacional-postgres.js';
 import { SondaBanco, SondaBancoPostgres } from './sonda-banco.js';
 
 const CONEXAO_BANCO = Symbol('CONEXAO_BANCO');
@@ -20,8 +25,16 @@ const CONEXAO_BANCO = Symbol('CONEXAO_BANCO');
         new SondaBancoPostgres(conexao?.banco),
       inject: [CONEXAO_BANCO],
     },
+    {
+      provide: ExecutorTransacional,
+      useFactory: (conexao: ConexaoBanco | undefined): ExecutorTransacional =>
+        conexao
+          ? new ExecutorTransacionalPostgres(conexao.pool)
+          : new ExecutorTransacionalIndisponivel(),
+      inject: [CONEXAO_BANCO],
+    },
   ],
-  exports: [SondaBanco],
+  exports: [SondaBanco, ExecutorTransacional],
 })
 export class BancoModule implements OnModuleDestroy {
   constructor(@Inject(CONEXAO_BANCO) private readonly conexao: ConexaoBanco | undefined) {}

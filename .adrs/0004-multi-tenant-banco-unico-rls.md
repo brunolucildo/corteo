@@ -19,4 +19,6 @@ O produto deve suportar várias barbearias com isolamento de dados (contexto §1
 ## Consequências
 - Positivas: defesa em profundidade contra vazamento.
 - Negativas: políticas de RLS em SQL manual nas migrations; testes de isolamento obrigatórios.
-- Impacto em código, operação e time: como o tenant chega ao banco é A DEFINIR (`ARCHITECTURE.md`).
+- Impacto em código, operação e time: como o tenant chega ao banco e com quais papéis de banco a aplicação conecta ficou para o ADR 0020 (`proposto`; ver nota abaixo).
+
+> **Nota (2026-12-22, sem mudar a decisão):** o ADR 0020 detalha a propagação do tenant por configuração local à transação, os papéis `corteo_app` (sem `BYPASSRLS`) e `corteo_admin`, o executor transacional e a função SQL `habilitar_isolamento_por_barbearia`. A RLS não protege contra SQL injection nem contra o papel administrativo; FK entre tabelas de negócio exige chave composta `(tenant_id, id)` (`DATA.md` §6).

@@ -23,3 +23,4 @@ O modelo está em `.docs/RULES.md`, seção 5. Crie ADR quando a decisão mudar 
 | 0017 | Formato de erro `problem+json`, correlação e log sem query string | proposto |
 | 0018 | Organização do monorepo | proposto |
 | 0019 | Migrations e contêiner próprio de teste | proposto |
+| 0020 | Propagação do tenant, papéis de banco e executor transacional | proposto |
