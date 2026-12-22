@@ -43,6 +43,8 @@ A experiência do app **se adapta ao perfil autenticado** (cliente ou barbeiro),
 - Interface em **pt-BR**, moeda BRL, datas no fuso da barbearia.
 - Tom de voz: **A DEFINIR** (`BRAND.md`).
 
+> ⚠ A DEFINIR: caixa de títulos e botões em pt-BR (frase com inicial maiúscula ou Title Case). A skill `web-design-guidelines` sugere Title Case, que é uma convenção do inglês; não vale para a interface sem decisão do responsável — impacto: textos de toda a UI e a revisão feita pela skill — dono: Bruno Lucildo
+
 ## 7. Telas previstas (do contexto inicial)
 
 - **Web (administrador):** dashboard; clientes; profissionais; serviços; planos e assinaturas; agenda diária, semanal e mensal; financeiro com inadimplência e relatórios; comissões.
@@ -69,3 +71,4 @@ Nada implementado.
 | Interface em pt-BR | decidido | R4c, 2026-12-22 | textos | — |
 | Direção visual, paleta, tipografia, layout, movimento | A DEFINIR | R6 | identidade | Bruno Lucildo |
 | Ferramenta automatizada de acessibilidade | A DEFINIR | R6 | QA | Bruno Lucildo |
+| Caixa de títulos e botões em pt-BR | A DEFINIR | skill `web-design-guidelines` | textos da UI | Bruno Lucildo |
