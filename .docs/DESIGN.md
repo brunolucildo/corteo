@@ -1,0 +1,71 @@
+# DESIGN — Corteo
+
+> **Público:** agentes de código e pessoas que vão atuar no projeto.
+> **Fonte de verdade:** este arquivo (alvo); depois, a implementação e o protótipo, se existir.
+> **Status:** alvo (projeto novo: nada implementado)
+> **Última revisão aprovada por:** Bruno Lucildo em 2026-12-22
+
+> Não existe protótipo, Figma nem identidade visual no que foi informado (R6, 2026-12-22). Este documento registra apenas decisões já tomadas e deixa o restante **A DEFINIR**, sem propor uma identidade.
+
+## 1. Direção visual
+
+O contexto inicial pede uma interface **moderna, intuitiva e responsiva**, simples para clientes e eficiente para profissionais e administradores.
+
+> ⚠ A DEFINIR: direção visual (estilo, referências, sensação desejada) — impacto: toda a interface — dono: Bruno Lucildo
+
+## 2. Plataformas
+
+| Superfície | Quem usa | Tecnologia |
+| --- | --- | --- |
+| Web administrativa (e acesso web de cliente) | administrador (principal); cliente | Next.js, React, Tailwind CSS, shadcn/ui |
+| App mobile único (Android e iOS) | cliente e barbeiro (administrador possível) | React Native, Expo, NativeWind |
+
+A experiência do app **se adapta ao perfil autenticado** (cliente ou barbeiro), conforme o contexto §4.
+
+## 3. Paleta, tipografia, layout e movimento
+
+> ⚠ A DEFINIR: paleta com papéis e contraste — impacto: tokens do `DESIGN_SYSTEM.md` — dono: Bruno Lucildo
+> ⚠ A DEFINIR: tipografia — dono: Bruno Lucildo
+> ⚠ A DEFINIR: grade, espaçamento e densidade das telas administrativas — dono: Bruno Lucildo
+> ⚠ A DEFINIR: uso de movimento e animação — dono: Bruno Lucildo
+
+## 4. Tema escuro
+
+**Sim, na web e no mobile** (R6, 2026-12-22). A paleta precisa de variantes clara e escura com contraste conferido.
+
+## 5. Acessibilidade (obrigatório)
+
+- **WCAG AA como alvo** (R6, 2026-12-22): contraste, foco visível, rótulos, navegação por teclado na web.
+- Verificação: checklist manual em `QA.md`; ferramenta automatizada de acessibilidade é **A DEFINIR**.
+
+## 6. Idioma e conteúdo
+
+- Interface em **pt-BR**, moeda BRL, datas no fuso da barbearia.
+- Tom de voz: **A DEFINIR** (`BRAND.md`).
+
+## 7. Telas previstas (do contexto inicial)
+
+- **Web (administrador):** dashboard; clientes; profissionais; serviços; planos e assinaturas; agenda diária, semanal e mensal; financeiro com inadimplência e relatórios; comissões.
+- **App cliente:** início; agendamento; meus agendamentos; planos; perfil.
+- **App barbeiro:** minha agenda; atendimentos; controle de status; histórico; estimativa de comissão do mês.
+
+Detalhamento por tela nasce nas specs.
+
+## 8. Do e don't
+
+> ⚠ A DEFINIR: princípios de interface do projeto — dono: Bruno Lucildo
+
+## 9. Estado da implementação
+
+Nada implementado.
+
+## Decisões e premissas
+
+| Item | Estado | Origem | Impacto | Dono (se pendente) |
+| --- | --- | --- | --- | --- |
+| Web: Next.js, Tailwind, shadcn/ui; mobile: React Native, Expo, NativeWind | decidido / sugestão aprovada | contexto §6 e R6, 2026-12-22 | UI | — |
+| Tema escuro na web e no mobile | decidido | R6, 2026-12-22 | tokens | — |
+| WCAG AA como alvo | sugestão aprovada | R6, 2026-12-22 | UI | — |
+| Interface em pt-BR | decidido | R4c, 2026-12-22 | textos | — |
+| Direção visual, paleta, tipografia, layout, movimento | A DEFINIR | R6 | identidade | Bruno Lucildo |
+| Ferramenta automatizada de acessibilidade | A DEFINIR | R6 | QA | Bruno Lucildo |

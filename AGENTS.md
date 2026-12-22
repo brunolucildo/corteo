@@ -1,0 +1,88 @@
+# AGENTS.md — Corteo
+
+> Índice e regras para agentes de código e pessoas. Detalhes vivem em `.docs/`. Se o código divergir da documentação, o código vence; atualize `.docs/` na mesma mudança.
+
+## 1. O que é o projeto
+
+**Corteo** é uma plataforma de gestão para barbearias: agendamento online, profissionais, serviços, planos de assinatura, financeiro e estimativa de comissão. É composta por uma **web administrativa**, um **app mobile único** (Android e iOS, para clientes e barbeiros) e uma **API** em monólito modular, **multi-tenant** (várias barbearias isoladas).
+
+- **Tipo:** projeto de portfolio, sem uso profissional, sem prazo, desenvolvido por uma pessoa, só com planos gratuitos.
+- **Responsável:** Bruno Lucildo.
+- **Estado atual:** documentação aprovada; **nada implementado**. O repositório ainda não tem código, `package.json` nem remoto Git.
+
+## 2. Leia antes de trabalhar
+
+| Se você vai… | Leia |
+| --- | --- |
+| entender o produto e as regras de negócio | `.docs/BUSINESS.md` |
+| mexer em estrutura, módulos, camadas ou stack | `.docs/ARCHITECTURE.md` e `.adrs/` |
+| escrever código | `.docs/DEVELOPMENT.md` |
+| tocar em dados, migrations ou multi-tenancy | `.docs/DATA.md` |
+| criar ou alterar endpoints | `.docs/API.md` |
+| mexer em autenticação, permissões ou dados pessoais | `.docs/SECURITY.md` e `.docs/COMPLIANCE.md` |
+| integrar Mercado Pago, e-mail, arquivos ou push | `.docs/INTEGRATIONS.md` |
+| validar, testar ou abrir PR | `.docs/QA.md` e `.docs/TESTING.md` |
+| logs, erros ou operação | `.docs/OBSERVABILITY.md` e `.docs/INFRASTRUCTURE.md` |
+| mexer em interface | `.docs/DESIGN.md`, `.docs/DESIGN_SYSTEM.md` e `.docs/BRAND.md` |
+| planejar ordem de entrega | `.docs/ROADMAP.md` |
+| qualquer tarefa de desenvolvimento | `.docs/RULES.md` (fluxo obrigatório) |
+
+## 3. Comandos
+
+**Nenhum comando existe ainda.** Instalação, subida, testes, lint, tipos e build serão criados com o esqueleto do projeto e registrados em `.docs/QA.md` e `.docs/DEVELOPMENT.md`. Não invente comandos: se um gate não tem comando, é pendência bloqueante.
+
+## 4. Regras não negociáveis
+
+1. **O plano manda.** O desenvolvimento segue o plano em `.plans/`; sem plano com status `pronto para implementar` não há código.
+2. **Pendência bloqueante para todo o desenvolvimento.** Pare, pergunte e só retome com resposta explícita, mesmo na iteração contínua. As paradas são as listadas em `.docs/RULES.md`, seção 8; o responsável não definiu paradas extras.
+3. **Sem atribuição de IA em commits e PRs:** nada de "Feito pelo Claude", "Generated with ..." nem `Co-Authored-By` de IA.
+4. **Testes E2E sempre com Playwright** (web e API). Exceção registrada pelo responsável: o app mobile nativo só tem testes de componente por ora; o E2E mobile será decidido na Fase 4.
+5. **Não suponha.** Item `A DEFINIR` nos documentos não se resolve por palpite: pergunte ao dono indicado.
+6. **Multi-tenant sempre:** toda tabela de negócio tem `tenant_id` e RLS; nenhuma consulta ignora o tenant (ADR 0004).
+7. **Dados pessoais:** nunca em logs, nunca dados reais de pessoas em teste ou exemplo; LGPD obrigatória (`.docs/COMPLIANCE.md`).
+8. **Segredos:** nunca commite `.env`, chave, token ou credencial.
+9. **Idioma:** documentos e commits em pt-BR; identificadores de código em português sem acento; vocabulário técnico em inglês (`.docs/DEVELOPMENT.md`).
+10. **Condições de provedores** (planos gratuitos, limites, exigências de conta) estão "a conferir": não as trate como fato.
+
+### Git
+
+Conventional Commits com descrição em pt-BR; branch padrão `main`, sem commit direto (exceto o commit raiz); toda mudança por branch e PR, que o responsável revisa e mescla; **nunca merge automático**. O push está **desligado** até o remoto do GitHub existir. Hooks de pre-commit: Husky com lint-staged.
+
+### Execução assistida por IA
+
+| Item | Valor |
+| --- | --- |
+| Papéis por modelo | Advisor: Opus (valida e revisa, sem editar código); Dev: Sonnet (implementa); Tester: Haiku (testa, sem tocar em produção) |
+| Iteração contínua | em sequência pelo mapa de specs (um PR por spec, em ordem, em branches encadeadas) |
+| Limite | 3 ciclos de correção por fatia; depois, 1 consulta ao Advisor e no máximo 1 ciclo extra; se falhar, é pendência bloqueante |
+
+## 5. Fluxo Spec Driven
+
+```
+pedido grande ──► breakdown-specs ──► N specs
+pedido pequeno ─► create-spec ───────► 1 spec
+ideia vaga ─────► feature-concept ───► spec + plano
+spec vaga ──────► refine-spec
+spec pronta ────► plano em .plans (obrigatório) ─► implement-me <slug> segue as fatias do plano
+                  ► código + testes (E2E com Playwright) + gates + ADR + commit-and-push (sem atribuição de IA)
+                  ► PR (nunca merge) + relatório; pendência bloqueante para tudo
+código fora do padrão ─► refactor-slices
+```
+
+**Skills do projeto** (a instalar no G5, em `.claude/skills/`): `create-spec`, `refine-spec`, `feature-concept`, `breakdown-specs`, `implement-me`, `commit-and-push` e `refactor-slices` (esta ficará **bloqueada** até haver código e os itens pendentes do `target-architecture.md` serem decididos).
+
+## 6. Mapa de `.docs/`
+
+`BUSINESS`, `ARCHITECTURE`, `DEVELOPMENT`, `DATA`, `API`, `SECURITY`, `COMPLIANCE`, `INTEGRATIONS`, `ROADMAP`, `QA`, `TESTING`, `OBSERVABILITY`, `INFRASTRUCTURE`, `DESIGN`, `DESIGN_SYSTEM`, `BRAND` e `RULES`. Cada documento termina com a tabela "Decisões e premissas", que mostra o que é decidido e o que está `A DEFINIR`, com dono.
+
+## 7. Estrutura do repositório
+
+**Hoje:** `.docs/`, `.adrs/` (ADRs 0001 a 0015), `.plans/`, `README.md`, `AGENTS.md`, `CLAUDE.md`. As pastas `.specs/` e `.claude/skills/` nascem na instalação do fluxo (G5).
+
+**Alvo (monorepo pnpm):** `apps/api` (NestJS; módulos em `apps/api/src/modules/`), `apps/web` (Next.js), `apps/mobile` (Expo), `packages/*`.
+
+Módulos do backend: `identidade-acesso`, `clientes`, `profissionais`, `servicos`, `agendamentos`, `assinaturas`, `pagamentos`, `financeiro`, `notificacoes`. Camadas de cada módulo: `domain`, `application`, `infrastructure`, `presentation`.
+
+## 8. Como pedir ajuda
+
+Em dúvida, pare e pergunte ao responsável com opções e uma recomendação. Antes de qualquer ação destrutiva, de adicionar dependência relevante ou de mudar uma decisão dos ADRs, peça confirmação explícita.
