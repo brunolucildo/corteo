@@ -69,7 +69,7 @@ spec pronta ────► plano em .plans (obrigatório) ─► implement-me <
 código fora do padrão ─► refactor-slices
 ```
 
-**Skills do projeto** (instaladas em `.claude/skills/`): `create-spec`, `refine-spec`, `feature-concept`, `breakdown-specs`, `implement-me`, `commit-and-push` e `refactor-slices` (**bloqueada**: `target-architecture.md` com `ESTADO: BLOQUEADO`, 7 itens pendentes, até haver código e esses itens serem decididos). Skill de terceiros: `frontend-design` (direção visual de interface; copiada sem alterações do plugin oficial).
+**Skills do projeto** (instaladas em `.claude/skills/`): `create-spec`, `refine-spec`, `feature-concept`, `breakdown-specs`, `implement-me`, `commit-and-push` e `refactor-slices` (**bloqueada**: `target-architecture.md` com `ESTADO: BLOQUEADO`, 7 itens pendentes, até haver código e esses itens serem decididos). Skills de terceiros (copiadas sem alterações): `frontend-design` (direção visual de interface) e `web-design-guidelines` (revisão de código de UI contra as Web Interface Guidelines; autor Vercel, versão 1.1.0).
 
 ## 6. Mapa de `.docs/`
 

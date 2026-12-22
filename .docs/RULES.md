@@ -246,6 +246,7 @@ Nenhuma. / `pacote@versao` em `workspace` — motivo.
 | Refatorar código fora da arquitetura-alvo | `refactor-slices` (bloqueada: ver ESTADO em `.claude/skills/refactor-slices/references/target-architecture.md`) |
 | Commitar e subir ao fim da spec | `commit-and-push` |
 | Direção visual ao criar ou reformular interface (skill de terceiros) | `frontend-design` |
+| Revisar código de UI contra as Web Interface Guidelines (skill de terceiros) | `web-design-guidelines` |
 
 As skills do projeto vivem em `.claude/skills/<nome>/SKILL.md`. Ao alterar uma skill, atualize esta tabela e o `AGENTS.md` na mesma mudança.
 
