@@ -1,6 +1,6 @@
 # Plano — Conta, login e sessões
 
-- **Status:** rascunho
+- **Status:** em implementação
 - **Slug:** identidade-login
 - **Spec:** `.specs/0003-identidade-login.md`
 - **Data:** 2026-12-22
@@ -68,16 +68,22 @@ Sem sistemas externos. Biblioteca Argon2 (dependência relevante; justificar e r
 6. Telas web e consumo pelo cliente gerado; cadastro com versão do texto provisório de termos.
 7. Registrar ADRs; atualizar `SECURITY.md`, `API.md`, `COMPLIANCE.md` (consentimento).
 
+## Ajustes do Advisor (Opus, 2026-12-22) — contrato de implementação
+**A. Reconciliação.** (1) Use `src/shared/` (portas, lógica pura), `src/infrastructure/` (implementações) e `src/modules/identidade-acesso/{domain,application,infrastructure,presentation}`; esquema Drizzle em `src/infrastructure/esquema/*.ts` exportado no `index.ts`; testes ao lado do código (`*.spec.ts`, `*.app.spec.ts`, `*.integration.spec.ts`); migrations a partir de `0003_`, reversão manual em `drizzle/REVERSAO.md`. (2) Tabelas globais sem RLS (ADR 0005): incluir cada uma em `TABELAS_SEM_TENANT` (`test/verificar-catalogo.ts`), `REVOKE ALL ... FROM PUBLIC` e GRANT mínimo a `corteo_app` (`conta` SELECT/INSERT; `consentimento` SELECT/INSERT; `sessao` e `sessao_refresh` SELECT/INSERT/UPDATE; limite SELECT/INSERT/UPDATE/DELETE); acesso sempre por `ExecutorTransacional.semBarbearia`; toda consulta de sessão filtra por `conta_id` (teste com duas contas); sessão alheia → **404**. (3) `Relogio` em `src/shared/relogio.ts`, `RelogioSistema` em `src/infrastructure/`, `RelogioFixo` em `apps/api/test/`; domain recebe `agora: Date`; usar o relógio em `iat`/`exp` e expirações, nunca `now()` do banco para regra. (4) Guarda global negando por padrão, `@Publica()` em saúde, cadastro, login, renovação e sair; guarda, decorator `@ContaAutenticada()` e porta `VerificadorAcesso` em `src/shared/autenticacao/`; interfaces de repositório em `domain`. (5) CORS com `credentials: true`, `POST`/`DELETE` e cabeçalhos permitidos (origem fixa; atualizar `API.md`); `FiltroProblema` com `erros: [{campo, mensagem}]`; falha de conexão/timeout do banco → 503 num ponto único; JSON malformado → detalhe neutro (teste com senha sentinela).
+**B. Segurança.** (6) Nunca lançar dentro da transação quando o efeito precisa persistir: reuso de refresh e contagem de falha **retornam** resultado e o 401 sai após o COMMIT (teste prova que a sessão segue encerrada); e-mail duplicado capturado **fora** do executor; Argon2 **fora** da transação. (7) Refresh: tabela `sessao_refresh` (hash único, `sessao_id`, `emitido_em`, `usado_em`), sem `familia` (a sessão é a família); token de 32 bytes aleatórios guardado como SHA-256; rotação sob `SELECT ... FOR UPDATE` da sessão com teste de duas renovações simultâneas; token desconhecido → 401 sem efeito. (8) JWT com `jose`, HS256 fixo, claims `sub`, `sid`, `iss`, `aud`, `iat`, `exp`; a guarda consulta se a sessão segue ativa (leitura por PK). (9) Web: promessa única no cliente + `navigator.locks` entre abas, E2E de duas abas; sem janela de tolerância no servidor (risco aceito: resposta perdida → novo login). (10) Cookie `HttpOnly; Secure; SameSite=Strict; Path=/v1/autenticacao`, sem `Domain`; exigir `Origin` = `WEB_ORIGEM` e cabeçalho próprio em entrar/renovar/sair no modo cookie; `Cache-Control: no-store` nas respostas com token; refresh ausente do corpo no modo cookie (corpo só em modo explícito para a 0010); `sair` idempotente pelo refresh, limpa o cookie; não desligar `Secure` no E2E (ler `Set-Cookie` e reenviar à mão se preciso). (11) Argon2id com `node:crypto` (assíncrono, porta `HashSenha`, sal 16 B, saída 32 B, PHC, `timingSafeEqual`), m=19456 KiB, t=2, p=1 (confirmado pelo responsável); `engines` `>=24.7`; limites: senha 128, e-mail 254, nome 120; registrar no ADR a maturidade da API e `@node-rs/argon2` como alternativa. (12) `JWT_SEGREDO` e `LIMITE_SEGREDO` (mín. 32 bytes): placeholders em `.env.example`, fictícios em `ci.yml` e no `env` do `playwright.config.ts`; validar em `main.ts`, não no `AppModule`. (13) R5: teste determinístico — `HashSenha.verificar` chamado exatamente uma vez nos dois caminhos (conta inexistente com hash fictício de mesmos parâmetros); e razão entre medianas ≤ 1,5 com 20 amostras na integração. (14) Limite R8: chave = HMAC(escopo + e-mail normalizado + IP); reserva atômica antes do Argon2 (`INSERT ... ON CONFLICT DO UPDATE ... RETURNING`), zera no sucesso, teste de concorrência; 429 `problem+json` com `Retry-After` igual para conta existente ou não; limite também no cadastro (5 respostas 409 por origem em 15 min); `trust proxy` desligado por padrão e configurável; no E2E ligar e enviar `X-Forwarded-For` por teste. (15) Minimização: em `sessao` guardar só rótulo grosso do agente, não a origem; atualizar `DATA.md` §3 e `COMPLIANCE.md`.
+**C. Testes/docs.** (17) Casos também no E2E de API: reuso encerra a sessão, sessão alheia 404, bloqueio 429, renovação sem `Origin` válido recusada, login com banco fora 503; e-mails fictícios únicos por teste; expiração do bloqueio na integração com `RelogioFixo`. (18) Web sem Tailwind/shadcn; preservar a página de saúde; termos e privacidade em páginas provisórias, caixas desmarcadas, cliente envia a versão exibida e a API recusa versão desatualizada. (19) ADRs 0021 a 0023 `proposto`: autenticação; limite de requisições; token na web e CSRF. (20) Limpar textos obsoletos ("custo a confirmar") no plano, `SECURITY.md` §2 e nota do ADR 0006. **Premissas não confirmadas (destacar no PR):** refresh de 30 dias é prazo absoluto desde o login; "por conta e origem" = par e-mail+IP; limite do cadastro 5 em 15 min por origem. Teste de vazamento de log (R10) desde a fatia 1.
+
 ## Fatias de implementação
 | # | Fatia | Requisitos | Testes | Status |
 | - | ----- | ---------- | ------ | ------ |
-| 1 | Caminho mais fino: cadastrar conta (hash, aceite) e logar devolvendo acesso + refresh, sessão registrada | R1, R2, R3, R4 | Unitário: política de senha, hash; integração: cadastro e login com PostgreSQL real; E2E API (Playwright): cadastrar → logar | pendente |
-| 2 | Credencial inválida neutra e tempo equivalente | R5 | Integração: mesma resposta/status; teste de tempo com margem definida | pendente |
-| 3 | Refresh rotativo com detecção de reuso | R6 | Unitário (TDD) do agregado de sessão; integração: reuso encerra a sessão; E2E API: renovação e reuso | pendente |
-| 4 | Logout e gestão de sessões próprias | R7 | Integração: encerrar uma sessão não afeta a outra; E2E API; acesso a sessão alheia → 404/403 | pendente |
-| 5 | Limite 5/15 min com bloqueio de 15 min (mecanismo reutilizável) | R8 | Unitário da janela com relógio injetável; integração; E2E API: bloqueio em `problem+json` | pendente |
-| 6 | Logs e auditoria técnica sem dado pessoal | R10 | Integração: captura de log dos fluxos sem e-mail/senha/token (varredura) | pendente |
-| 7 | Telas web (cadastro, login, área autenticada, sair, sessões) | R9 | E2E Playwright web: cadastro, login, logout, renovação; estados de erro e carregamento | pendente |
+| 1 | Cadastro, `Relogio`, erros por campo, 503, CORS, segredos, teste de vazamento de log | R1, R2, R3 | Unitário (domínio), integração, app | pendente |
+| 2 | Login, JWT, guarda global e resposta neutra | R4, R5 | Unitário, integração, E2E API | pendente |
+| 3 | Refresh, reuso, cookie e CSRF | R6 | Integração (concorrência), E2E API | pendente |
+| 4 | Sair, listar e encerrar sessões | R7 | Integração, E2E API | pendente |
+| 5 | Limite no login e no cadastro | R8 | Integração (concorrência), E2E API | pendente |
+| 6 | Web: cadastro, login, área e sair | R9 | E2E web | pendente |
+| 7 | Web: renovação transparente, sessões e estados de erro | R9 | E2E web (duas abas) | pendente |
+| 8 | Varredura final de logs, ADRs 0021 a 0023 e documentos | R10 | Revisão, teste de vazamento | pendente |
 
 ## Arquivos previstos
 - `apps/api/src/modules/identidade-acesso/{domain,application,infrastructure,presentation}/` — conta, sessão, consentimento, limite
@@ -108,9 +114,9 @@ Sem sistemas externos. Biblioteca Argon2 (dependência relevante; justificar e r
 ## Perguntas abertas
 | Pergunta | Impacto | Bloqueante? | Quem decide |
 | -------- | ------- | ----------- | ----------- |
-| Validação do plano pelo Advisor e "pronto para implementar" | libera código | Sim (sair de rascunho) | Responsável/Advisor |
-| Gate de QA.md com comando A DEFINIR até a 0001 | execução dos gates | Sim até a 0001 concluir | Bruno Lucildo |
-| Custo do Argon2id (valores) a confirmar | segurança e desempenho | Sim para a fatia 1 (parar e perguntar antes de gravar) | Bruno Lucildo |
+| Validação do plano pelo Advisor e "pronto para implementar" | libera código | Resolvida pelo parecer do Advisor | Responsável/Advisor |
+| Gate de QA.md com comando A DEFINIR até a 0001 | execução dos gates | Resolvida (gates existem desde a 0001) | Bruno Lucildo |
+| Custo do Argon2id (valores) a confirmar | segurança e desempenho | Resolvida: confirmado pelo responsável em 2026-12-22 (m=19456 KiB, t=2, p=1) | Bruno Lucildo |
 | Biblioteca de Argon2 e de JWT | dependências | Não (justificar no ADR) | Bruno Lucildo |
 | Retenção de sessões, tentativas e consentimento | LGPD | Não | Bruno Lucildo |
 | Texto e versão inicial dos termos | consentimento | Não (provisório) | Bruno Lucildo |
