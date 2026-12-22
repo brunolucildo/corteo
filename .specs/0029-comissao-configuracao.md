@@ -49,12 +49,12 @@ Decisões compartilhadas: percentuais com até duas casas decimais, guardados co
 | ID | Requisito | Prioridade | Critério de aceite |
 | --- | --- | --- | --- |
 | R1 | O administrador define o percentual base de cada barbeiro, de 0 a 100, com até duas casas decimais | Must | Given 40,5, When salva, Then guarda 4050; Given 120, Then recebe 422 |
-| R2 | O administrador define uma exceção de percentual para um serviço de um barbeiro | Must | Given barbeiro com 40% e exceção de 30% em "Barba", When consulta, Then o percentual efetivo de "Barba" é 30% |
+| R2 | O administrador define uma exceção de percentual para um serviço de um barbeiro (mesma faixa e precisão do R1) | Must | Given barbeiro com 40% e exceção de 30% em "Barba", When consulta, Then o percentual efetivo de "Barba" é 30% |
 | R3 | O percentual efetivo de um serviço é a exceção, se existir, senão o percentual base | Must | Given serviço sem exceção, When consulta, Then devolve o percentual base |
 | R4 | O administrador remove uma exceção, voltando ao percentual base | Must | Given uma exceção, When remove, Then o efetivo volta ao base |
 | R5 | Barbeiro sem percentual configurado fica "sem comissão definida" e a tela avisa o administrador | Must | Given barbeiro novo, When abre a configuração, Then vê o aviso |
-| R6 | A alteração vale para atendimentos concluídos a partir dela; cada alteração guarda quem alterou e quando | Must | Given uma alteração, When consulta o histórico, Then mostra o valor anterior, o novo, o autor e o instante |
-| R7 | O barbeiro consulta apenas o próprio percentual efetivo por serviço; o administrador consulta todos | Must | Given o barbeiro A, When consulta o B, Then recebe 403 |
+| R6 | A alteração vale para atendimentos concluídos a partir dela; cada alteração (percentual base, criação, mudança ou remoção de exceção) guarda quem alterou e quando | Must | Given uma alteração, When consulta o histórico, Then mostra o valor anterior, o novo, o autor e o instante |
+| R7 | O barbeiro consulta pela API apenas o próprio percentual efetivo por serviço (o app o mostra nas linhas da estimativa da 0030); o administrador consulta todos | Must | Given o barbeiro A, When consulta o B, Then recebe 403 |
 | R8 | Somente administradores alteram; alterações geram auditoria sem dados pessoais; dados isolados por barbearia com RLS | Must | Given um barbeiro, When tenta alterar, Then recebe 403 |
 | R9 | Tela de comissões na web com lista de barbeiros, percentual base, exceções e estados vazio, carregando e erro | Should | Given nenhum profissional, When abre, Then vê o estado vazio orientando o cadastro |
 
@@ -110,9 +110,11 @@ Decisões compartilhadas: percentuais com até duas casas decimais, guardados co
 | Decidido (2026-12-22): percentual por barbeiro com exceção por serviço | modelo | — | Bruno Lucildo |
 | Premissa: o percentual aceita até duas casas decimais | cálculo | Não | Bruno Lucildo |
 | Premissa: não há percentual padrão da barbearia; sem configuração, não há comissão calculada | regra | Não | Bruno Lucildo |
+| Premissa: percentual definido depois não recalcula atendimentos já concluídos sem percentual (consequência do R6; a 0030 os mantém como "sem comissão definida") | regra | Não | Bruno Lucildo |
 
 ## 12. Refinamento
 
 | Data | O que mudou | Motivo |
 | --- | --- | --- |
 | 2026-12-22 | Criada em rascunho | `breakdown-specs` da Fase 3 |
+| 2026-12-22 | R2: faixa da exceção; R6: histórico cobre exceções; R7: escopo da consulta do barbeiro (API; tela na 0030); premissa sobre atendimentos sem percentual | Faixa da exceção omitida, histórico ambíguo e consequência de R6 não registrada |

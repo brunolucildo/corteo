@@ -52,8 +52,8 @@ Decisões compartilhadas: eventos por tabela e job; auditoria; fuso da barbearia
 
 | ID | Requisito | Prioridade | Critério de aceite |
 | --- | --- | --- | --- |
-| R1 | A cada ciclo, a assinatura Ativa tem um saldo por serviço incluído, conforme as condições contratadas (ou ilimitado) | Must | Given plano com 4 cortes, When começa o ciclo, Then o saldo de corte é 4 |
-| R2 | Ao criar agendamento marcado "usar plano", o crédito de cada serviço é reservado se houver saldo e a assinatura estiver Ativa | Must | Given saldo 1, When o cliente agenda usando o plano, Then o saldo passa a 0 e o agendamento fica marcado como por plano |
+| R1 | A cada ciclo, a assinatura Ativa tem um saldo por serviço incluído, conforme as condições contratadas no ciclo (ou ilimitado); depois de uma troca de plano (0023), vale o plano novo a partir do ciclo seguinte | Must | Given plano com 4 cortes, When começa o ciclo, Then o saldo de corte é 4 |
+| R2 | Ao criar agendamento marcado "usar plano", o crédito de cada serviço é reservado se houver saldo e a assinatura estiver Ativa; a reserva vale para todos os serviços do agendamento ou para nenhum | Must | Given saldo 1, When o cliente agenda usando o plano, Then o saldo passa a 0 e o agendamento fica marcado como por plano; Given dois serviços e saldo só de um, When agenda usando o plano, Then recebe 422 e nada é reservado |
 | R3 | A reserva é atômica: dois agendamentos simultâneos para o último crédito resultam em um aceito e um recusado com 409 | Must | Given saldo 1 e duas requisições, When executam, Then uma recebe 201 e a outra 409 |
 | R4 | Sem saldo, com assinatura Suspensa ou serviço fora do plano, "usar plano" é recusado com mensagem clara; o agendamento avulso continua possível | Must | Given saldo 0, When tenta usar o plano, Then recebe 422 e pode agendar sem plano |
 | R5 | Cancelar o agendamento (cliente ou administrador) devolve o crédito reservado | Must | Given um agendamento por plano, When cancela, Then o saldo volta |
@@ -61,7 +61,7 @@ Decisões compartilhadas: eventos por tabela e job; auditoria; fuso da barbearia
 | R7 | O limite de agendamentos do plano por ciclo é respeitado (conta agendamentos por plano não cancelados) | Must | Given limite 8 e 8 usados, When tenta o nono, Then recebe 422 |
 | R8 | No fim do ciclo, créditos expiram ou acumulam conforme a regra contratada, por job idempotente | Must | Given regra "acumulam" e saldo 2, When o ciclo vira, Then o novo saldo é 2 mais o do ciclo |
 | R9 | Todo consumo, reserva, devolução e expiração gera registro no extrato, com data, serviço, agendamento e origem | Must | Given uma devolução, When consulta o extrato, Then há o lançamento correspondente |
-| R10 | O cliente consulta o próprio saldo e extrato; o administrador consulta os de qualquer cliente; dados isolados por barbearia | Must | Given outro cliente, When consulta, Then recebe 403 ou 404 |
+| R10 | O cliente consulta o próprio saldo e extrato; o administrador consulta os de qualquer cliente; o barbeiro não tem acesso; dados isolados por barbearia | Must | Given outro cliente, When consulta, Then recebe 403 ou 404; Given um barbeiro, When consulta, Then recebe 403 |
 | R11 | O app do cliente e a agenda administrativa oferecem "usar plano" quando há saldo, mostrando o saldo restante | Should | Given saldo disponível, When abre o resumo do agendamento, Then vê a opção e o saldo |
 
 ## 5. Fluxos e estados
@@ -105,6 +105,7 @@ Decisões compartilhadas: eventos por tabela e job; auditoria; fuso da barbearia
 | Risco | Estender specs da Fase 2 de forma não aditiva | Mudança só aditiva; registrada no mapa |
 | Risco | Corrida pelo último crédito | Reserva atômica com restrição e teste de concorrência |
 | Risco | Eventos duplicados ou atrasados | Consumidores idempotentes por agendamento |
+| Dependência | A 0019 publica só o evento "atendimento concluído"; a devolução depende do evento "agendamento cancelado" (0011) e o consumo por Cliente ausente precisa de um evento (ou leitura do histórico de status) que a 0019 não define | Divergência reportada; decidir na 0019 ou aqui antes de implementar |
 
 ## 10. Resultado
 
@@ -121,9 +122,13 @@ Decisões compartilhadas: eventos por tabela e job; auditoria; fuso da barbearia
 | Premissa: Cliente ausente consome o crédito | regra | Não | Bruno Lucildo |
 | Premissa: agendamento remarcado pelo administrador mantém o crédito já reservado | regra | Não | Bruno Lucildo |
 | Premissa: serviço ilimitado no plano não mantém saldo, só registra o uso no extrato | modelo | Não | Bruno Lucildo |
+| Decidido (2026-12-22): o crédito reservado sai do saldo do **ciclo da data de criação** do agendamento (crédito já pago); a reserva vale mesmo se o atendimento cair depois da virada do ciclo, e reservas pendentes na virada não são realocadas | saldo, expiração e acúmulo (R1, R2, R8) | — | Bruno Lucildo |
+| Pergunta (sugestão: recusar a edição de serviços de agendamento por plano; trocar horário ou profissional mantém a reserva): administrador edita os serviços (0014 R6) de um agendamento por plano | reserva | Não | Bruno Lucildo |
 
 ## 12. Refinamento
 
 | Data | O que mudou | Motivo |
 | --- | --- | --- |
 | 2026-12-22 | Criada em rascunho | `breakdown-specs` da Fase 3 |
+| 2026-12-22 | R1: plano vigente no ciclo; R2: reserva tudo ou nada (critério); R10: barbeiro sem acesso; risco de evento de Cliente ausente (divergência com 0019); duas perguntas novas (ciclo da reserva é bloqueante para R2 e R8) | Ambiguidade de ciclo, vários serviços sem regra, evento ausente na 0019, interação com a edição da 0014 |
+| 2026-12-22 | Pergunta bloqueante sobre o ciclo da reserva decidida: vale o ciclo da data de criação | Decisão do responsável no quiz de perguntas bloqueantes |

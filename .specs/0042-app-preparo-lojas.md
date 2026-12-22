@@ -16,7 +16,7 @@
 
 - **Builds de produção** do app (Android e iOS) com versionamento e assinatura, e **distribuição interna de teste**.
 - Configuração do app para as lojas: nome, identificadores, ícones, tela de abertura, permissões declaradas com justificativa, idiomas.
-- **Política de privacidade e termos de uso** em versão final, revisados, e acessíveis dentro do app.
+- **Política de privacidade e termos de uso** em versão final de lançamento (texto do responsável, com a validação jurídica registrada como pendente; ver §11), e acessíveis dentro do app.
 - **Material das fichas** das lojas: descrições, capturas de tela sem dados reais, classificação indicativa e declaração de dados coletados.
 - **Checklist de submissão** e roteiro de publicação, **sem publicar**.
 
@@ -57,7 +57,7 @@ Decisões compartilhadas: nenhum segredo no repositório (certificados e chaves 
 | R6 | O material das fichas (descrição curta e longa, capturas, ícone) é produzido com dados fictícios, em pt-BR | Must | Given as capturas, When inspeciona, Then não há dado real de pessoa |
 | R7 | A distribuição interna de teste é descrita e funciona em Android e, se as condições permitirem, iOS | Should | Given um aparelho de teste, When instala pelo canal interno, Then o app abre e conecta ao ambiente de demonstração |
 | R8 | O checklist de submissão lista todos os requisitos de cada loja (a conferir na documentação oficial na hora) e o estado de cada item | Must | Given o checklist, When consulta, Then cada item tem estado e responsável |
-| R9 | O ambiente de produção de demonstração tem o ponto de acesso, o certificado de transporte e as variáveis necessárias documentados em `INFRASTRUCTURE.md`, sem segredos | Must | Given o documento, When lê, Then descreve como apontar o app para o ambiente |
+| R9 | O ambiente de produção de demonstração tem a URL da API, o uso de HTTPS (certificado TLS) e as variáveis necessárias documentados em `INFRASTRUCTURE.md`, sem segredos | Must | Given o documento, When lê, Then descreve como apontar o app para o ambiente |
 | R10 | A publicação não é executada; a decisão e a conta ficam registradas como pendência do responsável | Must | Given o relatório, When consulta, Then marca "publicação: decisão futura" |
 
 ## 5. Fluxos e estados
@@ -102,6 +102,7 @@ Decisões compartilhadas: nenhum segredo no repositório (certificados e chaves 
 | Risco | Condições do serviço de build e das lojas mudaram ou não cabem no plano gratuito | Conferir antes do plano; registrar como pendência, sem publicar |
 | Risco | iOS exige conta e hardware que podem não existir | Registrar a limitação e entregar Android pronto primeiro |
 | Risco | Texto legal sem validação jurídica | Marcar como pendência e validar com profissional |
+| Risco | A hospedagem do ambiente de demonstração ainda é A DEFINIR (`ARCHITECTURE.md` §9) e os builds apontam para ele (R7, R9) | Se a hospedagem não existir até o plano, R7 e R9 ficam pendentes e o build usa a URL local de teste, registrado no checklist |
 
 ## 10. Resultado
 
@@ -118,9 +119,11 @@ Decisões compartilhadas: nenhum segredo no repositório (certificados e chaves 
 | Validação jurídica da política e dos termos finais | conformidade | Não (pendência de documentação) | Bruno Lucildo |
 | Decisão e conta para publicar de fato | publicação | Não (fora desta spec) | Bruno Lucildo |
 | Premissa: o ambiente de produção de demonstração é o que o app usa nos builds de teste | operação | Não | Bruno Lucildo |
+| O que significa "versão final" dos termos e da política (R4) sem parecer jurídico? Sugestão: versão 1.0 de lançamento redigida pelo responsável, com a pendência de validação registrada em `COMPLIANCE.md`, e nova versão ao validar | texto no aceite (0003) | Não | Bruno Lucildo |
 
 ## 12. Refinamento
 
 | Data | O que mudou | Motivo |
 | --- | --- | --- |
 | 2026-12-22 | Criada em rascunho | `breakdown-specs` da Fase 4 |
+| 2026-12-22 | Escopo: "versão final" separada de "texto jurídico definitivo" (contradição entre dentro e fora do escopo), com pergunta aberta; R9 sem termos vagos (ponto de acesso, certificado de transporte); risco da hospedagem A DEFINIR | Contradição interna; requisito vago; dependência não declarada de infraestrutura |

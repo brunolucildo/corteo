@@ -51,14 +51,14 @@ Decisões compartilhadas: dinheiro em centavos; RLS; auditoria dos cadastros adm
 
 | ID | Requisito | Prioridade | Critério de aceite |
 | --- | --- | --- | --- |
-| R1 | O administrador cria e edita plano com nome (único e ativo na barbearia), descrição, valor mensal inteiro em centavos maior que zero, benefícios e regras de utilização em texto | Must | Given valor zero, When salva, Then recebe 422; Given nome já usado por plano ativo, Then 409 |
-| R2 | O plano inclui um ou mais serviços ativos; cada um com quantidade de utilizações por ciclo (inteiro maior que zero) ou ilimitado | Must | Given um serviço desativado, When tenta incluir, Then recebe 422; Given quantidade 4, Then salva |
+| R1 | O administrador cria e edita plano com nome (único entre os planos disponíveis da barbearia), descrição, valor mensal inteiro em centavos maior que zero, benefícios e regras de utilização em texto | Must | Given valor zero, When salva, Then recebe 422; Given nome já usado por plano disponível, Then 409; Given plano indisponível cujo nome já é de um disponível, When o torna disponível, Then recebe 409 |
+| R2 | O plano inclui um ou mais serviços ativos; cada um com quantidade de utilizações por ciclo (inteiro maior que zero) ou ilimitado | Must | Given um serviço desativado, When tenta incluir, Then recebe 422; Given quantidade 4, Then salva; Given o mesmo serviço duas vezes no plano, Then recebe 422 |
 | R3 | O plano pode ter limite de agendamentos por ciclo (opcional, inteiro maior que zero) | Must | Given limite 8, When consulta o plano, Then o limite aparece; Given em branco, Then sem limite |
 | R4 | O plano define a regra de créditos: expiram no fim do ciclo ou acumulam para o ciclo seguinte | Must | Given "acumulam", When consulta, Then a regra aparece e fica disponível para a 0024 |
 | R5 | O administrador ativa ou desativa a disponibilidade para contratação; plano indisponível não é oferecido a novas contratações mas mantém as assinaturas existentes | Must | Given plano indisponível, When o cliente lista planos, Then ele não aparece |
 | R6 | Editar um plano não altera assinaturas existentes (condições copiadas na contratação, 0023) | Must | Given uma assinatura e o plano editado depois, When consulta a assinatura, Then mostra as condições contratadas |
-| R7 | Plano com assinaturas não pode ser excluído; só desativado | Must | Given plano com assinatura, When tenta excluir, Then recebe 409 |
-| R8 | Qualquer vínculo ativo lista os planos disponíveis e consulta o detalhe; somente administrador cria, edita ou altera disponibilidade | Must | Given um cliente, When tenta editar, Then recebe 403 |
+| R7 | Plano que já teve alguma assinatura (inclusive cancelada) não pode ser excluído; só desativado | Must | Given plano com assinatura, When tenta excluir, Then recebe 409 |
+| R8 | Qualquer vínculo ativo lista os planos disponíveis e consulta o detalhe; somente administrador cria, edita ou altera disponibilidade | Must | Given um cliente, When tenta editar, Then recebe 403; Given um cliente, When lista, Then vê só os disponíveis; Given o administrador, When lista, Then vê também os indisponíveis |
 | R9 | Criações e alterações geram auditoria sem dados pessoais; dados isolados por barbearia com RLS | Must | Given duas barbearias, When cada uma lista, Then não vê os planos da outra |
 | R10 | Tela de planos na web com listagem, filtro por disponibilidade, formulário e estados vazio, carregando e erro | Should | Given nenhum plano, When abre a lista, Then vê o estado vazio com a ação "Novo plano" |
 
@@ -98,7 +98,7 @@ Decisões compartilhadas: dinheiro em centavos; RLS; auditoria dos cadastros adm
 
 | Tipo | Descrição | Mitigação |
 | --- | --- | --- |
-| Dependência | Fase 1: serviços (0006) e papéis (0005) | Executar depois da Fase 2 do mapa, na ordem |
+| Dependência | Fase 1: serviços (0006) e papéis (0005) | Executar na ordem do mapa (a Fase 2 já concluída) |
 | Risco | Regras de crédito mal modeladas atrapalham a 0024 | Guardar regra e quantidades como dados explícitos, com testes de leitura |
 | Risco | Primeiro módulo da Fase 3 | Criar a estrutura do módulo `assinaturas` conforme `ARCHITECTURE.md` |
 
@@ -116,9 +116,11 @@ Decisões compartilhadas: dinheiro em centavos; RLS; auditoria dos cadastros adm
 | Decidido (2026-12-22): benefícios e descontos são texto informativo, sem cálculo | modelo de plano | — | Bruno Lucildo |
 | Premissa: créditos acumulados não têm teto enquanto a assinatura estiver ativa | 0024 | Não | Bruno Lucildo |
 | Premissa: editar o plano vale só para novas contratações | 0023 | Não | Bruno Lucildo |
+| Pergunta (sugestão: o plano mantém o item e a tela sinaliza "serviço desativado"): serviço desativado depois de incluído no plano | 0021 (tela) e 0024 | Não | Bruno Lucildo |
 
 ## 12. Refinamento
 
 | Data | O que mudou | Motivo |
 | --- | --- | --- |
 | 2026-12-22 | Criada em rascunho | `breakdown-specs` da Fase 3 |
+| 2026-12-22 | R1: "ativo" trocado por "disponível" e critério de reativação com nome repetido; R2: serviço repetido (422); R7: "já teve assinatura"; R8: critério de listagem por papel; risco de ordem corrigido; pergunta sobre serviço desativado | Vocabulário igual ao de R5/R10, critérios incompletos e lacuna de modelo |

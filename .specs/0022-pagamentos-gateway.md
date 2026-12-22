@@ -55,14 +55,14 @@ Decisões compartilhadas: dinheiro em centavos; segredos só em variável de amb
 | ID | Requisito | Prioridade | Critério de aceite |
 | --- | --- | --- | --- |
 | R1 | Existe uma interface de gateway (criar cobrança, consultar situação, validar notificação) com adaptador do Mercado Pago e adaptador falso | Must | Given o adaptador falso, When o teste cria e paga uma cobrança, Then o fluxo completo roda sem rede |
-| R2 | Outro módulo cria uma cobrança informando valor em centavos, vencimento, origem (tipo e identificador) e pagador; a cobrança nasce Pendente | Must | Given os dados válidos, When cria, Then retorna a cobrança com os dados de pagamento (Pix ou link) |
+| R2 | Outro módulo cria uma cobrança informando valor em centavos, vencimento, origem (tipo e identificador) e pagador; a cobrança nasce Pendente. Estados da cobrança: Pendente, Vencida (transição feita pela 0025), Paga e Cancelada. Repetir o pedido da mesma origem e ciclo devolve a cobrança existente, sem criar outra | Must | Given os dados válidos, When cria, Then retorna a cobrança com os dados de pagamento (Pix ou link); Given o mesmo pedido repetido, When cria, Then devolve a mesma cobrança |
 | R3 | O webhook valida a autenticidade da notificação e confirma a situação consultando o gateway antes de marcar a cobrança como Paga | Must | Given uma notificação sem assinatura válida, When chega, Then é recusada e nada muda |
-| R4 | O processamento é idempotente: a mesma notificação ou o mesmo pagamento tratado mais de uma vez gera um único pagamento | Must | Given a notificação repetida, When processa duas vezes, Then há um só pagamento e um só evento |
+| R4 | O processamento é idempotente: a mesma notificação ou o mesmo pagamento tratado mais de uma vez gera um único pagamento; cada notificação recebida é registrada com identificador externo único antes de ser processada (`API.md` §4) | Must | Given a notificação repetida, When processa duas vezes, Then há um só pagamento e um só evento |
 | R5 | Cobrança Paga publica o evento "cobrança paga" (tabela de eventos transacional) e não pode ser paga de novo | Must | Given cobrança Paga, When chega outro pagamento, Then é registrado como divergência sem alterar a cobrança |
-| R6 | O administrador registra manualmente o pagamento de uma mensalidade Pendente ou Vencida, com forma e data, e a cobrança passa a Paga | Must | Given cobrança Pendente, When registra, Then fica Paga com origem "manual" e auditoria |
+| R6 | O administrador registra manualmente o pagamento de uma mensalidade Pendente ou Vencida, com forma e data, e a cobrança passa a Paga | Must | Given cobrança Pendente, When registra, Then fica Paga com origem "manual" e auditoria; Given um barbeiro ou um cliente, When tenta registrar, Then recebe 403 |
 | R7 | O administrador cancela uma cobrança Pendente (ex.: assinatura cancelada), sem apagar o histórico | Must | Given cobrança Pendente, When cancela, Then fica Cancelada e permanece no histórico |
-| R8 | Um job concilia periodicamente cobranças Pendentes com o gateway, com timeout e repetição limitada | Must | Given webhook perdido, When o job roda, Then a cobrança paga é confirmada |
-| R9 | O histórico de cobranças de uma origem e de um cliente é consultável com paginação | Must | Given um cliente, When consulta, Then lista as cobranças em ordem decrescente |
+| R8 | Um job concilia periodicamente cobranças Pendentes e Vencidas com o gateway, com timeout e repetição limitada | Must | Given webhook perdido, When o job roda, Then a cobrança paga é confirmada |
+| R9 | O histórico de cobranças de uma origem e de um cliente é consultável com paginação; o administrador consulta o de qualquer cliente, o cliente só o próprio e o barbeiro não tem acesso | Must | Given um cliente, When consulta, Then lista as cobranças em ordem decrescente; Given o histórico de outro cliente, When consulta, Then recebe 403 ou 404; Given um barbeiro, Then recebe 403 |
 | R10 | Segredos e payload bruto nunca são logados nem gravados em resposta de erro; dados pessoais do pagador seguem o mínimo | Must | Given um erro do gateway, When inspeciona os logs, Then não há segredo nem payload completo |
 | R11 | O webhook resolve a barbearia pela referência da cobrança e executa no contexto do tenant correto | Must | Given duas barbearias, When chega pagamento de A, Then só A é alterada |
 
@@ -71,7 +71,8 @@ Decisões compartilhadas: dinheiro em centavos; segredos só em variável de amb
 - **Caminho feliz:** o módulo pede a cobrança → o gateway devolve Pix ou link → o cliente paga → o webhook confirma → a cobrança fica Paga e o evento é publicado.
 - **Vazio:** cliente sem cobranças retorna coleção vazia.
 - **Carregando:** não se aplica (API); as telas tratam.
-- **Erro:** gateway indisponível (a criação falha com mensagem clara e o chamador tenta de novo), notificação inválida (recusada), divergência de valor (marcada para revisão), cobrança inexistente.
+- **Erro:** gateway indisponível (a criação falha com mensagem clara e o chamador tenta de novo), notificação inválida (recusada), divergência de valor (a cobrança não vira Paga e a divergência é registrada para revisão), cobrança inexistente.
+- **Integração com o gateway:** toda chamada tem timeout; consultas e conciliação repetem de forma limitada, com espera crescente; a criação de cobrança só é repetida de forma segura (cobrança única por origem e ciclo); falha esgotada deixa a cobrança Pendente para a próxima conciliação e o registro manual segue disponível. Os valores de timeout, repetições e período ficam no plano e em `INTEGRATIONS.md`.
 - **Sucesso parcial:** gravação do pagamento e do evento na mesma transação.
 - **Cancelamento/retry:** repetir webhook, job e registro manual não duplica; cancelar cobrança Paga é recusado.
 
@@ -123,9 +124,12 @@ Decisões compartilhadas: dinheiro em centavos; segredos só em variável de amb
 | Decidido (2026-12-22): o Corteo gera uma cobrança por mês; sem recorrência automática do gateway | modelo de cobrança | — | Bruno Lucildo |
 | Premissa: ao receber o webhook, a situação é consultada ao gateway antes de confirmar | segurança | Não | Bruno Lucildo |
 | Timeout, repetições e período da conciliação | resiliência | Não (definidos no plano) | Bruno Lucildo |
+| Pergunta (parte das condições do provedor): validade do Pix ou link e como obter novos dados de pagamento para cobrança Pendente ou Vencida cujo Pix expirou (a 0031 mostra "como pagar" também na Vencida) | experiência de pagamento | Não | Bruno Lucildo |
+| Pergunta (sugestão: lista de divergências visível ao administrador, sem tela nesta fase): onde o administrador vê pagamentos divergentes | operação | Não | Bruno Lucildo |
 
 ## 12. Refinamento
 
 | Data | O que mudou | Motivo |
 | --- | --- | --- |
 | 2026-12-22 | Criada em rascunho | `breakdown-specs` da Fase 3 |
+| 2026-12-22 | R2: estados da cobrança (inclui Vencida da 0025) e idempotência da criação; R4: registro único da notificação; R6: critério de 403; R9: permissões do histórico; §5: integração (timeout, retry, falha) e divergência; duas perguntas não bloqueantes. Pergunta bloqueante das condições do Mercado Pago preservada | Estado Vencida usado em R6 sem definição, permissão de leitura ausente, integração sem política de falha, idempotência da criação; R8: conciliação inclui Vencidas (pagamento após o vencimento) |

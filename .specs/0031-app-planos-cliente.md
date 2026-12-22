@@ -54,13 +54,13 @@ Decisões compartilhadas: testes só de componente no mobile; estados vazio, car
 | --- | --- | --- | --- |
 | R1 | O cliente vê os planos disponíveis com nome, valor mensal, serviços incluídos com quantidades, regra de créditos e benefícios em texto | Must | Given dois planos disponíveis, When abre "Planos", Then vê os dois com os detalhes |
 | R2 | O cliente contrata um plano; o app mostra a cobrança gerada (Pix ou link) e o estado "aguardando pagamento" | Must | Given um plano, When confirma a contratação, Then vê os dados de pagamento e o estado Pendente |
-| R3 | Com assinatura Pendente, Ativa ou Suspensa, o app não permite contratar outro plano e orienta a solicitar alteração | Must | Given assinatura Ativa, When tenta contratar, Then vê a orientação |
+| R3 | Com assinatura Pendente, Ativa ou Suspensa, o app não permite contratar outro plano; orienta a solicitar alteração (Ativa ou Suspensa) ou a pagar ou cancelar a atual (Pendente, conforme pergunta da 0023 §11) | Must | Given assinatura Ativa, When tenta contratar, Then vê a orientação; Given assinatura Pendente, When tenta contratar, Then vê a cobrança em aberto e a opção de cancelar |
 | R4 | O app mostra o plano atual, estado, próximo vencimento, saldo por serviço e extrato de utilização | Must | Given uma assinatura Ativa, When abre "Meu plano", Then vê saldo e vencimento corretos |
 | R5 | O app mostra a cobrança em aberto com os dados de pagamento e o histórico de pagamentos | Must | Given cobrança Vencida, When abre, Then a vê destacada com como pagar |
 | R6 | O cliente cancela a assinatura com confirmação, ciente de que vale no fim do ciclo pago | Must | Given assinatura Ativa, When cancela, Then o app mostra a data em que termina |
 | R7 | O cliente solicita a alteração de plano escolhendo o novo plano, e acompanha o estado (pendente, aprovada, recusada) | Must | Given uma solicitação, When abre o plano, Then vê o estado e, se recusada, o motivo |
 | R8 | A tela inicial do app mostra o plano atual resumido (nome, saldo e vencimento), ou a chamada para conhecer os planos | Should | Given assinatura Ativa, When abre o app, Then vê o resumo no início |
-| R9 | As telas se atualizam ao vivo (pagamento confirmado, suspensão, mudanças) e reconsultam ao reconectar | Should | Given a tela aberta, When o pagamento é confirmado, Then o estado muda para Ativa |
+| R9 | As telas se atualizam ao vivo (pagamento confirmado, suspensão, mudanças), pelo fluxo SSE já usado nas telas do cliente (0016), e reconsultam ao reconectar | Should | Given a tela aberta, When o pagamento é confirmado, Then o estado muda para Ativa |
 | R10 | Estados vazio, carregando e erro; tema claro e escuro; rótulos de acessibilidade | Should | Given nenhum plano disponível, When abre "Planos", Then vê o estado vazio |
 | R11 | Dados de pagamento e dados pessoais nunca aparecem em log do app | Must | Given o fluxo completo, When inspeciona os logs, Then não há dados de pagamento nem pessoais |
 
@@ -86,7 +86,7 @@ Decisões compartilhadas: testes só de componente no mobile; estados vazio, car
 
 1. Criar a navegação e as telas de planos, contratação, "Meu plano", cobrança e histórico.
 2. Consumir o cliente gerado de planos, assinaturas, créditos e cobranças, com chave de idempotência no envio.
-3. Criar o resumo do plano na tela inicial e integrar o fluxo ao vivo da 0013.
+3. Criar o resumo do plano na tela inicial e integrar o fluxo ao vivo já usado pela 0016.
 4. Implementar estados, tema e acessibilidade.
 5. Escrever os testes de componente e executar o checklist manual.
 
@@ -121,9 +121,12 @@ Decisões compartilhadas: testes só de componente no mobile; estados vazio, car
 | Premissa: o pagamento acontece fora do app (Pix copia e cola ou link do gateway), sem tela de cartão | escopo | Não | Bruno Lucildo |
 | Premissa: a chave de idempotência da contratação é gerada pelo app por tentativa | duplicidade | Não | Bruno Lucildo |
 | Solicitações de cancelamento com motivo (premissa: sem motivo obrigatório) | experiência | Não | Bruno Lucildo |
+| Premissa: o motivo da recusa (R7) é o motivo opcional da 0023 R6; sem motivo, o app mostra só "recusada" | experiência | Não | Bruno Lucildo |
+| Pergunta: cobrança com Pix ou link expirado (ver 0022 §11) | R5 | Não | Bruno Lucildo |
 
 ## 12. Refinamento
 
 | Data | O que mudou | Motivo |
 | --- | --- | --- |
 | 2026-12-22 | Criada em rascunho | `breakdown-specs` da Fase 3 |
+| 2026-12-22 | R3: orientação para assinatura Pendente com critério; R9 e §7: ao vivo referenciado à 0016 (0013 não é dependência do mapa); premissa do motivo da recusa; pergunta sobre Pix expirado | Fluxo da Pendente indefinido, dependência fora do mapa e motivo da recusa sem origem na 0023 |

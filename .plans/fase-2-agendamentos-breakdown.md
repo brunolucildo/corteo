@@ -121,3 +121,7 @@ graph TD
 
 - 0010 diz "Notificações push → Fase 2 (básicas) e Fase 4"; passa a valer: notificações básicas da Fase 2 são dentro do app (0020) e o push é da Fase 4.
 - 0006 não tem o campo de intervalo de início do serviço; ele nasce na 0012 como extensão do serviço.
+
+## 9. Resultado do refine-spec (2026-12-22)
+
+Specs 0011 a 0020 refinadas em modo patch (continuam em rascunho). Requisitos novos, a confirmar pelo responsável: **0011 R13** (idempotência na criação), **0012 R11** (consulta de horários que ignora o próprio agendamento) e **0014 R14** (evento e auditoria na edição e na troca de profissional); **0012 R5** passou a responder 422. Contagem de Must atual: 0011 = 13, 0012 = 11, 0013 = 8, 0014 = 12, 0015 = 8, 0016 = 7, 0017 = 10, 0018 = 8, 0019 = 11, 0020 = 11; a divisão de 0011, 0014 e 0020 fica para o plano. Divergências com a Fase 1 (0006 intervalo de início, 0007 filtro por vários serviços, 0008 evento de disponibilidade) seguem como ajustes pendentes.

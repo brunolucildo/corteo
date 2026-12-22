@@ -120,3 +120,7 @@ graph TD
 - **0019 (Fase 2) e 0024 (Fase 3):** o resgate de fidelidade (0051) segue o mesmo padrão de reserva de "usar plano".
 - **0035 (Fase 4):** a anonimização inclui o cartão de fidelidade e as vendas com cliente.
 - **`ROADMAP.md`:** o A DEFINIR "unidades versus barbearias" é fechado pela 0043; **`BUSINESS.md`:** registrar a decisão.
+
+## Resultado do refine-spec (2026-12-22)
+
+Specs 0043 a 0054 refinadas (continuam em rascunho). A seção 7 acima está desatualizada: as 3 perguntas bloqueantes foram **decididas em 2026-12-22**: 0045 R3 (entrada pendente até o próximo caixa aberto), 0052 (meses inteiros; comissão da unidade = soma dos barbeiros) e 0053 (comparativo só de atendimentos concluídos). Nenhuma bloqueante em aberto. Requisitos novos: 0043 R11, 0044 R11, 0048 R11. Divergências: 0024 precisa de ajuste aditivo para plano e recompensa no mesmo agendamento (0051), e a comissão do item resgatado (0030).

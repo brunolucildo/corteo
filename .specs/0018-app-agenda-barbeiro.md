@@ -54,7 +54,7 @@ Decisões compartilhadas: o barbeiro só vê os próprios agendamentos; fuso da 
 | R2 | A agenda diferencia horários ocupados, livres, intervalos, folgas, férias, ausências e bloqueios | Must | Given um bloqueio, When abre o dia, Then ele aparece como indisponível |
 | R3 | A lista "Próximos" mostra os atendimentos do dia em ordem, com cliente, serviços, horário e duração prevista | Must | Given três agendamentos hoje, When abre, Then vê os três em ordem crescente |
 | R4 | O detalhe mostra nome do cliente, serviços, duração prevista, horário, status e observações do agendamento | Must | Given um agendamento com observação, When abre o detalhe, Then a observação aparece |
-| R5 | O barbeiro só vê agendamentos do profissional ao qual seu vínculo está associado | Must | Given dois profissionais, When o barbeiro A consulta, Then não vê os do B |
+| R5 | O barbeiro só vê agendamentos do profissional ao qual seu vínculo está associado; o endpoint da agenda do barbeiro é só dele | Must | Given dois profissionais, When o barbeiro A consulta, Then não vê os do B; Given um cliente ou administrador, When chama o endpoint da agenda do barbeiro, Then recebe 403 |
 | R6 | O app não mostra CPF, data de nascimento, e-mail nem telefone do cliente | Must | Given o detalhe, When inspeciona a resposta e a tela, Then esses dados não aparecem |
 | R7 | A agenda se atualiza ao vivo pelo fluxo da 0013 e reconsulta ao reconectar | Should | Given a agenda aberta, When um cliente agenda, Then o novo horário aparece |
 | R8 | Conta com vínculo de barbeiro sem profissional associado vê uma mensagem orientando a falar com o administrador | Must | Given um barbeiro sem profissional, When abre a agenda, Then vê a mensagem e nada é carregado |
@@ -73,6 +73,8 @@ Decisões compartilhadas: o barbeiro só vê os próprios agendamentos; fuso da 
 ## 6. Acceptance Criteria
 
 - [ ] Given um barbeiro associado a um profissional, When abre o dia, Then vê só os agendamentos dele, em ordem.
+- [ ] Given um agendamento Cancelado, When o barbeiro abre o dia, Then ele não aparece (decidido em §11).
+- [ ] Given a visão mensal, When abre o mês, Then vê a contagem de agendamentos não cancelados por dia e, ao tocar um dia, abre o dia.
 - [ ] Given um agendamento criado por um cliente, When a agenda está aberta, Then ele aparece sem recarregar.
 - [ ] Given o detalhe, When abre, Then não há CPF, telefone, e-mail nem data de nascimento do cliente.
 - [ ] Given um barbeiro sem profissional associado, When abre a agenda, Then vê a orientação.
@@ -81,7 +83,7 @@ Decisões compartilhadas: o barbeiro só vê os próprios agendamentos; fuso da 
 ## 7. O que fazer
 
 1. Implementar a navegação do barbeiro e as visões de dia, semana e mês.
-2. Criar o endpoint de agenda do barbeiro (agendamentos e indisponibilidades do profissional associado), restrito ao próprio profissional, reutilizando a listagem da 0011 e a disponibilidade da 0008; atualizar `API.md`.
+2. Criar o endpoint de agenda do barbeiro (agendamentos e indisponibilidades do profissional associado, e a contagem de agendamentos por dia para a visão mensal), restrito ao próprio profissional, reutilizando a listagem da 0011 (que já limita o cliente ao nome, R11) e a disponibilidade da 0008; atualizar `API.md`.
 3. Criar a lista de próximos e o detalhe do atendimento, com a resposta limitada aos campos necessários.
 4. Integrar o fluxo ao vivo da 0013.
 5. Escrever testes de componente, de integração (papéis e privacidade) e executar o checklist manual.
@@ -115,6 +117,8 @@ Decisões compartilhadas: o barbeiro só vê os próprios agendamentos; fuso da 
 | Decidido (2026-12-22): a visão mensal mostra contagem por dia e abre o dia ao tocar | design | — | Bruno Lucildo |
 | Decidido (2026-12-22): agendamentos Cancelados não aparecem na agenda do barbeiro (ficam no histórico do cliente e na agenda do administrador) | listas | — | Bruno Lucildo |
 | Notificar o barbeiro de mudanças de agenda | 0020 | Não (fora desta spec) | Bruno Lucildo |
+| Premissa: se o profissional do barbeiro for desativado (0007 não desativa o vínculo), a agenda continua legível com os agendamentos existentes; a oferta de novos horários já é bloqueada pela 0012 | agenda | Não | Bruno Lucildo |
+| Premissa: Em atendimento, Concluído e Cliente ausente aparecem na agenda do dia (ocupam o horário); só Cancelado é omitido | listas | Não | Bruno Lucildo |
 
 ## 12. Refinamento
 
@@ -123,3 +127,4 @@ Decisões compartilhadas: o barbeiro só vê os próprios agendamentos; fuso da 
 | 2026-12-22 | Criada em rascunho | `breakdown-specs` da Fase 2 |
 | 2026-12-22 | Decisões do quiz de 2026-12-22 aplicadas (premissas aceitas e garantia de entrega dos eventos) | Quiz da Fase 2 |
 | 2026-12-22 | Últimas premissas decididas no quiz | Quiz da Fase 2 |
+| 2026-12-22 | R5: 403 para cliente e administrador no endpoint do barbeiro; critérios da visão mensal e do Cancelado oculto; contagem por dia no endpoint (§7); 2 premissas novas (profissional desativado; status que aparecem na agenda) | Auditoria do `refine-spec`: premissas decididas sem critério, permissão do endpoint, lacunas de listas |

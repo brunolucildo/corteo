@@ -48,9 +48,9 @@ Decisões compartilhadas: status Agendado, Confirmado, Em atendimento, Concluíd
 
 | ID | Requisito | Prioridade | Critério de aceite |
 | --- | --- | --- | --- |
-| R1 | A tela "Próximos" lista os agendamentos futuros do cliente (Agendado e Confirmado) em ordem de data, com data, hora, serviços, profissional e status | Must | Given dois agendamentos futuros, When abre, Then vê os dois em ordem crescente |
-| R2 | A tela "Histórico" lista os agendamentos passados e cancelados (Concluído, Cancelado, Cliente ausente) em ordem decrescente, com paginação | Must | Given 30 itens passados, When rola, Then carrega por páginas |
-| R3 | O detalhe mostra serviços com preço e duração do momento da criação, profissional, horário, status, observações e histórico de status | Must | Given um serviço alterado depois, When abre o detalhe, Then vê os valores originais |
+| R1 | A tela "Próximos" lista os agendamentos em aberto do cliente (status Agendado, Confirmado e Em atendimento, decidido em §11) em ordem crescente de data, com data, hora, serviços, profissional e status | Must | Given dois agendamentos futuros, When abre, Then vê os dois em ordem crescente; Given um Em atendimento, Then ele consta; Given um Agendado cujo horário já passou sem ação da barbearia, Then ele continua em "Próximos" |
+| R2 | A tela "Histórico" lista os agendamentos com status Concluído, Cancelado e Cliente ausente em ordem decrescente, com paginação | Must | Given 30 itens passados, When rola, Then carrega por páginas; Given um Cancelado futuro, Then consta no histórico |
+| R3 | O detalhe mostra serviços com preço e duração do momento da criação, profissional, horário, status, observações e histórico de status (só estado e instante, sem identificar quem agiu) | Must | Given um serviço alterado depois, When abre o detalhe, Then vê os valores originais; Given o histórico de status, When inspeciona a resposta, Then não há identificação do ator; Given um agendamento cancelado pelo administrador com motivo, When o cliente abre o detalhe, Then vê o status Cancelado e não vê o motivo (nem na resposta da API) |
 | R4 | O cliente cancela um agendamento Agendado ou Confirmado, com confirmação explícita, até 2 horas antes do início | Must | Given 3 horas antes, When confirma o cancelamento, Then o status vira Cancelado e o item sai de "Próximos" |
 | R5 | Fora do prazo, o botão de cancelar fica indisponível e o app explica a regra e o que fazer | Must | Given 90 minutos antes, When abre o detalhe, Then o cancelamento está indisponível com a explicação |
 | R6 | O cliente só vê os próprios agendamentos e só os da barbearia selecionada | Must | Given dois vínculos, When troca de barbearia, Then a lista muda |
@@ -112,6 +112,7 @@ Decisões compartilhadas: status Agendado, Confirmado, Em atendimento, Concluíd
 | Decidido (2026-12-22): agendamento Em atendimento aparece em "Próximos" até virar Concluído | listas | — | Bruno Lucildo |
 | Decidido (2026-12-22): o histórico mostra Concluído, Cancelado e Cliente ausente | listas | — | Bruno Lucildo |
 | Decidido (2026-12-22): o cancelamento pelo cliente não exige motivo | experiência | — | Bruno Lucildo |
+| Decidido (2026-12-22): o motivo opcional do cancelamento pelo administrador (0011 R7) é visível só ao administrador; o cliente vê apenas o status Cancelado | privacidade | — | Bruno Lucildo |
 | Consequência de faltas repetidas (Cliente ausente) | regra de negócio | Não (fora do escopo; backlog) | Bruno Lucildo |
 
 ## 12. Refinamento
@@ -120,3 +121,5 @@ Decisões compartilhadas: status Agendado, Confirmado, Em atendimento, Concluíd
 | --- | --- | --- |
 | 2026-12-22 | Criada em rascunho | `breakdown-specs` da Fase 2 |
 | 2026-12-22 | Decisões do quiz de 2026-12-22 aplicadas (premissas aceitas e garantia de entrega dos eventos) | Quiz da Fase 2 |
+| 2026-12-22 | R1: **antes** "futuros (Agendado e Confirmado)", **depois** em aberto por status (Agendado, Confirmado e Em atendimento), conforme a premissa já decidida em §11 (Em atendimento em "Próximos"); evita que Agendado/Confirmado com horário passado desapareça das duas listas; R2: lista por status; R3: histórico de status sem o ator (minimização) | Auditoria do `refine-spec`: contradição entre R1 e as premissas decididas, lacuna entre as listas, dado do ator exposto ao cliente |
+| 2026-12-22 | R3: critério de que o detalhe e a API não mostram ao cliente o motivo do cancelamento do administrador; decisão em §11 | Decisão do responsável no quiz das perguntas abertas |
