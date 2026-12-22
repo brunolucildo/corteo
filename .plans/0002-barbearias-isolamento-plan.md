@@ -1,6 +1,6 @@
 # Plano — Barbearias e isolamento por tenant
 
-- **Status:** rascunho
+- **Status:** em implementação
 - **Slug:** barbearias-isolamento
 - **Spec:** `.specs/0002-barbearias-isolamento.md`
 - **Data:** 2026-12-22
@@ -65,18 +65,33 @@ PostgreSQL apenas. Propagação: `set_config('app.tenant_id', $1, true)` (escopo
 6. Escrever o teste de isolamento com tabela de teste, incluindo concorrência e "RLS removida ⇒ teste falha".
 7. Atualizar `DATA.md`, `ARCHITECTURE.md`, `TESTING.md` e registrar o ADR.
 
+## Ajustes do Advisor (Opus, 2026-12-22) — reconciliação com a 0001 implementada
+1. **Papéis por script, antes das migrations:** `pnpm db:papeis` idempotente; ordem `db:up` → `db:papeis` → `db:migrate`. Não usar `docker-entrypoint-initdb.d`; não criar papel/senha em migration. Conecta como superusuário `POSTGRES_*`. `corteo_app`: `LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEROLE NOCREATEDB`, não membro de `corteo_admin`. `corteo_admin`: `LOGIN NOSUPERUSER BYPASSRLS`, `CONNECT, CREATE` no banco e `USAGE, CREATE` em `public`. Se o schema `drizzle` já existir com dono `corteo`, transferir schema, tabela e sequência a `corteo_admin` (não apagar volume). `ALTER ROLE ... PASSWORD` com `escapeLiteral` do `pg`; nunca imprimir URL ou senha. Lógica em função única reutilizada pelos testes.
+2. **Variáveis:** `DATABASE_URL` = `corteo_app` (API e E2E); nova `DATABASE_ADMIN_URL` = `corteo_admin` (migrations e CLI); `POSTGRES_*` = superusuário só para Compose e `db:papeis`. Senhas lidas das URLs. `drizzle.config.ts` usa `DATABASE_ADMIN_URL`. `.env.example` só placeholders; fictícios no `ci.yml`. Não ler nem sobrescrever o `.env` local (avisar o responsável).
+3. **CI:** job `gate` com as duas URLs e passo `pnpm db:papeis` antes das migrations. O teste de isolamento roda no job `complementar` (fora do gate, decisão de `QA.md` §3); citar o risco no PR.
+4. **Política RLS:** `USING` e `WITH CHECK` com `tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid`; `FOR ALL TO corteo_app`. Testar "sem tenant" em conexão nova **e** reutilizada.
+5. **Executor:** `comBarbearia(id, fn)` (valida uuid) e `semBarbearia(fn)` (zera a configuração); `pool.connect()` próprio com `release(erro)` em falha de begin/commit/rollback (não usar `db.transaction` sobre o pool). Falha fechada: na primeira transação conferir `rolsuper` e `rolbypassrls` e recusar se verdadeiro.
+6. **Recurso de RLS em duas partes:** helper no esquema Drizzle (`tenant_id` not null, FK, índice) + função SQL `habilitar_isolamento_por_barbearia(regclass)` por migration (valida coluna, `ENABLE`+`FORCE`, política, `GRANT SELECT, INSERT, UPDATE, DELETE` a `corteo_app`; `SECURITY INVOKER`; `EXECUTE` revogado de `PUBLIC`). Nunca `TRUNCATE`, `REFERENCES`, `TRIGGER`, nem `ALTER DEFAULT PRIVILEGES`. Em `barbearia`, `corteo_app` só `SELECT`.
+7. **Regras para `DATA.md`:** FK não respeita RLS (FK composta `(tenant_id, id)` entre tabelas de negócio); unicidade inclui `tenant_id`; views com `security_invoker`; RLS não protege contra SQL injection.
+8. **Pastas:** porta do executor em `src/shared/`, implementação em `src/infrastructure/`; barbearia em `src/nucleo/barbearia/{domain,application,infrastructure}`; estender `.dependency-cruiser.cjs` a `nucleo/` e proibir a API de importar `src/cli` ou a conexão administrativa.
+9. **Testes:** `src/**/*.integration.spec.ts`; helper único (contêiner → papéis com senha aleatória → migrations como admin → conexão da app); `banco.integration.spec.ts` existente será ajustado pelo Tester com justificativa; prova de sensibilidade **automatizada** (desabilitar a RLS e exigir que a verificação detecte o vazamento); teste de catálogo (toda tabela com `tenant_id` tem `ENABLE`, `FORCE` e política); concorrência com pool de 2 e ~50 transações intercaladas incluindo rollback; negar `SET ROLE corteo_admin`, `TRUNCATE`, `DELETE` cruzado, troca de `tenant_id` por `UPDATE`; `SET row_security = off` deve dar erro na leitura.
+10. **CLI:** `src/cli/criar-barbearia.ts` com `parseArgs` de `node:util`, sem Nest nem dependência nova; script `barbearia:criar`; lógica em função que devolve o código de saída; duplicidade por `erro.cause.code === '23505'`, sem imprimir mensagem do Drizzle; código com `crypto.randomInt`, poucas retentativas em colisão; `CHECK` no banco para o formato do código.
+11. **Premissa:** o contrato interno de R8 devolve `{ id, nome, fusoHorario }` (atende R1 e R8). CLI não usa Playwright (sem HTTP; spec §10 prevê integração).
+12. **Texto:** reversão por `drizzle/REVERSAO.md` (ADR 0019), incluindo remoção manual dos papéis; gates já existem; novo ADR **0020** `proposto` (propagação do tenant, papéis e provisionamento; confirmar hospedagem que permita papel com `BYPASSRLS`); atualizar `INFRASTRUCTURE.md` §4/§5, `DEVELOPMENT.md` §0, `QA.md` §3/§4, `SECURITY.md` §3/§5, `DATA.md`, `ARCHITECTURE.md`, `TESTING.md`.
+
 ## Fatias de implementação
 | # | Fatia | Requisitos | Testes | Status |
 | - | ----- | ---------- | ------ | ------ |
-| 1 | Caminho mais fino: papéis + tabela `barbearia` + recurso de RLS aplicado a uma tabela de teste + executor transacional + leitura cruzada bloqueada | R3, R4, R5 (parcial) | Integração (PostgreSQL real): A não lê linhas de B; sem tenant → zero linhas | pendente |
-| 2 | Escrita e atualização cruzadas bloqueadas, `INSERT` com `tenant_id` alheio recusado, tentativa de desativar RLS | R4, R7 | Integração: insert/update/delete cruzados falham; `ALTER TABLE ... DISABLE RLS` negado ao papel de aplicação | pendente |
-| 3 | Concorrência: duas requisições simultâneas não vazam tenant no pool | R5, R7 | Integração: N transações paralelas intercaladas de A e B, cada uma vê só o seu; verificação de que a configuração não persiste após o commit | pendente |
-| 4 | Domínio da barbearia: código (8, sem ambíguos, caixa fixa), fuso IANA, estado | R1, R2 | Unitário (TDD): alfabeto, comprimento, unicidade por sorteio, fuso inválido | pendente |
-| 5 | Persistência e consulta por código (contrato interno) | R1, R8 | Integração: duplicado recusado; ativo retorna id e nome; inativo e inexistente indistinguíveis | pendente |
-| 6 | CLI `criar-barbearia` | R6 | Integração/processo: dados válidos cria e imprime código; fuso inválido sai ≠ 0; repetir com mesmo código falha sem alterar dados | pendente |
-| 7 | Prova de sensibilidade do teste e documentação/ADR | R7 | Execução do teste com RLS removida da tabela de teste deve falhar (registrar evidência) | pendente |
+| 1 | Papéis, `db:papeis`, variáveis, CI, migration de `barbearia` com a função de RLS, helper de teste e ajuste do teste existente | R3, R4 | Integração (PostgreSQL real): papéis com atributos corretos; função de RLS aplicável | pendente |
+| 2 | Executor transacional e leitura cruzada bloqueada, "sem tenant" (conexão nova e reutilizada), prova de sensibilidade automatizada | R3, R4, R5 | Integração | pendente |
+| 3 | Escrita/atualização/delete cruzados, tentativas de contornar a RLS, teste de catálogo | R4, R7 | Integração | pendente |
+| 4 | Concorrência (pool de 2, ~50 transações) e falha de rollback | R5, R7 | Integração | pendente |
+| 5 | Domínio da barbearia (código, fuso, estado) | R1, R2 | Unitário (TDD) | pendente |
+| 6 | Persistência e consulta por código | R1, R8 | Integração | pendente |
+| 7 | CLI `criar-barbearia` | R6 | Integração/processo | pendente |
+| 8 | ADR 0020 e documentos | R7 | Revisão | pendente |
 
-> E2E Playwright não se aplica (sem HTTP nem tela); a cobertura é de integração com PostgreSQL real. O E2E HTTP do isolamento vem na 0005.
+> E2E Playwright não se aplica (sem HTTP nem tela); cobertura de integração com PostgreSQL real. Verificar que o E2E existente continua verde com `DATABASE_URL` do papel `corteo_app`.
 
 ## Arquivos previstos
 - `apps/api/drizzle/*` — migrations (papéis, `barbearia`, função/SQL do recurso de RLS)
@@ -106,7 +121,7 @@ PostgreSQL apenas. Propagação: `set_config('app.tenant_id', $1, true)` (escopo
 ## Perguntas abertas
 | Pergunta | Impacto | Bloqueante? | Quem decide |
 | -------- | ------- | ----------- | ----------- |
-| Validação do plano pelo Advisor e concessão de "pronto para implementar" | libera código | Sim (sair de rascunho) | Responsável/Advisor |
-| Comandos de gate de QA.md ainda A DEFINIR até a 0001 | execução dos gates | Sim até a 0001 concluir | Bruno Lucildo |
+| Validação do plano pelo Advisor e concessão de "pronto para implementar" | libera código | Resolvida pelo parecer do Advisor | Responsável/Advisor |
+| Comandos de gate de QA.md ainda A DEFINIR até a 0001 | execução dos gates | Resolvida (gates existem desde a 0001) | Bruno Lucildo |
 | Nomes dos papéis de banco e da configuração (`app.tenant_id`) | migrations | Não (premissa reversível) | Bruno Lucildo |
 | Como migrations e provisionamento de papéis rodam no CI e na demonstração | operação | Não | Bruno Lucildo |
