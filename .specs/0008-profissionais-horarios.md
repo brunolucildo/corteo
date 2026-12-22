@@ -26,6 +26,7 @@
 
 - Agendamentos e conflitos entre agendamentos (restrição de exclusão no banco) → Fase 2.
 - Agenda individual com agendamentos → Fase 2.
+- Aviso dos agendamentos afetados ao criar folga, férias, ausência ou bloqueio sobre horários já agendados → 0014 R15 (esta spec não conhece agendamentos).
 - Horários disponíveis para o cliente considerando duração e agendamentos existentes → Fase 2 (esta spec entrega só a disponibilidade **configurada**).
 - Horário de funcionamento da barbearia como um todo → backlog (não pedido).
 - Autoatendimento do barbeiro para editar a própria jornada → backlog.
@@ -116,6 +117,7 @@ Decisões compartilhadas: só o administrador configura; dados com `tenant_id` e
 | Decidido (2026-12-22): folgas, férias e ausências valem para o dia inteiro; bloqueio vale para horas | modelo | — | Bruno Lucildo |
 | Decidido (2026-12-22): ausência e férias têm o mesmo efeito e diferem pelo motivo | modelo | — | Bruno Lucildo |
 | Horário da barbearia como limite global da jornada | modelo | Não (fora do escopo) | Bruno Lucildo |
+| Decidido (2026-12-22): folga, férias, ausência e bloqueio criados sobre horários que já têm agendamento nunca cancelam nem impedem: o registro é criado e, quando houver agendamentos (Fase 2), o administrador é apenas avisado com a lista dos afetados; o aviso é entregue pela 0014 R15, que estende os endpoints desta spec | integridade da agenda | — | Bruno Lucildo |
 
 ## 12. Refinamento
 
@@ -124,3 +126,4 @@ Decisões compartilhadas: só o administrador configura; dados com `tenant_id` e
 | 2026-12-22 | Criada em rascunho | `breakdown-specs` da Fase 1 |
 | 2026-12-22 | R1 cobre faixa invertida; R11 sem condicional vago | Auditoria do `refine-spec` |
 | 2026-12-22 | Decisões do responsável aplicadas (quiz de 2026-12-22); perguntas respondidas marcadas como decididas | Quiz de decisões da Fase 1 |
+| 2026-12-22 | Escopo e §11: exceções sobre horários agendados só avisam (nunca cancelam nem impedem), com o aviso entregue pela 0014 R15; sem requisito novo aqui (a Fase 1 não conhece agendamentos) | Decisão do responsável no quiz das perguntas abertas |

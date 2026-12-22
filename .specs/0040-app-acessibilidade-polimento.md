@@ -53,7 +53,7 @@ Decisões compartilhadas: alvo WCAG AA; tema claro e escuro; alvo de toque confo
 | R2 | Todas as telas do app passam por auditoria, com relatório listando achados por severidade e a correção de cada um | Must | Given o relatório, When consulta, Then cada achado tem o estado corrigido ou justificado |
 | R3 | Todos os controles interativos têm nome acessível, papel e estado; imagens e ícones informativos têm descrição e os decorativos são ignorados | Must | Given o leitor de tela, When navega, Then cada controle é anunciado com nome e estado |
 | R4 | O contraste de texto e de controles atende AA nos temas claro e escuro | Must | Given os dois temas, When mede, Then os pares de cor atendem AA |
-| R5 | Alvos de toque seguem o tamanho mínimo do design system e a ordem de foco segue a leitura visual | Must | Given um botão, When mede, Then atende o tamanho mínimo |
+| R5 | Todo controle interativo tem alvo de toque de no mínimo 44 x 44 pt no iOS e 48 x 48 dp no Android (área tocável, que pode exceder o desenho visível), e a ordem de foco segue a leitura visual | Must | Given um botão no iOS, When mede a área tocável, Then tem ao menos 44 x 44 pt; Given um botão no Android, Then tem ao menos 48 x 48 dp; Given um ícone pequeno, When mede, Then a área tocável ainda atinge o mínimo; Given a navegação por foco, When percorre a tela, Then a ordem segue a leitura visual |
 | R6 | O app respeita o tamanho de fonte do sistema e não corta conteúdo até o limite de 200% (premissa da seção 11) | Must | Given a fonte ampliada a 200%, When abre as telas principais, Then o conteúdo permanece legível e acionável |
 | R7 | O app respeita "reduzir movimento": animações viram transições simples ou somem | Must | Given a preferência ligada, When navega, Then não há animações decorativas |
 | R8 | Animações discretas e feedback tátil nas ações principais (confirmar, cancelar, concluir), sem atrasar a ação nem ser a única indicação de resultado | Should | Given a confirmação do agendamento, When conclui, Then há feedback visual e tátil e também texto |
@@ -116,7 +116,7 @@ Decisões compartilhadas: alvo WCAG AA; tema claro e escuro; alvo de toque confo
 | Ferramenta automatizada de acessibilidade | QA | Não (escolhida no plano, com ADR) | Bruno Lucildo |
 | Direção visual e tokens (A DEFINIR em `DESIGN.md`) | aparência | Não | Bruno Lucildo |
 | Premissa: limite de ampliação de fonte do sistema suportado de 200% | critério de pronto | Não | Bruno Lucildo |
-| O tamanho mínimo do alvo de toque (R5) ainda não está no design system (pendência da 0010 e de `DESIGN.md`). Sugestão: 44 x 44 pt no iOS e 48 x 48 dp no Android, a conferir nas diretrizes das plataformas | critério do R5 | Não (definido no plano e registrado em `DESIGN_SYSTEM.md`) | Bruno Lucildo |
+| Decidido (2026-12-22): tamanho mínimo do alvo de toque de 44 x 44 pt no iOS e 48 x 48 dp no Android (R5); registrado em `DESIGN.md` (acessibilidade) e, ao implementar, em `DESIGN_SYSTEM.md` | critério do R5 | — | Bruno Lucildo |
 
 ## 12. Refinamento
 
@@ -124,3 +124,4 @@ Decisões compartilhadas: alvo WCAG AA; tema claro e escuro; alvo de toque confo
 | --- | --- | --- |
 | 2026-12-22 | Criada em rascunho | `breakdown-specs` da Fase 4 |
 | 2026-12-22 | R6 e critério alinhados à premissa de 200% (antes "limite definido no plano"); pergunta sobre o tamanho mínimo do alvo de toque, que o design system não define | Requisito não verificável; referência a valor inexistente |
+| 2026-12-22 | R5: tamanho mínimo do alvo de toque definido (44 x 44 pt no iOS, 48 x 48 dp no Android) com critérios por plataforma; pergunta de §11 decidida | Decisão do responsável no quiz das perguntas abertas |

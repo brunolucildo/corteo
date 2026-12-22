@@ -53,12 +53,13 @@ Decisões compartilhadas: dados pessoais fora de logs; auditoria; eventos por ta
 | R2 | Durante a carência, o titular vê o prazo e pode cancelar o pedido; o login durante a carência cancela o pedido somente se ele confirmar | Must | Given um pedido Em carência, When o titular cancela, Then a conta segue normal; Given login durante a carência, When o titular não confirma a desistência, Then o pedido permanece Em carência |
 | R3 | Ao fim da carência, um job anonimiza a conta (nome, e-mail, senha) e os cadastros de cliente em todas as barbearias (nome, telefone, e-mail, CPF, data de nascimento e demais campos pessoais do mapa de anonimização, inclusive textos livres escritos pelo titular, como as observações dos agendamentos), de forma idempotente | Must | Given o prazo vencido, When o job roda duas vezes, Then os dados são anonimizados uma só vez |
 | R4 | A anonimização preserva agendamentos, cobranças, pagamentos e comissões, que passam a referenciar um titular anônimo, sem identificar a pessoa | Must | Given um agendamento passado, When consulta depois, Then os valores permanecem e o cliente aparece como "Titular anonimizado" |
-| R5 | A anonimização revoga sessões e dispositivos de push, cancela agendamentos futuros e a assinatura Ativa ao iniciar a execução, e desliga as notificações | Must | Given agendamento futuro, When a anonimização executa, Then ele fica Cancelado e libera o horário |
+| R5 | A anonimização revoga sessões e dispositivos de push, cancela agendamentos futuros ao iniciar a execução, e desliga as notificações; assinatura e cobranças em aberto não são tratadas aqui, pois o R11 exige que estejam regularizadas antes do pedido | Must | Given agendamento futuro, When a anonimização executa, Then ele fica Cancelado e libera o horário |
 | R6 | O titular pede a exportação dos seus dados e recebe um arquivo estruturado com conta, cadastros de cliente, agendamentos, assinaturas e pagamentos próprios | Must | Given o pedido, When concluído, Then o arquivo contém só os dados dele e nenhum de terceiros |
 | R7 | Cada pedido, desistência, execução e exportação é registrado (quem, quando, resultado) sem dados pessoais no log | Must | Given uma anonimização, When consulta o registro, Then há o evento sem os valores |
 | R8 | Conta com vínculo de administrador único de uma barbearia ativa não conclui a exclusão até transferir a administração (mensagem explicativa) | Must | Given o único administrador, When pede exclusão, Then recebe 409 com a orientação |
 | R9 | Tela "Privacidade e dados" com os dois pedidos, estados de cada um (exclusão: Em carência, Executado, Cancelado; exportação: Em preparo, Pronta, Expirada) e linguagem simples; estados vazio, carregando e erro | Should | Given pedido Em carência, When abre a tela, Then vê quantos dias faltam e o botão de desistir |
 | R10 | Somente o próprio titular pede e acompanha; dados isolados por barbearia onde se aplica; exportação e anonimização usam o papel administrativo do banco de forma controlada | Must | Given outro usuário, When consulta o pedido alheio, Then recebe 403 ou 404 |
+| R11 | O pedido de exclusão é bloqueado (409 com orientação) enquanto o titular tiver, em qualquer barbearia, assinatura Ativa ou Suspensa, ou cobrança em aberto (Pendente ou Vencida); a mensagem indica o que regularizar (cancelar a assinatura e pagar ou resolver as cobranças com a barbearia) e o titular repete o pedido depois; o bloqueio não cancela nem altera nada | Must | Given assinatura Ativa, When pede a exclusão, Then recebe 409 com a orientação de cancelar a assinatura e nenhum pedido é criado; Given assinatura Suspensa, Then recebe 409; Given assinatura Cancelada e uma cobrança Vencida, Then recebe 409 indicando a cobrança; Given uma cobrança Pendente, Then recebe 409; Given assinatura Cancelada, nenhuma cobrança Pendente ou Vencida e sem outro bloqueio, When pede, Then o pedido fica Em carência |
 
 ## 5. Fluxos e estados
 
@@ -66,7 +67,7 @@ Decisões compartilhadas: dados pessoais fora de logs; auditoria; eventos por ta
 - **Caminho feliz da exportação:** pedir → job gera o arquivo → o titular baixa ou compartilha pelo app.
 - **Vazio:** sem pedidos, a tela mostra as duas ações.
 - **Carregando:** botões bloqueados durante o envio; geração da exportação mostra "em preparo".
-- **Erro:** senha incorreta, administrador único (409), falha de geração (repetida), sem rede.
+- **Erro:** senha incorreta, administrador único (409), assinatura ativa ou suspensa ou cobrança em aberto (409, R11), falha de geração (repetida), sem rede.
 - **Sucesso parcial:** a anonimização é transacional por barbearia; se uma falhar, o job repete as demais sem duplicar.
 - **Cancelamento/retry:** repetir pedido de exclusão com um já Em carência é idempotente; novo pedido de exportação com outro em preparo ou ainda válido devolve o mesmo pedido.
 
@@ -77,7 +78,8 @@ Decisões compartilhadas: dados pessoais fora de logs; auditoria; eventos por ta
 - [ ] Given a anonimização, When consulta a pessoa antiga na agenda administrativa, Then aparece "Titular anonimizado".
 - [ ] Given a exportação, When concluída, Then o arquivo contém somente dados do titular.
 - [ ] Given o único administrador de uma barbearia, When pede exclusão, Then é orientado a transferir a administração.
-- [ ] Given o E2E (Playwright, API) e testes de componente no app, When rodam, Then cobrem pedido, desistência, execução e exportação.
+- [ ] Given assinatura Ativa ou cobrança em aberto, When o titular pede a exclusão, Then recebe 409 com a orientação e, regularizado o que bloqueava, o pedido é aceito.
+- [ ] Given o E2E (Playwright, API) e testes de componente no app, When rodam, Then cobrem pedido, bloqueio por assinatura ou cobrança, desistência, execução e exportação.
 
 ## 7. O que fazer
 
@@ -116,10 +118,12 @@ Decisões compartilhadas: dados pessoais fora de logs; auditoria; eventos por ta
 | --- | --- | --- | --- |
 | Decidido (2026-12-22): carência de 7 dias com anonimização por job; histórico mantido sem identificar | regra | — | Bruno Lucildo |
 | Validação jurídica do prazo, da base legal e dos textos | conformidade | Não (pendência de documentação) | Bruno Lucildo |
-| Premissa: agendamentos futuros e a assinatura Ativa são cancelados ao executar | regra | Não | Bruno Lucildo |
+| Premissa: agendamentos futuros são cancelados ao executar (a assinatura e as cobranças em aberto já foram regularizadas pelo R11) | regra | Não | Bruno Lucildo |
 | Premissa: a exportação é um arquivo JSON gerado sob demanda e compartilhado pelo app, disponível por 24 horas | formato | Não | Bruno Lucildo |
 | Premissa: o aviso de que o login durante a carência não cancela o pedido sozinho | experiência | Não | Bruno Lucildo |
-| Cobranças Pendentes ou Vencidas da assinatura Ativa cancelada na execução: manter como registro financeiro (e a pessoa aparece como "Titular anonimizado" nos inadimplentes) ou cancelá-las? E o cancelamento da assinatura é imediato ou no fim do ciclo pago, como no cancelamento direto (0023)? Sugestão: cancelamento imediato e cobranças em aberto canceladas, sem apagar o histórico | regra financeira e LGPD | Não (default conservador na premissa anterior: nada é apagado) | Bruno Lucildo |
+| Decidido (2026-12-22): a exclusão é bloqueada (409 com orientação) enquanto houver assinatura Ativa ou Suspensa ou cobrança em aberto (Pendente ou Vencida); o titular cancela a assinatura e regulariza as cobranças antes de pedir (R11); a anonimização não cancela assinatura nem cobranças | regra financeira e LGPD | — | Bruno Lucildo |
+| Pergunta (default sugerido: o bloqueio vale só no pedido; se durante a carência surgir assinatura ou cobrança em aberto, a execução aguarda a regularização com o pedido ainda Em carência e o titular é avisado): bloqueio também na execução | R3 e R11 | Não | Bruno Lucildo |
+| Pergunta (default sugerido: o cancelamento direto do cliente, que vale no fim do ciclo pago, mantém a assinatura Ativa e portanto bloqueia o pedido até o fim do ciclo; para sair antes, o administrador cancela com efeito imediato): assinatura com cancelamento já agendado | R11 e 0023 R8 | Não | Bruno Lucildo |
 | Decidido (2026-12-22): o barbeiro não exclui a conta pelo app; a exclusão fica bloqueada com 409 e o administrador desativa o profissional | LGPD e agenda | — | Bruno Lucildo |
 | Premissa: um pedido de exportação ativo por titular; o arquivo fica acessível só ao titular autenticado por 24 horas e é apagado por job | privacidade | Não | Bruno Lucildo |
 
@@ -130,3 +134,4 @@ Decisões compartilhadas: dados pessoais fora de logs; auditoria; eventos por ta
 | 2026-12-22 | Criada em rascunho | `breakdown-specs` da Fase 4 |
 | 2026-12-22 | Estados do pedido de exclusão renomeados (Em carência, Executado, Cancelado) para não colidir com o status "Agendado" do agendamento; R1 com limite de tentativas da 0003; R2 com critério do login sem confirmação; R3 com e-mail do cliente e textos livres (0009 não tem "observações"); R9 com estados da exportação; exportação idempotente e sem retenção além de 24 horas; perguntas novas (cobranças em aberto, conta de barbeiro) | Vocabulário; Must sem critério; campo inexistente e dado pessoal esquecido; força bruta na confirmação por senha; lacunas de LGPD |
 | 2026-12-22 | Exclusão de conta de barbeiro decidida: bloqueada com 409 | Decisão do responsável no quiz de perguntas bloqueantes |
+| 2026-12-22 | **R11 novo (Must)**: exclusão bloqueada (409) com assinatura Ativa ou Suspensa ou cobrança Pendente ou Vencida; R5 sem o cancelamento da assinatura; §5, critério e §11 (pergunta financeira decidida; 2 perguntas novas sobre a execução e o cancelamento direto) | Decisão do responsável no quiz das perguntas abertas |

@@ -60,6 +60,7 @@ Decisões compartilhadas: dinheiro em centavos; auditoria; RLS; dados pessoais f
 | R9 | Somente administradores operam o estoque; dados isolados por barbearia com RLS; operações geram auditoria sem dados pessoais; motivo (texto livre) nunca vai para logs | Must | Given um barbeiro, When acessa, Then recebe 403 |
 | R10 | Telas na web (produtos, movimentações, saldo e alertas) com estados vazio, carregando e erro | Should | Given nenhum produto, When abre, Then vê o estado vazio com a ação "Novo produto" |
 | R11 | O módulo expõe a outros módulos (contrato público, ADR 0003) a baixa e a devolução de estoque por venda, na transação de quem chama, como movimentações de origem venda e estorno de venda, sujeitas à regra de saldo não negativo | Must | Given a baixa por venda com saldo suficiente, When chamada dentro de uma transação que falha depois, Then a movimentação é desfeita |
+| R12 | Desativar uma unidade (0043 R5) com saldo de estoque maior que zero em algum produto é recusado com 409 e a orientação de zerar o estoque por saída ou ajuste (transferência entre unidades está no backlog); saldo zero em todos os produtos não bloqueia | Must | Given uma unidade com saldo 2 de um produto, When o administrador a desativa, Then recebe 409 com a orientação; Given a saída ou o ajuste que zera o saldo, When desativa (sem outros bloqueios), Then é aceito |
 
 ## 5. Fluxos e estados
 
@@ -78,6 +79,7 @@ Decisões compartilhadas: dinheiro em centavos; auditoria; RLS; dados pessoais f
 - [ ] Given produto com histórico, When tenta excluir, Then é recusado.
 - [ ] Given duas saídas simultâneas que somadas excedem o saldo, When executam, Then só uma é aceita.
 - [ ] Given a baixa por venda dentro de uma transação revertida, When consulta o saldo, Then não mudou.
+- [ ] Given uma unidade com estoque com saldo, When tenta desativá-la, Then recebe 409 com a orientação de zerar por saída ou ajuste.
 - [ ] Given dois tenants, When cada um lista, Then não vê o outro.
 - [ ] Given o E2E (Playwright, web e API), When roda, Then cobre cadastro, entrada, saída, ajuste e alerta.
 
@@ -118,6 +120,7 @@ Decisões compartilhadas: dinheiro em centavos; auditoria; RLS; dados pessoais f
 | Premissa: quantidades são inteiras (unidades), sem fração | modelo | Não | Bruno Lucildo |
 | Premissa: estoque mínimo é por produto e por unidade | regra | Não | Bruno Lucildo |
 | Premissa: estoque mínimo zero ou vazio significa sem alerta de mínimo | regra | Não | Bruno Lucildo |
+| Decidido (2026-12-22): desativar unidade com estoque com saldo é bloqueado (409) com orientação para zerar por saída ou ajuste (R12, estende 0043 R5). Risco de ordem: a 0043 vem antes e ganha essa verificação aqui; caixa e despesas ficam nas 0045 e 0047 | regra e ordem | — | Bruno Lucildo |
 | Premissa: o alerta aparece só na tela, sem notificação (o administrador não tem notificação definida) | escopo | Não | Bruno Lucildo |
 
 ## 12. Refinamento
@@ -126,3 +129,4 @@ Decisões compartilhadas: dinheiro em centavos; auditoria; RLS; dados pessoais f
 | --- | --- | --- |
 | 2026-12-22 | Criada em rascunho | `breakdown-specs` da Fase 5 |
 | 2026-12-22 | R1 (estoque mínimo por produto e unidade, coerente com a premissa e com R6), R2 e R3 (idempotência e saídas simultâneas), R9 (texto livre fora de logs); novo R11 (contrato público de baixa e devolução para a 0049); item 2 de "O que fazer", critérios e premissa | Cadastro sem unidade contradizia o mínimo por unidade; a 0049 depende de baixa atômica que a 0048 não expunha |
+| 2026-12-22 | **R12 novo (Must)**: desativar unidade com saldo de estoque é bloqueado (409) com orientação; critério e decisão em §11 | Decisão do responsável no quiz das perguntas abertas |

@@ -36,6 +36,7 @@ A experiência do app **se adapta ao perfil autenticado** (cliente ou barbeiro),
 ## 5. Acessibilidade (obrigatório)
 
 - **WCAG AA como alvo** (R6, 2026-12-22): contraste, foco visível, rótulos, navegação por teclado na web.
+- **Alvo de toque mínimo no app** (decidido em 2026-12-22): 44 x 44 pt no iOS e 48 x 48 dp no Android (área tocável); verificado na spec 0040 R5. A paleta e o contraste seguem **A DEFINIR**.
 - Verificação: checklist manual em `QA.md`; ferramenta automatizada de acessibilidade é **A DEFINIR**.
 
 ## 6. Idioma e conteúdo

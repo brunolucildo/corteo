@@ -53,7 +53,7 @@ Decisões compartilhadas: dados pessoais fora de logs; RLS; auditoria dos cadast
 | R3 | O comunicado só aparece no app dentro do período, para o público escolhido, e deixa de aparecer ao ser arquivado | Must | Given comunicado de barbeiros, When o cliente abre o início, Then não o vê |
 | R4 | O início do cliente mostra a apresentação da barbearia e os comunicados vigentes (destaques) em ordem do mais recente | Must | Given dois vigentes, When abre, Then vê os dois, o mais novo primeiro |
 | R5 | O barbeiro vê os comunicados vigentes para barbeiros ou todos em uma seção de avisos | Must | Given um comunicado para barbeiros, When o barbeiro abre os avisos, Then o vê |
-| R6 | Ao publicar, o sistema notifica o público (lista dentro do app e push conforme a preferência "Comunicados"), uma vez por destinatário com vínculo ativo naquele momento | Must | Given a publicação, When processa duas vezes, Then há uma só notificação por destinatário |
+| R6 | O sistema notifica o público (lista dentro do app e push conforme a preferência "Comunicados"), uma vez por destinatário com vínculo ativo no momento da notificação, na **data de início da exibição**, desde que o comunicado ainda esteja Publicado: se o início já chegou ao publicar, a notificação sai na publicação; se o início é futuro, um job notifica quando a data chega; arquivado antes disso, não notifica; republicar após arquivar notifica de novo | Must | Given a publicação com início agora, When processa duas vezes, Then há uma só notificação por destinatário; Given a publicação com início daqui a 3 dias, When publica, Then ninguém é notificado; When chega a data de início e o comunicado segue Publicado, Then o público é notificado uma só vez, mesmo que o job rode duas vezes; Given o comunicado arquivado antes do início, When chega a data, Then não há notificação; Given um comunicado arquivado e publicado de novo, When processa, Then o público é notificado outra vez |
 | R7 | O título e o texto do comunicado são puros, com limite de tamanho (valores na seção 11), e são exibidos sem interpretar marcação (sem HTML) | Must | Given texto com HTML, When exibe, Then aparece literal |
 | R8 | Somente administradores criam e alteram; qualquer vínculo ativo lê o que lhe cabe; dados isolados por barbearia com RLS; alterações geram auditoria | Must | Given um cliente, When tenta criar comunicado, Then recebe 403 |
 | R9 | A web tem telas de apresentação e de comunicados (lista, filtro por vigência, formulário, pré-visualização) com estados vazio, carregando e erro | Should | Given nenhum comunicado, When abre a lista, Then vê o estado vazio com a ação "Novo comunicado" |
@@ -62,16 +62,17 @@ Decisões compartilhadas: dados pessoais fora de logs; RLS; auditoria dos cadast
 ## 5. Fluxos e estados
 
 - **Estados do comunicado:** Rascunho → Publicado → Arquivado; "vigente" é Publicado dentro do período.
-- **Caminho feliz:** o administrador escreve → publica → o público é notificado → o comunicado aparece no início até o fim do período.
+- **Caminho feliz:** o administrador escreve → publica → o público é notificado na data de início (na hora, se o início já chegou) → o comunicado aparece no início até o fim do período.
 - **Vazio:** sem comunicados, estados vazios na web e no app.
 - **Carregando:** esqueletos; botão de publicar bloqueado durante o envio.
 - **Erro:** validação (422), sem permissão (403), falha de rede.
-- **Sucesso parcial:** publicação e geração das notificações na mesma transação (eventos por job).
+- **Sucesso parcial:** a publicação e o evento de notificação são gravados na mesma transação (consumo por job); com início futuro, a notificação é programada para a data de início e confirma o estado Publicado antes de enviar.
 - **Cancelamento/retry:** publicar duas vezes é idempotente; arquivar é reversível voltando a rascunho.
 
 ## 6. Acceptance Criteria
 
 - [ ] Given um comunicado para clientes dentro do período, When o cliente abre o início, Then o vê e recebe a notificação.
+- [ ] Given um comunicado publicado com início futuro, When chega a data de início, Then o público é notificado uma só vez, e não antes.
 - [ ] Given o fim do período, When passa, Then o comunicado some do app sem ação manual.
 - [ ] Given um comunicado de barbeiros, When o cliente consulta, Then não o recebe.
 - [ ] Given um texto com HTML, When exibe, Then aparece sem interpretação.
@@ -81,7 +82,7 @@ Decisões compartilhadas: dados pessoais fora de logs; RLS; auditoria dos cadast
 ## 7. O que fazer
 
 1. Modelar `apresentacao_barbearia` (ou ampliar o cadastro da barbearia) e `comunicado`, com `tenant_id`, RLS e migrations.
-2. Implementar domínio, casos de uso e endpoints (`/v1/barbearia/apresentacao`, `/v1/comunicados`), com auditoria e o evento de publicação.
+2. Implementar domínio, casos de uso e endpoints (`/v1/barbearia/apresentacao`, `/v1/comunicados`), com auditoria e o evento de publicação, e o job (pg-boss) que notifica na data de início dos comunicados com início futuro.
 3. Criar as telas da web e as seções do início do cliente e dos avisos do barbeiro no app.
 4. Ligar a publicação às notificações (0020) e ao push (0033), na categoria "Comunicados".
 5. Escrever testes unitários, de integração, de componente e E2E; atualizar `API.md` e `DATA.md`.
@@ -113,8 +114,9 @@ Decisões compartilhadas: dados pessoais fora de logs; RLS; auditoria dos cadast
 | --- | --- | --- | --- |
 | Decidido (2026-12-22): comunicados com título, texto, público e período; apresentação com nome, descrição, endereço, horário e contato; sem imagens | escopo | — | Bruno Lucildo |
 | Premissa: título até 80 e texto até 1000 caracteres | cadastro | Não | Bruno Lucildo |
-| Comunicado publicado com início de exibição no futuro: notificar na publicação (o aviso aponta para algo ainda não visível) ou quando passar a vigorar? E republicar após arquivar notifica de novo? Sugestão: notificar uma só vez, quando o comunicado passa a vigorar | experiência | Não (default conservador: notificar na publicação, uma só vez por comunicado) | Bruno Lucildo |
-| Premissa: quem entra na barbearia depois da publicação vê o comunicado vigente no início, mas não recebe notificação | experiência | Não | Bruno Lucildo |
+| Decidido (2026-12-22): comunicado com início futuro notifica na data de início, se ainda Publicado; republicar após arquivar notifica de novo (R6) | experiência | — | Bruno Lucildo |
+| Premissa: quem entra na barbearia depois da notificação vê o comunicado vigente no início, mas não recebe notificação | experiência | Não | Bruno Lucildo |
+| Pergunta (default sugerido: se o início for alterado antes de a notificação sair, ela é reprogramada para a nova data; depois de enviada, editar não notifica de novo): edição do comunicado Publicado | R6 | Não | Bruno Lucildo |
 | O "nome" da apresentação é o nome da barbearia da 0002 (campo único, hoje criado só pela linha de comando) ou um campo próprio de exibição? Sugestão: campo único, editável pelo administrador | modelo de dados | Não | Bruno Lucildo |
 | Premissa: o horário de funcionamento é texto livre, não derivado da jornada dos profissionais | modelo | Não | Bruno Lucildo |
 | Premissa: comunicado Publicado sem fim de exibição fica vigente até ser arquivado | regra | Não | Bruno Lucildo |
@@ -124,4 +126,5 @@ Decisões compartilhadas: dados pessoais fora de logs; RLS; auditoria dos cadast
 | Data | O que mudou | Motivo |
 | --- | --- | --- |
 | 2026-12-22 | Criada em rascunho | `breakdown-specs` da Fase 4 |
+| 2026-12-22 | R6: notificação na data de início (se ainda Publicado), na publicação quando o início já chegou, e de novo ao republicar após arquivar, com critérios; §5, critério de aceite e §7 (job de início); pergunta de §11 decidida e pergunta nova sobre edição | Decisão do responsável no quiz das perguntas abertas |
 | 2026-12-22 | R2 com critério do limite de tamanho e R7 com referência aos valores da seção 11 (limite antes sem número no requisito); R6 limitado a vínculos ativos; perguntas novas (momento da notificação e republicação, destinatários que entram depois, nome da barbearia) | Requisito não testável sem o limite; ambiguidade de destinatários e de momento da notificação; duplicidade possível com o cadastro da 0002 |

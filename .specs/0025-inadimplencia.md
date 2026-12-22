@@ -60,6 +60,7 @@ Decisões compartilhadas: eventos por tabela e job; fuso da barbearia; auditoria
 | R8 | A suspensão e a regularização geram evento de domínio, histórico na assinatura e auditoria quando manuais | Must | Given a suspensão automática, When ocorre, Then o histórico mostra o motivo "atraso" |
 | R9 | Tolerância e suspensão automática valem por barbearia e podem ser alteradas a qualquer momento, sem efeito retroativo sobre suspensões já feitas | Must | Given tolerância alterada, When o job roda, Then usa o valor novo apenas para as não suspensas |
 | R10 | Dados isolados por barbearia com RLS; somente administrador altera a configuração | Must | Given um cliente, When tenta alterar a configuração, Then recebe 403 |
+| R11 | A assinatura Cancelada não é suspensa nem reativada por esta spec, mas suas cobranças Vencidas seguem o ciclo de inadimplência: continuam Vencidas, contam como inadimplência ao passar da tolerância e o pagamento delas apenas regulariza a cobrança (sem reativar a assinatura Cancelada); o job não gera avisos de suspensão para ela | Must | Given assinatura Cancelada com cobrança Vencida há 4 dias e tolerância 3, When o job roda, Then a assinatura segue Cancelada, a cobrança segue Vencida e conta como inadimplência; Given o pagamento dessa cobrança, When confirmado, Then a cobrança fica Paga e a assinatura continua Cancelada |
 
 ## 5. Fluxos e estados
 
@@ -120,6 +121,7 @@ Decisões compartilhadas: eventos por tabela e job; fuso da barbearia; auditoria
 | Pergunta (sugestão: só reativa quando não restar cobrança Vencida da assinatura): pagamento de uma de várias cobranças Vencidas reativa a assinatura? | R4 | Não | Bruno Lucildo |
 | Pergunta (sugestão: "pendente" avisa quando a cobrança do ciclo é gerada, "vencimento próximo" 3 dias antes e "vencida" ao virar Vencida; o "pendente" que reaparece após o vencimento do R7 seria o próprio aviso "vencida"): quando exatamente cada aviso sai | R6 e R7 | Não | Bruno Lucildo |
 | Pergunta (sugestão: o job desta spec cancela a assinatura Pendente quando a primeira cobrança vira Vencida, conforme a premissa da 0023): quem executa o cancelamento automático da assinatura Pendente | 0023 e R3 (que só suspende Ativa) | Não | Bruno Lucildo |
+| Decidido (2026-12-22): cancelar a assinatura com cobranças Vencidas as mantém devidas e visíveis ao administrador (0023 R13); aqui isso vale como R11 | inadimplência | — | Bruno Lucildo |
 | Decidido (2026-12-22): inadimplente é o cliente com cobrança Vencida **além da tolerância** (`BUSINESS.md` §3); a cobrança Vencida dentro da tolerância aparece como "vencida" e não entra nas listas e totais de inadimplentes | listas, totais e dashboard | — | Bruno Lucildo |
 
 ## 12. Refinamento
@@ -129,3 +131,4 @@ Decisões compartilhadas: eventos por tabela e job; fuso da barbearia; auditoria
 | 2026-12-22 | Criada em rascunho | `breakdown-specs` da Fase 3 |
 | 2026-12-22 | R1: momento exato do vencimento; R3: regra da fronteira da tolerância com critério extra; quatro perguntas não bloqueantes (reativação com várias Vencidas, momento dos avisos, cancelamento da Pendente, definição de inadimplente versus `BUSINESS.md`) | Bordas ambíguas, avisos sobrepostos e divergência de vocabulário com o `BUSINESS.md` |
 | 2026-12-22 | Definição de inadimplente decidida (além da tolerância, como no BUSINESS.md); requisitos de lista e totais a alinhar ao ler esta decisão | Decisão do responsável no quiz de perguntas bloqueantes |
+| 2026-12-22 | **R11 novo (Must)**: assinatura Cancelada não é suspensa nem reativada, e suas cobranças Vencidas seguem como inadimplência até o pagamento | Decisão do responsável no quiz das perguntas abertas |

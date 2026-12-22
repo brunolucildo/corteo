@@ -58,6 +58,7 @@ Decisões compartilhadas: dinheiro em centavos; fuso da barbearia; auditoria; RL
 | R7 | Alterar ou encerrar a recorrência vale para os próximos meses e não muda os lançamentos já gerados | Must | Given a recorrência encerrada, When o mês vira, Then não gera lançamento |
 | R8 | Somente administradores acessam; dados isolados por barbearia com RLS; criação, pagamento e cancelamento geram auditoria sem dados pessoais; descrição e motivo (texto livre) nunca vão para logs | Must | Given um barbeiro, When acessa, Then recebe 403 |
 | R9 | Telas na web (lista, formulário, pagamento) com estados vazio, carregando e erro | Should | Given nenhuma despesa, When abre, Then vê o estado vazio com a ação "Nova despesa" |
+| R10 | Desativar uma unidade (0043 R5) com despesas A pagar nela é recusado com 409 e a orientação de quitá-las ou cancelá-las antes; despesas Pagas ou Canceladas não bloqueiam | Must | Given uma unidade com uma despesa A pagar, When o administrador a desativa, Then recebe 409 com a orientação; Given a despesa paga ou cancelada, When desativa (sem outros bloqueios), Then é aceito |
 
 ## 5. Fluxos e estados
 
@@ -77,6 +78,7 @@ Decisões compartilhadas: dinheiro em centavos; fuso da barbearia; auditoria; RL
 - [ ] Given uma despesa Paga, When tenta cancelar, Then é orientado ao ajuste.
 - [ ] Given a recorrência com vencimento dia 31, When os meses curtos são gerados, Then o dia cai no último dia e volta ao 31 depois.
 - [ ] Given dois pagamentos simultâneos, When executam, Then há uma só saída no caixa.
+- [ ] Given uma unidade com despesa A pagar, When tenta desativá-la, Then recebe 409 com a orientação de quitar ou cancelar.
 - [ ] Given dois tenants, When cada um lista, Then não vê o outro.
 - [ ] Given o E2E (Playwright, web e API), When roda, Then cobre lançar, pagar, recorrência e cancelar.
 
@@ -118,7 +120,8 @@ Decisões compartilhadas: dinheiro em centavos; fuso da barbearia; auditoria; RL
 | Premissa: não há geração automática de despesa a partir do fechamento de comissão (o administrador lança à mão) | escopo | Não | Bruno Lucildo |
 | Premissa: despesa recorrente sem data final continua até ser encerrada | regra | Não | Bruno Lucildo |
 | Premissa: a despesa Paga desfeita por ajuste no caixa permanece Paga na lista; o ajuste corrige o caixa e os painéis (0052) | regra | Não | Bruno Lucildo |
-| Pergunta: o que o job faz quando a categoria ou a unidade da série foi desativada. Sugestão: gerar mesmo assim e sinalizar na lista, sem perder o lançamento | regra | Não | Bruno Lucildo |
+| Pergunta: o que o job faz quando a categoria ou a unidade da série foi desativada. Sugestão: gerar mesmo assim e sinalizar na lista, sem perder o lançamento. Atenção: como a desativação da unidade exige zero despesas A pagar (R10), uma série recorrente que continue gerando A pagar em unidade inativa a deixaria com pendência nova; a resposta desta pergunta deve considerar isso (ex.: encerrar ou transferir a série antes de desativar) | regra | Não | Bruno Lucildo |
+| Decidido (2026-12-22): desativar unidade com despesas A pagar é bloqueado (409) com orientação para quitar ou cancelar (R10, estende 0043 R5). Risco de ordem: a 0043 vem antes e ganha essa verificação aqui; caixa e estoque ficam nas 0045 e 0048 | regra e ordem | — | Bruno Lucildo |
 
 ## 12. Refinamento
 
@@ -126,3 +129,4 @@ Decisões compartilhadas: dinheiro em centavos; fuso da barbearia; auditoria; RL
 | --- | --- | --- |
 | 2026-12-22 | Criada em rascunho | `breakdown-specs` da Fase 5 |
 | 2026-12-22 | R2 (despesa já Paga equivale a lançar e pagar, exige caixa aberto; data de pagamento é a do registro), R3 (idempotência e concorrência), R4 (job diário, dia da série, recuperação de atraso), R8 (texto livre fora de logs); erro e retry coerentes; critérios; premissa e pergunta | Ambiguidade da despesa criada como Paga sem saída no caixa; 409 versus idempotência; geração da recorrência sem regra de dia e de atraso |
+| 2026-12-22 | **R10 novo (Must)**: desativar unidade com despesas A pagar é bloqueado (409) com orientação; pergunta da série em unidade desativada ganha a ressalva do bloqueio; risco de ordem com a 0043 | Decisão do responsável no quiz das perguntas abertas |

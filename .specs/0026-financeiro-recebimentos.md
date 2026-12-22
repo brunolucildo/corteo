@@ -59,6 +59,7 @@ Decisões compartilhadas: dinheiro em centavos; paginação; fuso da barbearia; 
 | R7 | O controle de vencimentos mostra as cobranças que vencem nos próximos dias, em ordem de vencimento | Should | Given cobranças futuras, When abre a visão, Then vê as próximas em ordem crescente |
 | R8 | Somente administradores acessam; dados isolados por barbearia; CPF mascarado nas listas | Must | Given um barbeiro, When abre o financeiro, Then recebe 403 |
 | R9 | Estados vazio, carregando e erro; acessibilidade AA; atualização ao vivo quando uma cobrança muda de estado (pelo fluxo SSE da Fase 2, ADR 0012) | Should | Given nenhuma cobrança, When abre, Then vê o estado vazio |
+| R10 | Cobranças Vencidas de assinatura Cancelada continuam nas listas e totais: o cliente entra na lista de inadimplentes se a cobrança passou da tolerância, com a situação da assinatura "Cancelada", e o registro de pagamento manual funciona sem reativar a assinatura (0023 R13, 0025 R11) | Must | Given assinatura Cancelada com cobrança Vencida além da tolerância, When abre a lista de inadimplentes, Then o cliente consta com situação "Cancelada" e o valor em aberto; Given o registro do pagamento, When confirma, Then a cobrança fica Paga, o cliente sai da lista e a assinatura segue Cancelada |
 
 ## 5. Fluxos e estados
 
@@ -115,6 +116,7 @@ Decisões compartilhadas: dinheiro em centavos; paginação; fuso da barbearia; 
 | Premissa: "registro de regularização" é o próprio pagamento manual (sem tela extra) | escopo | Não | Bruno Lucildo |
 | Exportação para planilha | uso | Não (backlog) | Bruno Lucildo |
 | Decidido (2026-12-22): inadimplente é o cliente com cobrança Vencida **além da tolerância** (`BUSINESS.md` §3); a cobrança Vencida dentro da tolerância aparece como "vencida" e não entra nas listas e totais de inadimplentes | listas, totais e dashboard | — | Bruno Lucildo |
+| Decidido (2026-12-22): cancelar a assinatura não cancela as cobranças Vencidas: elas seguem devidas e visíveis ao administrador (R10, 0023 R13) | listas e totais | — | Bruno Lucildo |
 
 ## 12. Refinamento
 
@@ -124,3 +126,4 @@ Decisões compartilhadas: dinheiro em centavos; paginação; fuso da barbearia; 
 | 2026-12-22 | §5: retry do registro manual (idempotência por chave versus 409) reconciliado; R9: fluxo SSE citado sem nova dependência; §7: consultas via contratos públicos; pergunta sobre a definição de inadimplente | Contradição interna (idempotente versus 409), regra de módulos de `ARCHITECTURE.md` §5.4 e divergência com `BUSINESS.md` |
 | 2026-12-22 | Definição de inadimplente decidida (além da tolerância, como no BUSINESS.md); requisitos de lista e totais a alinhar ao ler esta decisão | Decisão do responsável no quiz de perguntas bloqueantes |
 | 2026-12-22 | R4: lista de inadimplentes só com cobrança Vencida além da tolerância | Decisão do responsável no quiz de perguntas bloqueantes |
+| 2026-12-22 | **R10 novo (Must)**: cobranças Vencidas de assinatura Cancelada seguem nas listas, totais e na lista de inadimplentes (situação "Cancelada"), com registro manual sem reativar | Decisão do responsável no quiz das perguntas abertas |

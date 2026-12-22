@@ -53,7 +53,7 @@ Decisões compartilhadas: dados pessoais fora de logs; CPF e dados sensíveis n�
 | R2 | A agenda geral mostra dia, semana e mês (contagem por dia) com filtro por profissional e por status, em leitura | Must | Given o filtro por profissional, When aplica, Then vê só os agendamentos dele |
 | R3 | O detalhe do agendamento mostra cliente (nome), serviços, profissional, horário, status, observações e histórico de status, sem CPF nem outros dados sensíveis | Must | Given um agendamento, When abre o detalhe, Then não há CPF nem data de nascimento |
 | R4 | O administrador confirma um agendamento Agendado pelo app, com as regras da 0019 | Must | Given um Agendado, When confirma, Then o status vira Confirmado |
-| R5 | O administrador cancela um agendamento (Agendado ou Confirmado) antes do atendimento, com confirmação explícita e motivo opcional (ver §11), e o horário é liberado | Must | Given um Confirmado, When cancela, Then o status vira Cancelado e o horário volta a ser oferecido |
+| R5 | O administrador cancela um agendamento (Agendado ou Confirmado) antes do atendimento, com confirmação explícita e motivo opcional (texto curto, guardado no agendamento pela 0011 R7, visível só ao administrador; não vai ao cliente nem à notificação), e o horário é liberado | Must | Given um Confirmado, When cancela com motivo, Then o status vira Cancelado, o horário volta a ser oferecido e o motivo consta no detalhe do administrador; Given o cancelamento sem motivo, Then é aceito; Given o mesmo agendamento, When o cliente o consulta, Then não vê o motivo |
 | R6 | O dashboard mostra os indicadores principais (agendamentos do dia, próximos, concluídos, cancelamentos e ausências, assinaturas ativas e inadimplentes, faturamento do mês, MRR, pendentes) com os mesmos números da web | Must | Given dados conhecidos, When compara com a web, Then os números coincidem |
 | R7 | A agenda e o dashboard se atualizam ao vivo pelo fluxo da 0013 e reconsultam ao reconectar | Should | Given a agenda aberta, When um cliente agenda, Then o item aparece |
 | R8 | Somente administradores usam os endpoints de confirmar e cancelar administrativos; ações geram auditoria sem dados pessoais | Must | Given um barbeiro, When chama o cancelamento administrativo, Then recebe 403 |
@@ -117,11 +117,12 @@ Decisões compartilhadas: dados pessoais fora de logs; CPF e dados sensíveis n�
 | Decidido (2026-12-22): o administrador no app vê agenda e dashboard (leitura), confirma e cancela, decide solicitações e vê inadimplentes com registro manual | escopo | — | Bruno Lucildo |
 | Premissa: a agenda do administrador no app não permite criar nem editar | escopo | Não | Bruno Lucildo |
 | Premissa: o administrador não recebe push nesta fase | notificações | Não | Bruno Lucildo |
-| O motivo opcional do cancelamento (R5) existe na 0011? A 0011 não registra motivo de cancelamento. Se o campo não existir, entra aqui (ajuste da 0011, com auditoria) ou sai do requisito. Sugestão: manter o motivo, guardado no histórico de status | modelo de dados | Não | Bruno Lucildo |
+| Decidido (2026-12-22): o cancelamento pelo administrador guarda motivo opcional (texto curto) no agendamento, campo da 0011 R7, não exibido ao cliente nem enviado na notificação | modelo de dados e privacidade | — | Bruno Lucildo |
 
 ## 12. Refinamento
 
 | Data | O que mudou | Motivo |
 | --- | --- | --- |
 | 2026-12-22 | Criada em rascunho | `breakdown-specs` da Fase 4 |
+| 2026-12-22 | R5: motivo opcional decidido (campo da 0011 R7, só o administrador o vê) com critérios; pergunta de §11 substituída por decisão | Decisão do responsável no quiz das perguntas abertas |
 | 2026-12-22 | Escopo sem "push ao administrador" (contradizia a premissa e o backlog do mapa); R5 com os status que podem ser cancelados (Agendado ou Confirmado); riscos sobre a 0010 R7 e a dependência 0033; pergunta sobre o motivo do cancelamento, que a 0011 não guarda | Contradição interna; conflito com a 0010; campo sem origem |

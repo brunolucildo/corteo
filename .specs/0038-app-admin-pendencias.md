@@ -50,8 +50,8 @@ Decisões compartilhadas: dados pessoais fora de logs; CPF não aparece (mascara
 
 | ID | Requisito | Prioridade | Critério de aceite |
 | --- | --- | --- | --- |
-| R1 | A tela "Pendências" lista as solicitações de reagendamento e de alteração de plano pendentes, em uma ordem única e estável (premissa da seção 11), com o contador na navegação | Must | Given 3 pendentes, When abre o app, Then o contador mostra 3 e a lista segue a ordem da premissa |
-| R2 | O administrador aprova ou recusa uma solicitação de reagendamento, com motivo opcional na recusa, e vê o resultado (inclusive o conflito 409 da aprovação) | Must | Given o novo horário ocupado, When aprova, Then vê "horário indisponível" e a solicitação permanece pendente |
+| R1 | A tela "Pendências" lista as solicitações de reagendamento e de alteração de plano pendentes, em uma ordem única e estável (premissa da seção 11), com o contador na navegação | Must | Given 3 pendentes, When abre o app, Then o contador mostra 3 e a lista segue a ordem da premissa; Given uma solicitação de reagendamento que ficou Encerrada (0017 R13), When abre ou reconsulta, Then ela sai da lista e do contador |
+| R2 | O administrador aprova ou recusa uma solicitação de reagendamento, com motivo opcional na recusa, e vê o resultado (inclusive o conflito 409 da aprovação) | Must | Given o novo horário ocupado, When aprova, Then vê "horário indisponível" e a solicitação permanece pendente; Given uma solicitação Encerrada por outra sessão, When aprova ou recusa, Then recebe 409, vê que foi encerrada e a lista é reconsultada |
 | R3 | O administrador aprova ou recusa uma solicitação de alteração de plano, com motivo opcional na recusa | Must | Given uma solicitação, When aprova, Then o app mostra que a troca vale no próximo ciclo |
 | R4 | A lista de inadimplentes mostra cliente (nome), valor em aberto, vencimento mais antigo e dias em atraso, sem CPF | Must | Given dois inadimplentes, When abre, Then os vê com valor e dias de atraso |
 | R5 | O administrador registra pagamento manual de uma cobrança em aberto informando forma e data, com confirmação explícita | Must | Given cobrança Vencida, When registra, Then fica Paga e o cliente sai da lista |
@@ -111,6 +111,8 @@ Decisões compartilhadas: dados pessoais fora de logs; CPF não aparece (mascara
 | Pergunta/Premissa | Impacto | Bloqueante? | Quem decide |
 | --- | --- | --- | --- |
 | Decidido (2026-12-22): o administrador aprova ou recusa solicitações e vê inadimplentes com registro manual pelo app | escopo | — | Bruno Lucildo |
+| Decidido (2026-12-22): a solicitação de reagendamento cujo agendamento foi cancelado ou teve horário ou profissional alterados é Encerrada automaticamente (0017 R13) e sai da lista e do contador | lista e contador | — | Bruno Lucildo |
+| Decidido (2026-12-22): a lista de inadimplentes segue a definição "além da tolerância" (0025 e 0026 R4) e inclui clientes de assinatura já Cancelada que mantêm cobrança Vencida além da tolerância | lista | — | Bruno Lucildo |
 | Premissa: as formas de pagamento manual são as mesmas da web (0022) | consistência | Não | Bruno Lucildo |
 | Premissa: o contador conta solicitações pendentes, não inadimplentes | experiência | Não | Bruno Lucildo |
 | Premissa (a confirmar): as solicitações aparecem da mais antiga para a mais recente, pela data do pedido (o texto original dizia "horário original ou data do pedido") | experiência | Não | Bruno Lucildo |
@@ -120,4 +122,5 @@ Decisões compartilhadas: dados pessoais fora de logs; CPF não aparece (mascara
 | Data | O que mudou | Motivo |
 | --- | --- | --- |
 | 2026-12-22 | Criada em rascunho | `breakdown-specs` da Fase 4 |
+| 2026-12-22 | R1 e R2: critérios para a solicitação Encerrada (sai da lista e do contador; decisão sobre ela recebe 409); R4 sem mudança de texto: a lista de inadimplentes passa a incluir cobrança Vencida de assinatura cancelada (0026 R10); §11 com as duas decisões | Decisão do responsável no quiz das perguntas abertas |
 | 2026-12-22 | R1 sem a alternativa "ou" na ordenação (virou premissa a confirmar); caminho de falha por rede e tempo esgotado com mesma chave de idempotência | Critério ambíguo; integração sem tratamento de timeout |

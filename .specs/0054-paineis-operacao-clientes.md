@@ -39,7 +39,7 @@ Definições que precisam ser fixas para o número fazer sentido:
 
 - **Ocupação** = minutos de agendamentos não cancelados (duração e tempo adicional do momento da criação, como a 0012 bloqueia a agenda) dentro da jornada disponível ÷ minutos de jornada disponível do profissional no período (folgas, férias e bloqueios **não** contam como disponíveis; minutos fora da jornada não entram, então a ocupação não passa de 100%). A unidade do profissional vale por dia (histórico da 0043 R4).
 - **Horário ocioso** = jornada disponível sem agendamento.
-- **Cliente novo** = primeiro atendimento Concluído no período; **recorrente** = com Concluído no período e ao menos um Concluído antes do período (os dois grupos não se sobrepõem; premissa, ver seção 11); **inativo** = sem atendimento Concluído há mais de 60 dias (constante do sistema, premissa) contados até o fim do período (ou até hoje, se o período inclui hoje) e com Concluído anterior. Clientes anonimizados não entram nas listas nominais.
+- **Cliente novo** = primeiro atendimento Concluído no período; **recorrente** = com Concluído no período e ao menos um Concluído antes do período (os dois grupos são disjuntos; decidido, ver seção 11: o cliente com primeiro Concluído no período é só novo, mesmo que volte mais vezes no mesmo período); **inativo** = sem atendimento Concluído há mais de 60 dias (constante do sistema, premissa) contados até o fim do período (ou até hoje, se o período inclui hoje) e com Concluído anterior. Clientes anonimizados não entram nas listas nominais.
 - **Retenção** = assinaturas Ativas no início do período ainda Ativas no fim, sobre as Ativas no início (assinaturas novas no período não entram; sem Ativas no início, a taxa é "não se aplica"). O estado no início e no fim vem do histórico de estados da assinatura (0023 R10). O painel de clientes é da barbearia: o filtro de unidade vale só para o painel de operação.
 
 Decisões compartilhadas: somente administrador; dados pessoais fora de agregados e de log (listas de clientes inativos mostram nome e mascaram o resto); fuso da barbearia; estados vazio, carregando e erro.
@@ -61,7 +61,7 @@ Decisões compartilhadas: somente administrador; dados pessoais fora de agregado
 | R2 | A jornada disponível desconta folgas, férias, ausências e bloqueios; agendamentos Cancelados não contam como ocupados | Must | Given um bloqueio de 2 h, When consulta, Then o disponível diminui em 2 h |
 | R3 | Os horários ociosos são listados por dia e profissional, com o total de horas vazias | Must | Given um dia com lacunas, When abre, Then vê os intervalos vazios |
 | R4 | Cancelamentos e ausências (Cliente ausente) são contados por profissional e por dia da semana, com a taxa sobre os agendamentos do período | Must | Given 2 ausências em 20 agendamentos, When consulta, Then a taxa de ausências é 10% |
-| R5 | O painel de clientes mostra novos, recorrentes e inativos no período, com os critérios exibidos na tela | Must | Given definições, When consulta, Then cada grupo segue o critério descrito |
+| R5 | O painel de clientes mostra novos, recorrentes e inativos no período, com os critérios exibidos na tela; novos e recorrentes são grupos disjuntos: **novo** é o cliente cujo primeiro atendimento Concluído ocorre no período; **recorrente** é o que já tinha Concluído antes do período e voltou (tem Concluído) no período; **inativo** segue a definição do contexto | Must | Given um cliente com primeiro Concluído no período, When consulta, Then conta como novo e não como recorrente, mesmo com dois Concluídos no período; Given um cliente com Concluído antes do período e outro dentro dele, Then conta como recorrente e não como novo; Given um cliente com Concluído só antes do período e nenhum dentro, Then não é novo nem recorrente; Given os dois grupos, When soma, Then nenhum cliente aparece em ambos |
 | R6 | A lista de clientes inativos mostra nome e último atendimento, sem CPF nem contatos, e permite abrir o detalhe do cliente | Must | Given um inativo, When abre a lista, Then vê nome e data, sem CPF |
 | R7 | A retenção de assinantes mostra assinaturas mantidas, canceladas e suspensas no período (entre as Ativas no início) e a taxa de retenção | Must | Given 10 Ativas no início e 9 delas ainda Ativas no fim (1 cancelada), When consulta, Then a retenção é 90% e há 1 cancelada; Given nenhuma Ativa no início, Then a taxa é "não se aplica" |
 | R8 | Cada indicador permite abrir a lista que o compõe com o mesmo filtro | Should | Given o indicador de ausências, When clica, Then abre os agendamentos Cliente ausente do período |
@@ -81,7 +81,7 @@ Decisões compartilhadas: somente administrador; dados pessoais fora de agregado
 
 - [ ] Given uma agenda conhecida, When consulta o período, Then a ocupação e as horas ociosas estão corretas.
 - [ ] Given ausências e cancelamentos, When consulta, Then as taxas por profissional estão corretas.
-- [ ] Given clientes em situações diferentes, When consulta, Then novos, recorrentes e inativos seguem as definições.
+- [ ] Given clientes em situações diferentes, When consulta, Then novos, recorrentes e inativos seguem as definições e nenhum cliente é novo e recorrente ao mesmo tempo.
 - [ ] Given assinaturas que saíram e ficaram, When consulta a retenção, Then a taxa é a esperada.
 - [ ] Given um profissional transferido no meio do período, When consulta a operação por unidade, Then cada dia usa a unidade vigente.
 - [ ] Given dois tenants, When cada um consulta, Then não vê o outro.
@@ -124,7 +124,7 @@ Decisões compartilhadas: somente administrador; dados pessoais fora de agregado
 | Premissa: cliente inativo é o que não tem atendimento Concluído há mais de 60 dias | definição | Não | Bruno Lucildo |
 | Premissa: a ocupação considera a jornada configurada, não a efetivamente trabalhada | definição | Não | Bruno Lucildo |
 | Premissa: retenção compara o início e o fim do período escolhido | definição | Não | Bruno Lucildo |
-| Premissa: cliente recorrente é o que tem Concluído no período e ao menos um antes dele; novo e recorrente são grupos distintos (a definição original, "ao menos dois Concluídos", se sobrepunha ao grupo novo) | definição | Não | Bruno Lucildo |
+| Decidido (2026-12-22): as definições são disjuntas: novo é o cliente com o primeiro atendimento Concluído no período; recorrente é o que já tinha Concluído antes do período e voltou no período; inativo como já definido (R5) | definição | — | Bruno Lucildo |
 | Premissa: os minutos do agendamento fora da jornada não entram na ocupação; os 60 dias são constante do sistema | definição | Não | Bruno Lucildo |
 
 ## 12. Refinamento
@@ -133,3 +133,4 @@ Decisões compartilhadas: somente administrador; dados pessoais fora de agregado
 | --- | --- | --- |
 | 2026-12-22 | Criada em rascunho | `breakdown-specs` da Fase 5 |
 | 2026-12-22 | Definições (contexto): ocupação (duração real, teto de 100%, unidade por dia), novo e recorrente sem sobreposição, inativo com data de referência, retenção com histórico e "não se aplica"; painel de clientes sem filtro de unidade; R6, R7 (critério coerente com a definição), R9; premissas e dependência explicada | Critério da R7 contradizia a definição; "recorrente" sobrepunha "novo"; unidade sem regra no painel de clientes; agendamentos fora da jornada podiam passar de 100% |
+| 2026-12-22 | R5 e contexto: definições de novo e recorrente decididas como disjuntas, com critérios; premissa de §11 virou decisão | Decisão do responsável no quiz das perguntas abertas |
