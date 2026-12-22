@@ -9,12 +9,12 @@
 
 | Ameaça | Mitigação aprovada | Pendência |
 | --- | --- | --- |
-| Vazamento de dados entre barbearias | `tenant_id` em toda tabela, filtro na aplicação e **RLS** (ADR 0004) | propagação do tenant ao banco: A DEFINIR |
+| Vazamento de dados entre barbearias | `tenant_id` em toda tabela, filtro na aplicação e **RLS** (ADR 0004) | propagação do tenant ao banco: decidida em 2026-12-22 (configuração local à transação; dois papéis de banco; ADR na spec 0002) |
 | Dois agendamentos simultâneos no mesmo horário | restrição de exclusão no banco (ADR 0009) | — |
 | Pagamento processado em duplicidade | registro do evento do gateway com idempotência (`API.md` 4) | mecanismo: A DEFINIR |
 | Notificação de pagamento falsa | **A DEFINIR** | validação do webhook: A DEFINIR |
-| Acesso indevido por papel | autorização por perfis e permissões, papel no vínculo (ADR 0005) | modelo de permissões: A DEFINIR |
-| Roubo de sessão ou token | token de acesso curto, refresh com rotação, sessões em tabela (ADR 0006) | prazos: A DEFINIR |
+| Acesso indevido por papel | autorização por perfis e permissões, papel no vínculo (ADR 0005) | modelo de permissões: três papéis fixos, um por vínculo (decidido em 2026-12-22) |
+| Roubo de sessão ou token | token de acesso curto, refresh com rotação, sessões em tabela (ADR 0006) | prazos: acesso 15 min, refresh 30 dias (decidido em 2026-12-22) |
 | Exposição de dados pessoais em logs | lista "nunca logar" (`OBSERVABILITY.md`) | — |
 
 ## 2. Autenticação e autorização
@@ -23,8 +23,8 @@
 - Funcionalidades exigidas (contexto §3.1): login e logout, recuperação de senha (por e-mail), permissões por perfil, gerenciamento de usuários, ativação e desativação de contas, controle de sessões.
 - O **papel** vem do vínculo da conta com a barbearia.
 
-> ⚠ A DEFINIR: algoritmo de hash de senha, duração dos tokens, política de senha e bloqueio por tentativas — impacto: ADR 0006 — dono: Bruno Lucildo
-> ⚠ A DEFINIR: modelo de permissões (papéis fixos ou permissões granulares) — impacto: módulo `identidade-acesso` — dono: Bruno Lucildo
+> **Decidido (2026-12-22, spec 0003):** hash Argon2id (parâmetros de custo definidos no plano da 0003); senha com no mínimo 8 caracteres, com maiúscula, número e símbolo; token de acesso de 15 minutos e refresh de 30 dias com rotação; na web, refresh em cookie `httpOnly` e token de acesso em memória; bloqueio de 15 minutos após 5 falhas em 15 minutos por conta e origem (recuperação de senha: 3 pedidos por hora por conta; link de redefinição válido por 1 hora). Confirmação de e-mail no cadastro fica fora da Fase 1.
+> **Decidido (2026-12-22, spec 0005):** três papéis fixos (cliente, barbeiro, administrador), um por vínculo; permissões granulares configuráveis ficam fora.
 
 ## 3. Segredos
 
@@ -65,8 +65,8 @@ Registro de operações administrativas relevantes (contexto §7), nos grupos ap
 | RLS e isolamento por tenant | decidido | R4, 2026-12-22 | segurança | — |
 | Auditoria nos 4 grupos | decidido | R5C, 2026-12-22 | rastreabilidade | — |
 | Lista "nunca logar" | decidido | R5B, 2026-12-22 | logs | — |
-| Parâmetros de senha e tokens | A DEFINIR | R3 | ADR 0006 | Bruno Lucildo |
-| Modelo de permissões | A DEFINIR | contexto §3.1 | autorização | Bruno Lucildo |
+| Parâmetros de senha e tokens (exceto o custo do Argon2id, definido no plano) | decidido | quiz da Fase 1, 2026-12-22 | ADR 0006 | — |
+| Modelo de permissões: três papéis fixos | decidido | quiz da Fase 1, 2026-12-22 | autorização | — |
 | Validação do webhook | A DEFINIR | contexto §5.4 | financeiro | Bruno Lucildo |
 | Segredos por ambiente | A DEFINIR | R5B | infraestrutura | Bruno Lucildo |
 | Campos e retenção da auditoria | A DEFINIR | R5C | LGPD | Bruno Lucildo |
