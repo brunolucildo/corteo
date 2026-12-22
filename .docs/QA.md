@@ -27,7 +27,7 @@ Não medido: o projeto não existe. Nenhum número de teste, cobertura ou tempo 
 
 > **Risco registrado:** sem esses testes no gate, regras de domínio, a RLS e a restrição de exclusão da agenda só são protegidas se alguém rodar a suíte. Reavaliar quando existir CI.
 
-> ⚠ A DEFINIR: ferramenta de CI (o repositório será no GitHub, mas o CI não foi escolhido) — impacto: onde os gates rodam — dono: Bruno Lucildo
+> ⚠ A DEFINIR: ferramenta de CI (o repositório está no GitHub, mas o CI não foi escolhido) — impacto: onde os gates rodam — dono: Bruno Lucildo
 
 ## 4. Como subir o ambiente
 

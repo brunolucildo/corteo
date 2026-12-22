@@ -214,7 +214,7 @@ Nenhuma. / `pacote@versao` em `workspace` — motivo.
 - **Segredos:** nunca commite `.env`, chave, token ou credencial. Não leia segredos sem necessidade.
 - **Dados:** não use dado real de pessoas (usuários, clientes ou outros titulares de dados) em teste, exemplo ou log.
 - **Destrutivo:** não apague arquivos, branches ou dados sem confirmação explícita.
-- **Git:** commit e push só pela skill `commit-and-push`, a pedido do usuário ou no último passo de uma spec. **Sem atribuição de IA** em commits e PRs (seção 2, regra 3). Política de Git aprovada pelo responsável: Conventional Commits, com descrição em pt-BR (type e scope em inglês); escopos permitidos: `identidade-acesso`, `clientes`, `profissionais`, `servicos`, `agendamentos`, `assinaturas`, `pagamentos`, `financeiro`, `notificacoes`, `web`, `mobile`, `api`, `docs`, `infra`; branch padrão `main`, sem commit direto nela (exceto o commit raiz); toda mudança vai por branch e PR, que o responsável revisa e mescla (ferramenta `gh`); o push só é permitido para o remoto do repositório do projeto no GitHub (HTTPS), que **ainda não existe**, então o push está desligado até o remoto ser definido; hooks de pre-commit: Husky com lint-staged; é proibido usar `--no-verify`.
+- **Git:** commit e push só pela skill `commit-and-push`, a pedido do usuário ou no último passo de uma spec. **Sem atribuição de IA** em commits e PRs (seção 2, regra 3). Política de Git aprovada pelo responsável: Conventional Commits, com descrição em pt-BR (type e scope em inglês); escopos permitidos: `identidade-acesso`, `clientes`, `profissionais`, `servicos`, `agendamentos`, `assinaturas`, `pagamentos`, `financeiro`, `notificacoes`, `web`, `mobile`, `api`, `docs`, `infra`; branch padrão `main`, sem commit direto nela (exceto o commit raiz); toda mudança vai por branch e PR, que o responsável revisa e mescla (ferramenta `gh`); o push só é permitido para o remoto `https://github.com/brunolucildo/corteo.git` (GitHub, HTTPS, por repositório); hooks de pre-commit: Husky com lint-staged; é proibido usar `--no-verify`.
 - **Gerados:** não edite artefatos gerados (build, cache, dependências instaladas) nem lockfiles manualmente.
 - **Honestidade:** não invente saída de comando, teste, benchmark ou cobertura. Não declare algo pronto sem validar.
 
@@ -245,6 +245,7 @@ Nenhuma. / `pacote@versao` em `workspace` — motivo.
 | Executar uma spec | `implement-me <slug>` |
 | Refatorar código fora da arquitetura-alvo | `refactor-slices` (bloqueada: ver ESTADO em `.claude/skills/refactor-slices/references/target-architecture.md`) |
 | Commitar e subir ao fim da spec | `commit-and-push` |
+| Direção visual ao criar ou reformular interface (skill de terceiros) | `frontend-design` |
 
 As skills do projeto vivem em `.claude/skills/<nome>/SKILL.md`. Ao alterar uma skill, atualize esta tabela e o `AGENTS.md` na mesma mudança.
 
@@ -271,7 +272,7 @@ Política aprovada pelo responsável do projeto:
 | Item | Estado (decidido / sugestão aprovada / A DEFINIR) | Origem | Impacto | Dono (se pendente) |
 | ---- | ------------------------------------------------- | ------ | ------- | ------------------ |
 | Política de Git (seção 7) | decidido | R7A1 a R7A3 e G3, 2026-12-22 | commits, branches e PRs | — |
-| Remoto permitido para push | A DEFINIR | R7A1 | push desligado até `dono/nome` existir | Bruno Lucildo |
+| Remoto permitido para push: `https://github.com/brunolucildo/corteo.git` | decidido | R7A1 e confirmação em G5, 2026-12-22 (URL lida do `origin`) | push liberado só para essa URL | — |
 | Papéis por modelo: Advisor Opus, Dev Sonnet, Tester Haiku | decidido | R7C, 2026-12-22 | seção 10 | — |
 | Iteração contínua em sequência pelo mapa de specs | decidido | R7C, 2026-12-22 | seção 10 | — |
 | Exceção de E2E do app mobile nativo | decidido | R7C, 2026-12-22 | seção 2, regra 4 | — |
