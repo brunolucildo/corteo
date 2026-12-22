@@ -109,3 +109,31 @@ export class ContaAtualDto {
   @ApiProperty()
   email!: string;
 }
+
+export class SolicitarRedefinicaoDto {
+  @ApiProperty({ maxLength: 254, example: 'maria@exemplo.invalid' })
+  email!: string;
+}
+
+export class SolicitacaoRedefinicaoRespostaDto {
+  @ApiProperty({
+    example: 'Se o e-mail estiver cadastrado, enviaremos um link para redefinir a senha.',
+    description: 'Mensagem fixa: idêntica exista ou não a conta.',
+  })
+  mensagem!: string;
+}
+
+export class ConfirmarRedefinicaoDto {
+  @ApiProperty({
+    description:
+      'Token do link recebido por e-mail (43 caracteres, uso único, validade de 1 hora).',
+  })
+  token!: string;
+
+  @ApiProperty({
+    minLength: 8,
+    maxLength: 128,
+    description: 'Nova senha: mínimo de 8 caracteres, com maiúscula, número e símbolo.',
+  })
+  senha!: string;
+}

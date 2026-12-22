@@ -70,3 +70,12 @@ DROP TABLE IF EXISTS sessao_refresh;
 -- Zera todos os contadores e bloqueios de tentativas (quem estava bloqueado volta a poder tentar).
 DROP TABLE IF EXISTS limite_tentativa;
 ```
+
+## 0007_tabela_redefinicao_senha
+
+```sql
+-- Invalida todos os links de redefinição pendentes e remove o histórico de redefinições.
+DROP TABLE IF EXISTS redefinicao_senha;
+-- A aplicação deixa de poder alterar a senha (só lê e insere em `conta`, como na 0003).
+REVOKE UPDATE (senha_hash) ON TABLE conta FROM corteo_app;
+```

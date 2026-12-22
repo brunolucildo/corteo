@@ -17,6 +17,7 @@ async function cenario() {
     abrirSessao(CONTA, 'Chrome em Windows', relogio.agora()),
     primeiro.hash,
     relogio.agora(),
+    'hash-senha',
   );
   const caso = new RenovarSessao(sessoes, new TokenAcessoFalso(), refresh, relogio);
   return { caso, sessoes, relogio, primeiro, sessaoId: id };

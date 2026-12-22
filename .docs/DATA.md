@@ -22,7 +22,7 @@
 
 | Módulo | Entidades candidatas |
 | --- | --- |
-| `identidade-acesso` | usuário (conta global), vínculo com barbearia e papel, sessão, redefinição de senha, consentimento, registro de auditoria; **implementados** conta, consentimento, sessão, refresh da sessão e limite de tentativas (§7); faltam vínculo, redefinição de senha e auditoria |
+| `identidade-acesso` | usuário (conta global), vínculo com barbearia e papel, sessão, redefinição de senha, consentimento, registro de auditoria; **implementados** conta, consentimento, sessão, refresh da sessão e limite de tentativas (§7); faltam vínculo e auditoria (redefinição de senha: `redefinicao_senha`, §7) |
 | Núcleo | barbearia (tenant), com fuso, código ou link de entrada e identidade visual (logo e cores); **implementado** nome, código, fuso e estado (seção 6), sem identidade visual ainda |
 | `clientes` | cliente (por barbearia) |
 | `profissionais` | profissional, jornada, intervalo, folga/férias/ausência, bloqueio, serviços executados, percentual de comissão |
@@ -95,11 +95,12 @@ Os papéis são criados por `pnpm db:papeis`, não por migration. Ordem: `pnpm d
 
 ## 7. Tabelas de identidade (spec 0003, implementado)
 
-Premissas não confirmadas até a aceitação dos ADRs 0021 e 0022. **Todas globais** (sem `tenant_id`, fora da RLS, ADR 0005); cada uma está em `TABELAS_SEM_TENANT` (`test/verificar-catalogo.ts`), com `REVOKE ALL … FROM PUBLIC` e privilégio mínimo a `corteo_app`; acesso só por `ExecutorTransacional.semBarbearia`. Migrations `0003` a `0006`; reversão em `apps/api/drizzle/REVERSAO.md`.
+Premissas não confirmadas até a aceitação dos ADRs 0021, 0022 e 0024. **Todas globais** (sem `tenant_id`, fora da RLS, ADR 0005); cada uma está em `TABELAS_SEM_TENANT` (`test/verificar-catalogo.ts`), com `REVOKE ALL … FROM PUBLIC` e privilégio mínimo a `corteo_app`; acesso só por `ExecutorTransacional.semBarbearia`. Migrations `0003` a `0007`; reversão em `apps/api/drizzle/REVERSAO.md`.
 
 | Tabela | Colunas principais | Privilégios de `corteo_app` | Observações |
 | --- | --- | --- | --- |
-| `conta` | `id`, `nome` (1 a 120), `email` (único, 3 a 254, `CHECK` de e-mail normalizado), `senha_hash` (PHC Argon2id), `criada_em` | `SELECT`, `INSERT` | nunca alterada nem apagada nesta spec |
+| `conta` | `id`, `nome` (1 a 120), `email` (único, 3 a 254, `CHECK` de e-mail normalizado), `senha_hash` (PHC Argon2id), `criada_em` | `SELECT`, `INSERT`, `UPDATE (senha_hash)` | só a redefinição de senha altera `senha_hash` (spec 0004); `email` e `nome` nunca mudam; nunca apagada |
+| `redefinicao_senha` | `id`, `conta_id` (FK, índice), `token_hash` (único, `CHECK` SHA-256 hexadecimal), `criada_em`, `expira_em` (criação + 1 h), `usado_em`, `invalidada_em`; índice único parcial em `conta_id` onde `usado_em` e `invalidada_em` são nulos | `SELECT`, `INSERT`, `UPDATE (usado_em, invalidada_em)` | global, sem RLS; só o hash do token; sem `DELETE` (premissa não confirmada, retenção A DEFINIR); migration `0007` (ADR 0024) |
 | `consentimento` | `id`, `conta_id` (FK), `documento` (`termos` ou `privacidade`), `versao`, `aceito_em`; único por (`conta_id`, `documento`, `versao`) | `SELECT`, `INSERT` | um registro por documento no cadastro; texto e versão provisórios (`2026-12-22-provisorio`) |
 | `sessao` | `id`, `conta_id` (FK), `agente` (rótulo grosso, 1 a 40), `criada_em`, `expira_em` (30 dias, absoluto), `encerrada_em` | `SELECT`, `INSERT`, `UPDATE (encerrada_em)` | sem IP nem origem; toda consulta filtra por `conta_id` |
 | `sessao_refresh` | `hash` (PK, SHA-256 hexadecimal do token), `sessao_id` (FK), `emitido_em`, `usado_em` | `SELECT`, `INSERT`, `UPDATE (usado_em)` | sem coluna de família: a sessão é a família; rotação sob `SELECT … FOR UPDATE` da sessão |
@@ -112,7 +113,8 @@ Tempos vêm do `Relogio` injetado, nunca do `now()` do banco, para regra de neg�
 | Item | Estado | Origem | Impacto | Dono (se pendente) |
 | --- | --- | --- | --- | --- |
 | Tabelas `conta`, `consentimento`, `sessao`, `sessao_refresh` e `limite_tentativa`: globais, sem RLS, grants por coluna; `sessao` com rótulo do agente e sem origem; refresh só como SHA-256 | premissa não confirmada (ADRs 0021 e 0022) | spec 0003 | identidade | Bruno Lucildo |
-| Retenção de `sessao`, `sessao_refresh`, `limite_tentativa` e `consentimento` | A DEFINIR | spec 0003 | LGPD e jobs | Bruno Lucildo |
+| `redefinicao_senha` global, sem `DELETE` para `corteo_app` e `UPDATE (senha_hash)` em `conta` | premissa não confirmada (ADR 0024) | spec 0004 | recuperação de senha | Bruno Lucildo |
+| Retenção de `redefinicao_senha`, `sessao`, `sessao_refresh`, `limite_tentativa` e `consentimento` | A DEFINIR | spec 0003 | LGPD e jobs | Bruno Lucildo |
 | PostgreSQL | decidido (confirmado) | confirmação 2026-12-22 | todo o projeto | — |
 | Drizzle | decidido | R3, 2026-12-22 | acesso a dados | — |
 | Banco único com `tenant_id` e RLS | sugestão aprovada | R4, 2026-12-22 | segurança | — |

@@ -32,3 +32,33 @@ export abstract class GeradorRefresh {
   /** Formato esperado do token (descarta lixo antes de ir ao banco). */
   abstract formatoValido(token: string): boolean;
 }
+
+export interface MensagemEmail {
+  /** Destinatário: dado pessoal; nenhum adaptador o registra em log. */
+  para: string;
+  assunto: string;
+  corpo: string;
+}
+
+/**
+ * Envio de e-mail (ADR 0024, proposto): o domínio não conhece o provedor. Adaptadores: captura em
+ * arquivo (dev e testes; nada é enviado) e Resend (produção). Rejeita em caso de falha; quem chama
+ * decide (a solicitação de redefinição registra só o tipo do erro e responde igual).
+ */
+export abstract class EnviadorEmail {
+  abstract enviar(mensagem: MensagemEmail): Promise<void>;
+}
+
+export interface TokenRedefinicaoGerado {
+  /** Valor opaco enviado por e-mail; nunca persistido nem logado. */
+  token: string;
+  /** SHA-256 (hex) do token; é o que se guarda. */
+  hash: string;
+}
+
+export abstract class GeradorTokenRedefinicao {
+  abstract gerar(): TokenRedefinicaoGerado;
+  abstract hashDe(token: string): string;
+  /** Formato esperado do token (descarta lixo antes de ir ao banco). */
+  abstract formatoValido(token: string): boolean;
+}

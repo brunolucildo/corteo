@@ -37,3 +37,29 @@ export function partesLimiteLogin(
 export function partesLimiteCadastro(origem: string): string[] {
   return [origem || ORIGEM_DESCONHECIDA];
 }
+
+const UMA_HORA_MS = 60 * 60 * 1000;
+
+/** Spec 0004, R5: 3 pedidos de redefinição por hora por CONTA (e-mail normalizado, sem IP); bloqueio de 1 h. */
+export const REGRA_LIMITE_REDEFINICAO_CONTA: RegraLimite = {
+  escopo: 'redefinicao_conta',
+  maximo: 3,
+  janelaMs: UMA_HORA_MS,
+  bloqueioMs: UMA_HORA_MS,
+};
+
+/** Spec 0004, R5: 10 pedidos por hora por ORIGEM (premissa não confirmada, reversível); bloqueio de 1 h. */
+export const REGRA_LIMITE_REDEFINICAO_ORIGEM: RegraLimite = {
+  escopo: 'redefinicao_origem',
+  maximo: 10,
+  janelaMs: UMA_HORA_MS,
+  bloqueioMs: UMA_HORA_MS,
+};
+
+export function partesLimiteRedefinicaoConta(emailNormalizado: string): string[] {
+  return [emailNormalizado];
+}
+
+export function partesLimiteRedefinicaoOrigem(origem: string): string[] {
+  return [origem || ORIGEM_DESCONHECIDA];
+}

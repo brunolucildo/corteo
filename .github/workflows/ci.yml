@@ -24,6 +24,9 @@ env:
   # Segredos FICTÍCIOS de CI (não são segredos reais; só existem durante o job).
   JWT_SEGREDO: ci-jwt-segredo-ficticio-nao-secreto-0123456789abcdef
   LIMITE_SEGREDO: ci-limite-segredo-ficticio-nao-secreto-0123456789abcdef
+  # E-mail de CI: captura em arquivo, nada é enviado (spec 0004).
+  EMAIL_ADAPTADOR: captura
+  EMAIL_CAPTURA_DIR: .email-captura
   PORT: '3000'
   WEB_ORIGEM: http://localhost:3001
   NEXT_PUBLIC_API_URL: http://localhost:3000

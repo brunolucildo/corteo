@@ -2,7 +2,7 @@
 
 > **Público:** agentes de código e pessoas que vão atuar no projeto.
 > **Fonte de verdade:** este arquivo.
-> **Status:** alvo; autenticação implementada na spec 0003 (login, sessões, limite de tentativas); recuperação de senha e permissões por papel ainda não
+> **Status:** alvo; autenticação implementada na spec 0003 (login, sessões, limite de tentativas); recuperação de senha implementada na spec 0004 (ADR 0024); permissões por papel ainda não
 > **Última revisão aprovada por:** Bruno Lucildo em 2026-12-22
 
 ## 1. Ameaças identificadas a partir dos requisitos
@@ -33,6 +33,10 @@
 - **Sessões e refresh:** `sessao` e `sessao_refresh` guardam só o SHA-256 do refresh (token de 32 bytes aleatórios). Renovação sob `SELECT … FOR UPDATE`; reuso encerra a sessão inteira; prazo de 30 dias **absoluto** desde o login. Sessão de outra conta responde `404`. Tabelas globais sem RLS, com `REVOKE … FROM PUBLIC` e privilégio por coluna (`DATA.md` §7).
 - **Web:** refresh em cookie `HttpOnly; Secure; SameSite=Strict; Path=/v1/autenticacao`, acesso só em memória; CSRF por `Origin` = `WEB_ORIGEM` mais o cabeçalho `X-Corteo-Requisicao`; clientes não-web usam o modo `corpo`. Respostas com token levam `Cache-Control: no-store`.
 - **Erros e logs:** `403` (CSRF), `429` com `Retry-After`, `503` neutro com o banco fora; JSON malformado não ecoa o corpo. Os logs só têm método, caminho sem query, status, duração e `correlationId`; nunca e-mail, senha, token, cookie, IP, chave do limite nem `User-Agent`.
+
+### 2.1.1 Recuperação de senha (spec 0004, ADR 0024 `proposto`)
+
+Pedido responde `202` fixo (neutro por construção; busca, token e envio rodam depois da resposta). Token de 32 bytes aleatórios, só o SHA-256 guardado, 1 h, uso único; novo pedido invalida os anteriores. Link com **fragmento** (`#token=`), `Referrer-Policy: no-referrer`, token só no corpo do `POST`; base do link de `WEB_ORIGEM`. Redefinição atômica: aplica a política de senha, encerra **todas** as sessões e zera o limite de login. Limites: 3/h por conta e 10/h por origem (premissa não confirmada; risco: terceiro pode esgotar a cota da vítima). Falha de envio registra só evento, tipo e `correlationId`. Risco aceito: queda do processo perde o envio.
 
 ### 2.2 Limite de tentativas (ADR 0022)
 

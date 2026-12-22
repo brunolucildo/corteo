@@ -1,6 +1,8 @@
 export {
   DadosCadastroInvalidosError,
+  DadosRedefinicaoInvalidosError,
   EmailJaCadastradoError,
+  TokenRedefinicaoInvalidoError,
   type ErroCampoDominio,
 } from '../domain/erros.js';
 

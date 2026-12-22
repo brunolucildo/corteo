@@ -3,22 +3,39 @@ import { ExecutorTransacional } from '../../shared/executor-transacional.js';
 import { VerificadorAcesso } from '../../shared/autenticacao/index.js';
 import { LimiteRequisicoes } from '../../shared/limite-requisicoes.js';
 import { Relogio } from '../../shared/relogio.js';
+import { TrabalhoSegundoPlano } from '../../shared/trabalho-segundo-plano.js';
 import { AutenticarAcesso } from './application/autenticar-acesso.js';
 import { CadastrarConta } from './application/cadastrar-conta.js';
 import { EncerrarSessao } from './application/encerrar-sessao.js';
 import { Entrar } from './application/entrar.js';
 import { ListarSessoes } from './application/listar-sessoes.js';
 import { ObterConta } from './application/obter-conta.js';
-import { GeradorRefresh, HashSenha, TokenAcesso } from './application/portas.js';
+import {
+  EnviadorEmail,
+  GeradorRefresh,
+  GeradorTokenRedefinicao,
+  HashSenha,
+  TokenAcesso,
+} from './application/portas.js';
+import { RedefinirSenha } from './application/redefinir-senha.js';
 import { RenovarSessao } from './application/renovar-sessao.js';
 import { Sair } from './application/sair.js';
-import { RepositorioConta, RepositorioSessao } from './domain/repositorios.js';
+import { SolicitarRedefinicao } from './application/solicitar-redefinicao.js';
+import {
+  RepositorioConta,
+  RepositorioRedefinicaoSenha,
+  RepositorioSessao,
+} from './domain/repositorios.js';
+import { criarEnviadorEmail } from './infrastructure/enviador-email-configurado.js';
 import { GeradorRefreshCripto } from './infrastructure/gerador-refresh-cripto.js';
+import { GeradorTokenRedefinicaoCripto } from './infrastructure/gerador-token-redefinicao-cripto.js';
 import { HashSenhaArgon2 } from './infrastructure/hash-senha-argon2.js';
 import { RepositorioContaPostgres } from './infrastructure/repositorio-conta-postgres.js';
+import { RepositorioRedefinicaoSenhaPostgres } from './infrastructure/repositorio-redefinicao-senha-postgres.js';
 import { RepositorioSessaoPostgres } from './infrastructure/repositorio-sessao-postgres.js';
 import { TokenAcessoJose } from './infrastructure/token-acesso-jose.js';
 import { AutenticacaoController } from './presentation/autenticacao.controller.js';
+import { RedefinicaoSenhaController } from './presentation/redefinicao-senha.controller.js';
 import {
   CONFIGURACAO_IDENTIDADE,
   type ConfiguracaoIdentidade,
@@ -26,11 +43,11 @@ import {
 
 /** Raiz de composição do módulo `identidade-acesso` (ADR 0005 e 0006). */
 @Module({
-  controllers: [AutenticacaoController],
+  controllers: [AutenticacaoController, RedefinicaoSenhaController],
   providers: [
     {
       provide: CONFIGURACAO_IDENTIDADE,
-      useFactory: (): ConfiguracaoIdentidade => ({ webOrigem: process.env['WEB_ORIGEM'] }),
+      useFactory: (): ConfiguracaoIdentidade => ({ webOrigem: process.env['WEB_ORIGEM']?.trim() }),
     },
     {
       provide: HashSenha,
@@ -42,6 +59,12 @@ import {
       },
     },
     { provide: GeradorRefresh, useClass: GeradorRefreshCripto },
+    { provide: GeradorTokenRedefinicao, useClass: GeradorTokenRedefinicaoCripto },
+    {
+      provide: EnviadorEmail,
+      // Adaptador por `EMAIL_ADAPTADOR` (validado em `main.ts`); sem configuração utilizável, só falha.
+      useFactory: (): EnviadorEmail => criarEnviadorEmail(process.env),
+    },
     {
       provide: TokenAcesso,
       // O segredo é validado em `main.ts`; sem ele, emitir e validar falham (nunca aceitam token).
@@ -57,6 +80,12 @@ import {
       provide: RepositorioSessao,
       useFactory: (executor: ExecutorTransacional): RepositorioSessao =>
         new RepositorioSessaoPostgres(executor),
+      inject: [ExecutorTransacional],
+    },
+    {
+      provide: RepositorioRedefinicaoSenha,
+      useFactory: (executor: ExecutorTransacional): RepositorioRedefinicaoSenha =>
+        new RepositorioRedefinicaoSenhaPostgres(executor),
       inject: [ExecutorTransacional],
     },
     {
@@ -86,6 +115,54 @@ import {
         HashSenha,
         TokenAcesso,
         GeradorRefresh,
+        Relogio,
+        LimiteRequisicoes,
+      ],
+    },
+    {
+      provide: SolicitarRedefinicao,
+      useFactory: (
+        contas: RepositorioConta,
+        redefinicoes: RepositorioRedefinicaoSenha,
+        tokens: GeradorTokenRedefinicao,
+        enviador: EnviadorEmail,
+        relogio: Relogio,
+        limite: LimiteRequisicoes,
+        segundoPlano: TrabalhoSegundoPlano,
+      ): SolicitarRedefinicao =>
+        new SolicitarRedefinicao(
+          contas,
+          redefinicoes,
+          tokens,
+          enviador,
+          relogio,
+          limite,
+          segundoPlano,
+          process.env['WEB_ORIGEM']?.trim(),
+        ),
+      inject: [
+        RepositorioConta,
+        RepositorioRedefinicaoSenha,
+        GeradorTokenRedefinicao,
+        EnviadorEmail,
+        Relogio,
+        LimiteRequisicoes,
+        TrabalhoSegundoPlano,
+      ],
+    },
+    {
+      provide: RedefinirSenha,
+      useFactory: (
+        redefinicoes: RepositorioRedefinicaoSenha,
+        tokens: GeradorTokenRedefinicao,
+        hash: HashSenha,
+        relogio: Relogio,
+        limite: LimiteRequisicoes,
+      ): RedefinirSenha => new RedefinirSenha(redefinicoes, tokens, hash, relogio, limite),
+      inject: [
+        RepositorioRedefinicaoSenha,
+        GeradorTokenRedefinicao,
+        HashSenha,
         Relogio,
         LimiteRequisicoes,
       ],

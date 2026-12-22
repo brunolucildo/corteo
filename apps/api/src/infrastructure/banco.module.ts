@@ -1,4 +1,4 @@
-import { Global, Inject, Module, type OnModuleDestroy } from '@nestjs/common';
+import { Global, Inject, Module, type OnApplicationShutdown } from '@nestjs/common';
 import { ExecutorTransacional } from '../shared/executor-transacional.js';
 import { criarConexaoBanco, type ConexaoBanco } from './banco.js';
 import {
@@ -36,10 +36,15 @@ const CONEXAO_BANCO = Symbol('CONEXAO_BANCO');
   ],
   exports: [SondaBanco, ExecutorTransacional],
 })
-export class BancoModule implements OnModuleDestroy {
+export class BancoModule implements OnApplicationShutdown {
   constructor(@Inject(CONEXAO_BANCO) private readonly conexao: ConexaoBanco | undefined) {}
 
-  async onModuleDestroy(): Promise<void> {
+  /**
+   * Fecha o pool só em `onApplicationShutdown`: no Nest a ordem é `onModuleDestroy` →
+   * `beforeApplicationShutdown` (drenagem das tarefas em segundo plano) → fecha o HTTP →
+   * `onApplicationShutdown`. Fechar antes cortaria o banco das tarefas ainda em andamento.
+   */
+  async onApplicationShutdown(): Promise<void> {
     await this.conexao?.pool.end();
   }
 }

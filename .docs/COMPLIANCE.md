@@ -36,6 +36,7 @@ Nome, e-mail, telefone, CPF e data de nascimento (R5C). Finalidade formal e base
 | Aceite de termos e de privacidade, com **data e versão** | `consentimento` (um registro por documento) | caixas começam desmarcadas; o cliente envia a versão exibida e a API recusa versão desatualizada; **texto e versão provisórios** (`2026-12-22-provisorio`), marcados como tal nas páginas `/termos` e `/privacidade` |
 | Rótulo grosso do agente, datas e encerramento da sessão | `sessao` | **sem IP e sem origem**; o `User-Agent` bruto não é gravado (minimização) |
 | Hash do refresh token | `sessao_refresh` | só SHA-256; o token não é recuperável |
+| SHA-256 do token de redefinição, validade e uso | `redefinicao_senha` | sem o token em claro; retenção A DEFINIR; o e-mail da redefinição só contém o link e nunca é logado |
 | HMAC do par e-mail + IP (ou do IP) e contadores | `limite_tentativa` | sem e-mail nem IP em claro; serve à segurança (força bruta) |
 
 Logs de requisição e de erro não têm e-mail, senha, token, cookie, IP, chave do limite nem `User-Agent` (teste de vazamento, `TESTING.md`). A resposta do cadastro e do login é neutra onde possível; o `409` do cadastro revela a existência do e-mail e por isso é limitado (ADR 0022).
@@ -60,5 +61,6 @@ Logs de requisição e de erro não têm e-mail, senha, token, cookie, IP, chave
 | LGPD obrigatória desde o início | decidido | confirmação 2026-12-22 | todo o projeto | — |
 | Anonimização na exclusão | sugestão aprovada | R5C, 2026-12-22 | modelo de dados | — |
 | Consentimento com data e versão | sugestão aprovada | R5C, 2026-12-22 | cadastro | — |
+| Recuperação de senha: e-mail só com o link, token só como hash, sem e-mail/token/corpo em log, limite por origem 10/h e texto do e-mail provisórios | premissa não confirmada (ADR 0024) | spec 0004 | recuperação | Bruno Lucildo |
 | Dados da conta, aceite versionado provisório e minimização da sessão (sem IP nem origem) | premissa não confirmada (ADRs 0021 e 0022) | spec 0003 | cadastro | Bruno Lucildo |
 | Base legal, retenção, termos, direitos do titular, incidentes, controlador e operador | A DEFINIR | R5C | LGPD | Bruno Lucildo |

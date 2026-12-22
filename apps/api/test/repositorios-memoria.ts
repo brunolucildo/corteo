@@ -1,12 +1,22 @@
 // Dublês em memória dos repositórios de identidade, só para testes `*.app.spec.ts` (sem Docker).
 import { randomUUID } from 'node:crypto';
 import type { NovoConsentimento } from '../src/modules/identidade-acesso/domain/consentimento.js';
-import { EmailJaCadastradoError } from '../src/modules/identidade-acesso/domain/erros.js';
+import {
+  EmailJaCadastradoError,
+  SenhaAlteradaError,
+} from '../src/modules/identidade-acesso/domain/erros.js';
+import {
+  redefinicaoUtilizavel,
+  type NovaRedefinicao,
+  type RedefinicaoRegistrada,
+} from '../src/modules/identidade-acesso/domain/redefinicao-senha.js';
 import {
   RepositorioConta,
+  RepositorioRedefinicaoSenha,
   RepositorioSessao,
   type ContaPersistida,
   type NovaConta,
+  type ResultadoRedefinicao,
   type ResultadoRotacao,
 } from '../src/modules/identidade-acesso/domain/repositorios.js';
 import {
@@ -47,7 +57,21 @@ export class RepositorioSessaoMemoria extends RepositorioSessao {
   readonly sessoes = new Map<string, Sessao>();
   readonly refreshes = new Map<string, RefreshRegistrado>();
 
-  abrir(nova: NovaSessao, refreshHash: string, agora: Date): Promise<{ id: string }> {
+  /** Com `contas`, espelha a conferência de `senha_hash` sob trava do repositório Postgres. */
+  constructor(private readonly contas?: RepositorioContaMemoria) {
+    super();
+  }
+
+  abrir(
+    nova: NovaSessao,
+    refreshHash: string,
+    agora: Date,
+    senhaHashVerificado: string,
+  ): Promise<{ id: string }> {
+    const dono = this.contas?.contas.get(nova.contaId);
+    if (this.contas && (!dono || dono.senhaHash !== senhaHashVerificado)) {
+      return Promise.reject(new SenhaAlteradaError());
+    }
     const id = randomUUID();
     this.sessoes.set(id, { id, ...nova, encerradaEm: null });
     this.refreshes.set(refreshHash, {
@@ -109,5 +133,45 @@ export class RepositorioSessaoMemoria extends RepositorioSessao {
     const sessao = this.sessoes.get(this.refreshes.get(hash)?.sessaoId ?? '');
     if (sessao) sessao.encerradaEm ??= agora;
     return Promise.resolve();
+  }
+}
+
+/** Redefinição em memória (espelha a transação do repositório Postgres; sem concorrência real). */
+export class RepositorioRedefinicaoSenhaMemoria extends RepositorioRedefinicaoSenha {
+  readonly registros = new Map<string, RedefinicaoRegistrada>();
+
+  constructor(
+    private readonly contas: RepositorioContaMemoria,
+    private readonly sessoes: RepositorioSessaoMemoria,
+  ) {
+    super();
+  }
+
+  emitir(nova: NovaRedefinicao, agora: Date): Promise<void> {
+    for (const r of this.registros.values()) {
+      if (r.contaId === nova.contaId && r.usadoEm === null && r.invalidadaEm === null) {
+        r.invalidadaEm = agora;
+      }
+    }
+    this.registros.set(nova.tokenHash, { ...nova, usadoEm: null, invalidadaEm: null });
+    return Promise.resolve();
+  }
+
+  tokenUtilizavel(tokenHash: string, agora: Date): Promise<boolean> {
+    const r = this.registros.get(tokenHash);
+    return Promise.resolve(r !== undefined && redefinicaoUtilizavel(r, agora));
+  }
+
+  redefinir(tokenHash: string, novaSenhaHash: string, agora: Date): Promise<ResultadoRedefinicao> {
+    const r = this.registros.get(tokenHash);
+    const dono = r && this.contas.contas.get(r.contaId);
+    if (!r || !dono || !redefinicaoUtilizavel(r, agora))
+      return Promise.resolve({ tipo: 'recusada' });
+    r.usadoEm = agora;
+    dono.senhaHash = novaSenhaHash;
+    for (const s of this.sessoes.sessoes.values()) {
+      if (s.contaId === dono.id) s.encerradaEm ??= agora;
+    }
+    return Promise.resolve({ tipo: 'redefinida', contaId: dono.id, email: dono.email });
   }
 }

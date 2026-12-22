@@ -16,6 +16,7 @@ async function cenario() {
     abrirSessao(CONTA, 'Chrome em Windows', relogio.agora()),
     primeiro.hash,
     relogio.agora(),
+    'hash-senha',
   );
   return { caso: new Sair(sessoes, refresh, relogio), sessoes, relogio, primeiro, sessaoId: id };
 }

@@ -1,6 +1,6 @@
 # Plano — Recuperação de senha por e-mail
 
-- **Status:** em implementação
+- **Status:** implementado (aguarda PR e revisão)
 - **Slug:** identidade-recuperacao-senha
 - **Spec:** `.specs/0004-identidade-recuperacao-senha.md`
 - **Data:** 2026-12-22
@@ -76,13 +76,13 @@ Qualquer pessoa, sem autenticação e sem barbearia. Rotas públicas sob limite 
 ## Fatias de implementação
 | # | Fatia | Requisitos | Testes | Status |
 | - | ----- | ---------- | ------ | ------ |
-| 1 | Migration, grants, captura em arquivo, configuração e fluxo completo pela API (uso único, política, sessões encerradas, resposta antes do envio) | R1, R2, R3, R6 | Unitário, app, integração, E2E API | pendente |
-| 2 | Expiração, novo pedido e concorrência (dois pedidos, dois usos, login × redefinição) | R2, R3, R4 | Integração | pendente |
-| 3 | Neutralidade e tempo | R1 | Integração (mediana), E2E API | pendente |
-| 4 | Limites e desbloqueio do login | R5 | Integração, E2E API | pendente |
-| 5 | Adaptador Resend e logs | R6, R7 | Unitário (HTTP simulado), teste de vazamento | pendente |
-| 6 | Web | R8 | E2E web | pendente |
-| 7 | Documentação e ADR 0024 | — | Revisão | pendente |
+| 1 | Migration, grants, captura em arquivo, configuração e fluxo completo pela API (uso único, política, sessões encerradas, resposta antes do envio) | R1, R2, R3, R6 | Unitário, app, integração, E2E API | concluída |
+| 2 | Expiração, novo pedido e concorrência (dois pedidos, dois usos, login × redefinição) | R2, R3, R4 | Integração | concluída |
+| 3 | Neutralidade e tempo | R1 | Integração (mediana), E2E API | concluída |
+| 4 | Limites e desbloqueio do login | R5 | Integração, E2E API | concluída |
+| 5 | Adaptador Resend e logs | R6, R7 | Unitário (HTTP simulado), teste de vazamento | concluída |
+| 6 | Web | R8 | E2E web | concluída |
+| 7 | Documentação e ADR 0024 | — | Revisão | concluída |
 
 ## Arquivos previstos
 - `apps/api/src/modules/identidade-acesso/{domain,application,infrastructure,presentation}/redefinicao-senha/` — caso de uso, porta, adaptadores
@@ -103,11 +103,15 @@ Qualquer pessoa, sem autenticação e sem barbearia. Rotas públicas sob limite 
 - Reverter: migration com `down` removendo `redefinicao_senha`; remover adaptador; nenhuma outra spec depende dela.
 
 ## Critério de pronto
-- [ ] Critérios de aceite R1–R8 e os 5 da spec verificados com evidência.
-- [ ] Gates 1–3 de `QA.md` passando (comandos da 0001); nenhum e-mail real enviado em teste automático.
-- [ ] `INTEGRATIONS.md`, `SECURITY.md`, `API.md` atualizados.
-- [ ] ADR da interface de e-mail escrito (proposto; aceito pelo responsável).
-- [ ] Logs sem e-mail, token ou corpo; nenhuma chave no repositório.
+- [x] R1–R8 verificados por testes (unitário 247, integração 129, E2E 75 — API e web — todos passando em 2026-12-22). Os 5 critérios da spec: conferidos pelos mesmos testes; revisão final pelo Advisor pendente.
+- [x] Gates 1–3 de `QA.md` passando; nenhum e-mail real enviado em teste automático (captura em arquivo e `fetch` simulado).
+- [x] `INTEGRATIONS.md`, `SECURITY.md`, `API.md` (e demais docs do plano) atualizados.
+- [x] ADR 0024 escrito (`proposto`; aceitação é do responsável).
+- [x] Logs sem e-mail, token ou corpo (testes de vazamento, inclusive no caminho Resend); nenhuma chave no repositório.
+- [ ] Envio real pelo Resend: **não testado** (sem chave e sem domínio; condições do provedor a conferir).
+- [ ] E2E web em modo dev (StrictMode): não executado; o E2E roda sobre o build de produção. A leitura do fragmento usa ref para sobreviver ao efeito duplo.
+
+**Premissas não confirmadas (ADR 0024):** limite por origem 10/h; sem `DELETE` em `redefinicao_senha` (retenção A DEFINIR); texto do e-mail provisório; `WEB_ORIGEM` obrigatória no boot; envio após a resposta em processo (queda perde o envio).
 
 ## Perguntas abertas
 | Pergunta | Impacto | Bloqueante? | Quem decide |

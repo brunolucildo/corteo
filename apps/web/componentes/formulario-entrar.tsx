@@ -11,6 +11,7 @@ const AVISOS: Record<string, string> = {
   cadastrada: 'Conta criada. Entre com seu e-mail e senha.',
   sessao: 'Sua sessão terminou. Entre novamente.',
   saiu: 'Você saiu da conta.',
+  'senha-redefinida': 'Senha redefinida. Entre com a nova senha.',
 };
 
 export function FormularioEntrar() {
@@ -70,6 +71,9 @@ export function FormularioEntrar() {
       <button type="submit" className="botao" aria-disabled={enviando}>
         {enviando ? 'Entrando…' : 'Entrar'}
       </button>
+      <p className="rodape-form">
+        <Link href="/esqueci-senha">Esqueci minha senha</Link>
+      </p>
       <p className="rodape-form">
         Ainda não tem conta? <Link href="/cadastrar">Criar conta</Link>
       </p>

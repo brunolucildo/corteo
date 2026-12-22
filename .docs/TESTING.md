@@ -29,7 +29,7 @@ Quanto mais alto o teste, mais componentes reais. Banco, RLS e restrição de ex
 
 ## 4. Como o ambiente de teste é montado
 
-- Fakes versus reais: banco **real**. Gateway (Mercado Pago), e-mail (Resend), Supabase Storage e Expo Push: **A DEFINIR** (fake, sandbox ou dublê).
+- Fakes versus reais: banco **real**. Gateway (Mercado Pago), Supabase Storage e Expo Push: **A DEFINIR** (fake, sandbox ou dublê). **E-mail (decidido, spec 0004, ADR 0024):** adaptador de captura em arquivo (`EMAIL_CAPTURA_DIR`, ignorado pelo Git) nos testes e E2E, lido por `e2e/api/auxiliar-email.ts`; o adaptador Resend é testado só com `fetch` simulado (`resend-enviador-email.spec.ts`); nenhum envio real em teste automático e o envio real **não foi testado**.
 - Dados: nunca dados reais de pessoas (`RULES.md`); os testes usam valores sentinela fictícios.
 
 ### 4.1 Executor e convenções (implementado)
@@ -78,7 +78,7 @@ As regras de agenda dependem de data e hora; nenhum código de negócio deve cha
 - **Convenção para tabelas de negócio novas:** a spec que cria a tabela chama `habilitar_isolamento_por_barbearia` na migration, e a verificação de catálogo e um teste de leitura/escrita cruzada com dois tenants entram na mesma spec.
 - **Gate:** esses testes rodam em `pnpm test:integration`, no job `complementar` do CI, **fora do gate de merge** (risco em `QA.md` §3).
 
-> ⚠ A DEFINIR: dublês de Mercado Pago, e-mail, Supabase Storage e Expo Push (fake, sandbox ou dublê) — impacto: specs de integração — dono: Bruno Lucildo
+> ⚠ A DEFINIR: dublês de Mercado Pago, Supabase Storage e Expo Push (fake, sandbox ou dublê) — impacto: specs de integração — dono: Bruno Lucildo
 
 ## 5. Testes que o projeto exige por decisão
 
@@ -117,4 +117,5 @@ O OpenAPI é gerado do código (`@nestjs/swagger`) e o cliente tipado é gerado 
 | Porta `Relogio` (`agora()`, `RelogioSistema`, `RelogioFixo`), implementada na spec 0003 | premissa não confirmada | plano da spec 0001 | testes de agenda | Bruno Lucildo |
 | Dublês em memória de conta, sessão e limite; helpers de E2E de autenticação; E2E de API e de web da 0003 | premissa não confirmada (ADRs 0021 a 0023) | spec 0003 | testes de identidade | Bruno Lucildo |
 | Verificação do contrato (`verificar:contrato`) | premissa não confirmada (ADR 0018) | spec 0001 | web e mobile | Bruno Lucildo |
-| Dublês de integrações (gateway, e-mail, arquivos, push) | A DEFINIR | R5A | specs de integração | Bruno Lucildo |
+| Dublê de e-mail: captura em arquivo e `fetch` simulado para o Resend | premissa não confirmada (ADR 0024) | spec 0004 | testes de recuperação | Bruno Lucildo |
+| Dublês de integrações (gateway, arquivos, push) | A DEFINIR | R5A | specs de integração | Bruno Lucildo |

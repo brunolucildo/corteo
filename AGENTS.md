@@ -8,7 +8,7 @@
 
 - **Tipo:** projeto de portfolio, sem uso profissional, sem prazo, desenvolvido por uma pessoa, só com planos gratuitos.
 - **Responsável:** Bruno Lucildo.
-- **Estado atual:** documentação aprovada; **esqueleto da spec 0001 implementado** (monorepo pnpm, API NestJS com `GET /v1/saude`, web Next.js mínima, cliente OpenAPI gerado, Docker Compose, Husky, CI e E2E). Os módulos de negócio de cadastro (clientes, profissionais, serviços etc.) e o app mobile ainda não existem; só o `identidade-acesso` foi implementado. Remoto: `https://github.com/brunolucildo/corteo.git`, branch `main`. Spec 0002 implementada: núcleo da barbearia, RLS, dois papéis de banco, executor transacional e CLI. Spec 0003 implementada: cadastro, login, sessões, limite de tentativas e telas web de autenticação (módulo `identidade-acesso`). Ferramentas, versões, o modelo de papéis e a autenticação são premissas não confirmadas (ADRs 0016 a 0023, `proposto`).
+- **Estado atual:** documentação aprovada; **esqueleto da spec 0001 implementado** (monorepo pnpm, API NestJS com `GET /v1/saude`, web Next.js mínima, cliente OpenAPI gerado, Docker Compose, Husky, CI e E2E). Os módulos de negócio de cadastro (clientes, profissionais, serviços etc.) e o app mobile ainda não existem; só o `identidade-acesso` foi implementado. Remoto: `https://github.com/brunolucildo/corteo.git`, branch `main`. Spec 0002 implementada: núcleo da barbearia, RLS, dois papéis de banco, executor transacional e CLI. Spec 0003 implementada: cadastro, login, sessões, limite de tentativas e telas web de autenticação (módulo `identidade-acesso`). Spec 0004 implementada: recuperação de senha por e-mail (porta `EnviadorEmail`, captura em arquivo, adaptador Resend por HTTP sem envio real testado, telas web). Ferramentas, versões, o modelo de papéis e a autenticação são premissas não confirmadas (ADRs 0016 a 0024, `proposto`).
 
 ## 2. Leia antes de trabalhar
 
@@ -91,7 +91,7 @@ código fora do padrão ─► refactor-slices
 
 ## 7. Estrutura do repositório
 
-**Hoje:** `.docs/`, `.adrs/` (ADRs 0001 a 0015 aceitos; 0016 a 0023 propostos), `.plans/`, `.specs/`, `.claude/skills/`, `README.md`, `AGENTS.md`, `CLAUDE.md` e o esqueleto: `apps/api`, `apps/web`, `packages/cliente-api` (gerado), `e2e/`, `scripts/`, `docker-compose.yml`, `.env.example`, `.github/workflows/ci.yml`, `.husky/` e configs de raiz (`eslint.config.js`, `.prettierrc.json`, `.dependency-cruiser.cjs`, `playwright.config.ts`, `pnpm-workspace.yaml`). Na API, além de `shared/` e `infrastructure/`: `nucleo/` (núcleo da plataforma, hoje `barbearia/`), `cli/` (papel administrativo), `scripts/` e `test/` em `apps/api/`.
+**Hoje:** `.docs/`, `.adrs/` (ADRs 0001 a 0015 aceitos; 0016 a 0024 propostos), `.plans/`, `.specs/`, `.claude/skills/`, `README.md`, `AGENTS.md`, `CLAUDE.md` e o esqueleto: `apps/api`, `apps/web`, `packages/cliente-api` (gerado), `e2e/`, `scripts/`, `docker-compose.yml`, `.env.example`, `.github/workflows/ci.yml`, `.husky/` e configs de raiz (`eslint.config.js`, `.prettierrc.json`, `.dependency-cruiser.cjs`, `playwright.config.ts`, `pnpm-workspace.yaml`). Na API, além de `shared/` e `infrastructure/`: `nucleo/` (núcleo da plataforma, hoje `barbearia/`), `cli/` (papel administrativo), `scripts/` e `test/` em `apps/api/`.
 
 **Alvo (monorepo pnpm):** `apps/api` (NestJS; módulos em `apps/api/src/modules/`, hoje só `identidade-acesso`), `apps/web` (Next.js), `apps/mobile` (Expo, ainda inexistente), `packages/*` (hoje só `cliente-api`).
 

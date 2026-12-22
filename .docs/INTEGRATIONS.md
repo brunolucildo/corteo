@@ -26,7 +26,9 @@
 | Propósito | Recuperação de senha, avisos de vencimento, pagamento e inadimplência |
 | Decisão | Resend (R3b, 2026-12-22) |
 | Limites do plano gratuito e exigência de domínio próprio | a conferir |
-| Retry e falha | **A DEFINIR** |
+| Retry e falha | uma tentativa, timeout de 5 s, sem retry; falha registra só evento, tipo do erro e `correlationId` (spec 0004, ADR 0024) |
+| Integração | HTTP direto (`fetch`, `POST https://api.resend.com/emails`, `Authorization: Bearer`, campos `from`, `to`, `subject`, `text`), sem SDK; conferido na documentação oficial em 2026-12-22 |
+| Estado do teste real | **envio real NÃO foi testado** (sem chave e sem domínio); só `fetch` simulado. Produção só depois de conferir condições e domínio; a chave fica fora do repositório (`RESEND_API_KEY`, `EMAIL_REMETENTE`) |
 | Dados trocados e PII | e-mail e nome do destinatário |
 
 ## 3. Supabase Storage (arquivos)

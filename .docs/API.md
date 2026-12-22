@@ -19,6 +19,8 @@
 | --- | --- | --- |
 | `GET /v1/saude` | `200` `{ estado: "ok", componentes: { api: "ok", banco: "ok" } }` | `operationId: obterSaude`; sem autenticação |
 | `GET /v1/saude` com banco fora | `503` `application/problem+json` com `componentes: { api: "ok", banco: "indisponivel" }` | a API sobe sem banco e consulta com timeout curto (2 s) |
+| `POST /v1/autenticacao/redefinicao-senha` | `202` fixo `{ mensagem }` (exista ou não a conta); `400` e-mail ausente/malformado; `429` com `Retry-After` (3/h por conta, 10/h por origem); `503` | `operationId: solicitarRedefinicaoSenha`; pública; `no-store` |
+| `POST /v1/autenticacao/redefinicao-senha/confirmar` | `204`; `400` com `erros: [{campo, mensagem}]` (`token` inválido, expirado ou usado: sempre o mesmo `400`; `senha` fora da política); `503` | `operationId: confirmarRedefinicaoSenha`; pública; `no-store`; encerra todas as sessões |
 | `POST /v1/autenticacao/cadastro` | `201` `{ id, nome, email }`; `400` com `erros: [{campo, mensagem}]`; `409` e-mail já cadastrado (campo `email`); `429`; `503` | `operationId: cadastrarConta`; público; exige `termosVersao` e `privacidadeVersao` vigentes |
 | `POST /v1/autenticacao/entrar` | `200` `{ tokenAcesso, tipoToken, expiraEm, expiraEmSegundos }` (e `tokenRenovacao` no modo `corpo`); `400`; `401` mensagem única; `403` modo cookie sem `Origin`/cabeçalho próprio; `429`; `503` | público; modo web (padrão): refresh em cookie `corteo_refresh` (HttpOnly, Secure, SameSite=Strict, Path `/v1/autenticacao`), exige `Origin` = `WEB_ORIGEM` e `X-Corteo-Requisicao: web`; `modo: "corpo"` devolve `tokenRenovacao` no corpo (clientes não-web) |
 | `POST /v1/autenticacao/renovar` | `200` como o login; `401` refresh inválido, expirado ou reutilizado (reuso encerra a sessão); `403` como no login | público; cookie (com `Origin` e cabeçalho próprio) ou `tokenRenovacao` no corpo |
@@ -90,6 +92,7 @@ Autenticação própria: token de acesso curto (JWT, 15 min) e refresh com rota�
 | SSE para tempo real | decidido | R5A, 2026-12-22 | agenda | — |
 | Identificação da barbearia na requisição: cabeçalho `X-Barbearia` | decidido | quiz da Fase 1, 2026-12-22 | rotas e RLS | — |
 | Versionamento `/v1`, erro `problem+json`, paginação por página e tamanho, rate limit de login | decidido | quiz da Fase 1, 2026-12-22 | contratos | — |
+| Rotas de redefinição de senha (`202`/`204`, token em `400` campo `token`, limites 3/h por conta e 10/h por origem) | premissa não confirmada (ADR 0024) | spec 0004 | web | Bruno Lucildo |
 | Rotas de autenticação, erros 400/401/403/404/409/429/503, modo cookie e modo `corpo`, CORS com credenciais | premissa não confirmada (ADRs 0021 a 0023) | spec 0003 | web e mobile | Bruno Lucildo |
 | Schema `Problema` no OpenAPI para respostas de erro | A DEFINIR (dívida) | spec 0003 | cliente gerado | Bruno Lucildo |
 | Autenticidade do webhook e idempotência | A DEFINIR | contexto §5.4 | financeiro | Bruno Lucildo |
