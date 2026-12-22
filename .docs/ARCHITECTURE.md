@@ -89,7 +89,7 @@ A tabela acima foi confirmada pelo responsável em 2026-12-22 (G4 do bloco 1).
 - **Consultas:** por **contrato público** do módulo (interface pequena). Nenhum módulo importa as camadas internas de outro.
 - **Efeitos colaterais:** por **eventos de domínio no mesmo processo** (ex.: atendimento concluído gera estimativa de comissão e notificação).
 
-> ⚠ A DEFINIR: garantia de entrega dos eventos (ex.: se a gravação do evento é transacional com o dado) — impacto: consistência de comissão e notificações — dono: Bruno Lucildo
+> **Decidido (2026-12-22, Fase 2):** garantia **híbrida**: eventos gravados em tabela na mesma transação do dado e processados por job (pg-boss), com repetição em falha, para notificações e comissão; o SSE (efêmero) sai da memória após o commit. Consumidores idempotentes. ADR na spec 0020.
 
 ### 5.5 Verificação automática
 
@@ -171,6 +171,6 @@ Todos os ADRs foram aceitos no G4 do bloco 1 (2026-12-22).
 | Redis | A DEFINIR | contexto §6 | infraestrutura | Bruno Lucildo |
 | Tabela de dependência entre camadas (seção 5.2) | decidido | confirmação G4, 2026-12-22 | gate de arquitetura | — |
 | Propagação do tenant à RLS: configuração local à transação; papéis de banco aplicação (sem `BYPASSRLS`) e administrativo | decidido | quiz da Fase 1, 2026-12-22 | modelo de acesso a dados | — |
-| Garantia de entrega dos eventos de domínio | A DEFINIR | R4 | comissão e notificações | Bruno Lucildo |
+| Garantia de entrega dos eventos: tabela transacional + job; SSE em memória | decidido | quiz da Fase 2, 2026-12-22 | comissão e notificações | — |
 | Ferramenta de verificação de dependências | A DEFINIR | R4b | QA | Bruno Lucildo |
 | Nomes dos pacotes de `packages/` | A DEFINIR | R3 | monorepo | Bruno Lucildo |
