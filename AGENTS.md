@@ -8,7 +8,7 @@
 
 - **Tipo:** projeto de portfolio, sem uso profissional, sem prazo, desenvolvido por uma pessoa, só com planos gratuitos.
 - **Responsável:** Bruno Lucildo.
-- **Estado atual:** documentação aprovada; **esqueleto da spec 0001 implementado** (monorepo pnpm, API NestJS com `GET /v1/saude`, web Next.js mínima, cliente OpenAPI gerado, Docker Compose, Husky, CI e E2E). Nenhum módulo de negócio nem o app mobile existem ainda. Remoto: `https://github.com/brunolucildo/corteo.git`, branch `main`. Ferramentas e versões são premissas não confirmadas (ADRs 0016 a 0019, `proposto`).
+- **Estado atual:** documentação aprovada; **esqueleto da spec 0001 implementado** (monorepo pnpm, API NestJS com `GET /v1/saude`, web Next.js mínima, cliente OpenAPI gerado, Docker Compose, Husky, CI e E2E). Nenhum módulo de negócio nem o app mobile existem ainda. Remoto: `https://github.com/brunolucildo/corteo.git`, branch `main`. Spec 0002 implementada: núcleo da barbearia, RLS, dois papéis de banco, executor transacional e CLI. Ferramentas, versões e o modelo de papéis são premissas não confirmadas (ADRs 0016 a 0020, `proposto`).
 
 ## 2. Leia antes de trabalhar
 
@@ -35,9 +35,11 @@ Pré-requisitos e passo a passo: `.docs/DEVELOPMENT.md` §0 e `.docs/QA.md`. Com
 | --- | --- |
 | `pnpm install` | instala dependências e hooks |
 | `pnpm db:up` / `pnpm db:down` | sobe / derruba o PostgreSQL 18 (Docker Compose) |
-| `pnpm db:migrate` | aplica as migrations (exige `.env` e `db:up`) |
+| `pnpm db:papeis` | cria/atualiza os papéis `corteo_app` e `corteo_admin` (idempotente; exige `.env` e `db:up`; antes das migrations) |
+| `pnpm db:migrate` | aplica as migrations com o `DATABASE_ADMIN_URL` (exige `.env`, `db:up` e `db:papeis`) |
+| `pnpm --filter @corteo/api run barbearia:criar --nome <nome> --fuso <IANA> [--codigo <8 caracteres>]` | cria uma barbearia (papel administrativo; faz o build antes) |
 | `pnpm lint`, `pnpm format:check`, `pnpm typecheck`, `pnpm build` | gate 2 (CI) |
-| `pnpm test:e2e` | gate 3 (Playwright; exige `db:up` e migrations) |
+| `pnpm test:e2e` | gate 3 (Playwright; exige `db:up`, `db:papeis` e migrations) |
 | `pnpm test`, `pnpm test:integration` (Docker), `pnpm deps:verificar`, `pnpm test:all` | fora do gate de merge |
 | `pnpm format`, `pnpm cliente:gerar`, `pnpm verificar:contrato` | utilitários |
 
@@ -89,7 +91,7 @@ código fora do padrão ─► refactor-slices
 
 ## 7. Estrutura do repositório
 
-**Hoje:** `.docs/`, `.adrs/` (ADRs 0001 a 0015 aceitos; 0016 a 0019 propostos), `.plans/`, `.specs/`, `.claude/skills/`, `README.md`, `AGENTS.md`, `CLAUDE.md` e o esqueleto: `apps/api`, `apps/web`, `packages/cliente-api` (gerado), `e2e/`, `scripts/`, `docker-compose.yml`, `.env.example`, `.github/workflows/ci.yml`, `.husky/` e configs de raiz (`eslint.config.js`, `.prettierrc.json`, `.dependency-cruiser.cjs`, `playwright.config.ts`, `pnpm-workspace.yaml`).
+**Hoje:** `.docs/`, `.adrs/` (ADRs 0001 a 0015 aceitos; 0016 a 0020 propostos), `.plans/`, `.specs/`, `.claude/skills/`, `README.md`, `AGENTS.md`, `CLAUDE.md` e o esqueleto: `apps/api`, `apps/web`, `packages/cliente-api` (gerado), `e2e/`, `scripts/`, `docker-compose.yml`, `.env.example`, `.github/workflows/ci.yml`, `.husky/` e configs de raiz (`eslint.config.js`, `.prettierrc.json`, `.dependency-cruiser.cjs`, `playwright.config.ts`, `pnpm-workspace.yaml`). Na API, além de `shared/` e `infrastructure/`: `nucleo/` (núcleo da plataforma, hoje `barbearia/`), `cli/` (papel administrativo), `scripts/` e `test/` em `apps/api/`.
 
 **Alvo (monorepo pnpm):** `apps/api` (NestJS; módulos em `apps/api/src/modules/`, hoje vazio), `apps/web` (Next.js), `apps/mobile` (Expo, ainda inexistente), `packages/*` (hoje só `cliente-api`).
 

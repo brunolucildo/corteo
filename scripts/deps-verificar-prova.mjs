@@ -5,6 +5,8 @@ import { executarPnpm } from './pnpm.mjs';
 
 const RAIZ = 'apps/api/src/modules/exemplo';
 const OUTRO = 'apps/api/src/modules/exemplo-b';
+const PROVA_CLI = 'apps/api/src/cli/prova-violacao-cli.ts';
+const PROVA_API = 'apps/api/src/saude/prova-violacao-api.ts';
 
 const violacoes = {
   [`${RAIZ}/domain/entidade.ts`]: [
@@ -31,9 +33,23 @@ const violacoes = {
   ],
 };
 
+const arquivosAvulsos = {
+  [PROVA_CLI]: ['export const cli = 1;'],
+  [PROVA_API]: [
+    "import { cli } from '../cli/prova-violacao-cli.js';",
+    "import { gerarCodigoEntrada } from '../nucleo/barbearia/domain/codigo-entrada.js';",
+    "import { RepositorioBarbeariaAdmin } from '../nucleo/barbearia/infrastructure/repositorio-barbearia-admin.js';",
+    'export const api = [cli, gerarCodigoEntrada, RepositorioBarbeariaAdmin];',
+  ],
+};
+
 let codigo = 1;
 try {
   for (const [arquivo, linhas] of Object.entries(violacoes)) {
+    mkdirSync(arquivo.slice(0, arquivo.lastIndexOf('/')), { recursive: true });
+    writeFileSync(arquivo, `${linhas.join('\n')}\n`);
+  }
+  for (const [arquivo, linhas] of Object.entries(arquivosAvulsos)) {
     mkdirSync(arquivo.slice(0, arquivo.lastIndexOf('/')), { recursive: true });
     writeFileSync(arquivo, `${linhas.join('\n')}\n`);
   }
@@ -49,6 +65,9 @@ try {
     'infrastructure-sem-presentation',
     'presentation-so-importa-application',
     'modulos-sem-camadas-internas-de-outro-modulo',
+    'nucleo-so-por-application',
+    'api-sem-cli',
+    'api-sem-conexao-administrativa',
   ];
   const faltando = regras.filter((regra) => !texto.includes(regra));
   if (saida === 0) {
@@ -62,5 +81,7 @@ try {
 } finally {
   rmSync(RAIZ, { recursive: true, force: true });
   rmSync(OUTRO, { recursive: true, force: true });
+  rmSync(PROVA_CLI, { force: true });
+  rmSync(PROVA_API, { force: true });
 }
 process.exit(codigo);

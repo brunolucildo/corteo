@@ -11,6 +11,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "test:integration": "vitest run --config vitest.integration.config.ts",
+    "barbearia:criar": "tsc -p tsconfig.build.json && node --env-file-if-exists=../../.env dist/cli/criar-barbearia.js",
+    "db:papeis": "node --env-file-if-exists=../../.env scripts/db-papeis.ts",
     "db:migrate": "node --env-file-if-exists=../../.env node_modules/drizzle-kit/bin.cjs migrate"
   },
   "dependencies": {

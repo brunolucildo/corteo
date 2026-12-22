@@ -1,21 +1,22 @@
 import 'reflect-metadata';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { subirAmbienteBanco, type AmbienteBanco } from '../../test/ambiente-banco.js';
 import { AppModule } from '../app.module.js';
 import { configurarApp } from '../shared/configurar-app.js';
 
 describe('GET /v1/saude (PostgreSQL real em contêiner próprio)', () => {
-  let contenedor: StartedPostgreSqlContainer;
+  let ambiente: AmbienteBanco;
   let app: INestApplication;
   let urlAnterior: string | undefined;
 
   beforeAll(async () => {
-    contenedor = await new PostgreSqlContainer('postgres:18-alpine').start();
+    // A API usa o papel de aplicação (corteo_app), como em produção.
+    ambiente = await subirAmbienteBanco();
     urlAnterior = process.env['DATABASE_URL'];
-    process.env['DATABASE_URL'] = contenedor.getConnectionUri();
+    process.env['DATABASE_URL'] = ambiente.urlApp;
     const modulo = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = modulo.createNestApplication();
     configurarApp(app);
@@ -26,7 +27,7 @@ describe('GET /v1/saude (PostgreSQL real em contêiner próprio)', () => {
     await app?.close();
     if (urlAnterior === undefined) delete process.env['DATABASE_URL'];
     else process.env['DATABASE_URL'] = urlAnterior;
-    await contenedor?.stop().catch(() => undefined);
+    await ambiente?.parar();
   });
 
   it('responde 200 com o banco no ar', async () => {
@@ -37,8 +38,8 @@ describe('GET /v1/saude (PostgreSQL real em contêiner próprio)', () => {
   });
 
   it('responde 503 problem+json depois que o banco cai, sem vazar a string de conexão', async () => {
-    const uri = contenedor.getConnectionUri();
-    await contenedor.stop();
+    const uri = ambiente.urlApp;
+    await ambiente.contenedor.stop();
 
     const inicio = Date.now();
     const resposta = await request(app.getHttpServer()).get('/v1/saude');

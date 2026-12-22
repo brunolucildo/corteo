@@ -1,0 +1,93 @@
+{
+  "id": "732c65f4-1e19-4230-b8ee-4374eba57f90",
+  "prevId": "afb470e6-a66e-4f27-bd32-2cf515f61a1c",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.barbearia": {
+      "name": "barbearia",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "nome": {
+          "name": "nome",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "codigo_entrada": {
+          "name": "codigo_entrada",
+          "type": "varchar(8)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fuso_horario": {
+          "name": "fuso_horario",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ativa": {
+          "name": "ativa",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "criada_em": {
+          "name": "criada_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "atualizada_em": {
+          "name": "atualizada_em",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "barbearia_codigo_entrada_unique": {
+          "name": "barbearia_codigo_entrada_unique",
+          "columns": ["codigo_entrada"],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "barbearia_codigo_entrada_formato": {
+          "name": "barbearia_codigo_entrada_formato",
+          "value": "codigo_entrada ~ '^[2-9A-HJKMNP-Z]{8}$'"
+        },
+        "barbearia_nome_nao_vazio": {
+          "name": "barbearia_nome_nao_vazio",
+          "value": "length(btrim(nome)) > 0"
+        }
+      },
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {},
+  "schemas": {},
+  "views": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

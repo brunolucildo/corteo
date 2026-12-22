@@ -1,0 +1,23 @@
+import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
+
+/**
+ * Alça de banco válida só dentro de uma transação aberta pelo executor. `transaction` é omitido:
+ * transação/savepoint aninhado não é permitido por esta alça.
+ */
+export type TransacaoBanco = Omit<NodePgDatabase, 'transaction'>;
+
+/**
+ * Unidade de trabalho transacional: o ÚNICO caminho de acesso do papel de aplicação ao banco
+ * (ADR 0004, spec 0002). A barbearia vale só dentro da transação (`set_config(..., true)`);
+ * sem barbearia definida, a política de RLS devolve zero linhas.
+ */
+export abstract class ExecutorTransacional {
+  /** `barbeariaId` precisa ser um UUID; qualquer outro valor é recusado antes de tocar o banco. */
+  abstract comBarbearia<T>(
+    barbeariaId: string,
+    trabalho: (transacao: TransacaoBanco) => Promise<T>,
+  ): Promise<T>;
+
+  /** Para contratos internos sem tenant (ex.: consulta da barbearia por código). */
+  abstract semBarbearia<T>(trabalho: (transacao: TransacaoBanco) => Promise<T>): Promise<T>;
+}

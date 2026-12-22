@@ -19,7 +19,8 @@ env:
   POSTGRES_PASSWORD: corteo_ci_nao_secreta
   POSTGRES_DB: corteo
   POSTGRES_PORTA: '5432'
-  DATABASE_URL: postgresql://corteo:corteo_ci_nao_secreta@127.0.0.1:5432/corteo
+  DATABASE_URL: postgresql://corteo_app:corteo_app_ci_nao_secreta@127.0.0.1:5432/corteo
+  DATABASE_ADMIN_URL: postgresql://corteo_admin:corteo_admin_ci_nao_secreta@127.0.0.1:5432/corteo
   PORT: '3000'
   WEB_ORIGEM: http://localhost:3001
   NEXT_PUBLIC_API_URL: http://localhost:3000
@@ -61,6 +62,8 @@ jobs:
         run: pnpm typecheck
       - name: Build
         run: pnpm build
+      - name: Papéis de banco
+        run: pnpm db:papeis
       - name: Migrations
         run: pnpm db:migrate
       - name: Navegador do Playwright

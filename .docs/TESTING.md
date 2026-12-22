@@ -36,7 +36,7 @@ Quanto mais alto o teste, mais componentes reais. Banco, RLS e restrição de ex
 
 - **Executor:** Vitest 5 com `unplugin-swc` (para os metadados de decorators do NestJS), em `apps/api` (`vitest.config.ts` e `vitest.integration.config.ts`). A web e o mobile ainda não têm testes de componente.
 - **Nomes:** `*.spec.ts` roda sem Docker (`pnpm test`), inclusive os testes de app com `@nestjs/testing` e `supertest` (`*.app.spec.ts`). `*.integration.spec.ts` **exige Docker** e só roda em `pnpm test:integration`. Os arquivos ficam ao lado do código testado.
-- **Banco nos testes de integração:** `testcontainers` / `@testcontainers/postgresql` sobem um contêiner **próprio** `postgres:18-alpine` por arquivo, aplicam as migrations (migrator do `drizzle-orm`) e o derrubam ao final; o banco do `docker-compose.yml` não é usado (ADR 0019). Timeouts: 60 s por teste e 120 s por hook; arquivos em série.
+- **Banco nos testes de integração:** `testcontainers` / `@testcontainers/postgresql` sobem um contêiner **próprio** `postgres:18-alpine` por arquivo e o derrubam ao final; o banco do `docker-compose.yml` não é usado (ADR 0019). Todo arquivo usa o helper único `subirAmbienteBanco()` de `apps/api/test/ambiente-banco.ts` (§4.3); nenhum teste cria contêiner ou papéis por conta própria. Timeouts: 60 s por teste e 120 s por hook; arquivos em série.
 - **E2E:** Playwright (chromium) em `e2e/api` e `e2e/web`, configuração em `playwright.config.ts`. Portas fixas em `e2e/portas.ts` (API 3100, API com banco fora 3101, porta sem servidor 3102, web 3200). Pré-requisito: `pnpm db:up` e migrations aplicadas; `pnpm test:e2e` faz o build antes (a URL da API é embutida no build da web).
 - **Contrato:** `pnpm verificar:contrato` altera o OpenAPI, regenera o cliente e exige que o typecheck da web falhe; depois restaura e exige que passe. Responde ao item da seção 6.
 
@@ -49,13 +49,32 @@ As regras de agenda dependem de data e hora; nenhum código de negócio deve cha
 - Implementação de teste `RelogioFixo` (instante fixo, avançável), usada nos testes unitários e de integração.
 - O fuso da barbearia é aplicado por quem consome o instante, nunca pelo relógio (datas em UTC, `ARCHITECTURE.md` §6).
 
+### 4.3 Ambiente de banco, isolamento e catálogo (spec 0002, implementado)
+
+- **Helper de ambiente** (`apps/api/test/ambiente-banco.ts`, `subirAmbienteBanco(opcoes?)`): sobe o contêiner; provisiona os papéis com a mesma função do `pnpm db:papeis` (`provisionarPapeis`), com senhas aleatórias; aplica as migrations como `corteo_admin` (`migrar: false` pula isto; `preparar` roda como superusuário antes dos papéis); devolve `urlSuper`, `urlApp` (`corteo_app`), `urlAdmin` (`corteo_admin`), `poolAdmin` e `parar()`. A conexão da aplicação é sempre a do papel `corteo_app`; o superusuário só prepara cenário.
+- **Verificação de isolamento** (`apps/api/test/verificar-isolamento.ts`): `medirVazamento(executor, barbeariaId, tabela)` conta linhas de outras barbearias visíveis no escopo de uma barbearia e linhas visíveis sem barbearia; `houveVazamento` é verdadeiro se qualquer contagem for maior que zero. É a base da **prova de sensibilidade**: o teste desabilita a RLS e exige que a verificação detecte o vazamento (se a RLS for removida, a prova falha).
+- **Verificação de catálogo** (`apps/api/test/verificar-catalogo.ts`, `auditarCatalogo`): toda tabela de `public` com `tenant_id` precisa de `ENABLE`, `FORCE` e ao menos uma política; tabelas sem `tenant_id` só podem estar em `TABELAS_SEM_TENANT` (hoje `barbearia`). Tabela de negócio nova sem RLS quebra o teste.
+- **Catálogo dos testes de integração do isolamento** (todos com PostgreSQL real, `*.integration.spec.ts`):
+
+| Arquivo | O que prova |
+| --- | --- |
+| `src/infrastructure/papeis-banco.integration.spec.ts` | atributos dos papéis; `corteo_app` não assume `corteo_admin`; transferência do schema `drizzle`; `barbearia` só leitura e `CHECK` do código; função `habilitar_isolamento_por_barbearia` (efeito, recusas, não executável pela aplicação); idempotência e troca de senha |
+| `src/infrastructure/executor-transacional.integration.spec.ts` | leitura isolada por barbearia; "sem tenant" em conexão nova e reutilizada; configuração não vaza após falha; UUID inválido recusado; falha fechada com `BYPASSRLS`/superusuário; prova de sensibilidade; sonda de saúde; `SET row_security = off` não abre a leitura |
+| `src/infrastructure/isolamento-escrita.integration.spec.ts` | `INSERT`, `UPDATE` (inclusive troca de `tenant_id`) e `DELETE` cruzados; tentativas de contornar a RLS (`SET ROLE corteo_admin`, `TRUNCATE`, `GRANT`, `SET row_security = off`); catálogo |
+| `src/infrastructure/executor-concorrencia.integration.spec.ts` | pool de 2 conexões com ~50 transações intercaladas de dois tenants, incluindo rollback; configuração não persiste após commit nem rollback; falha de rollback descarta a conexão |
+| `src/nucleo/barbearia/infrastructure/barbearia.integration.spec.ts` | criação e consulta por código; duplicidade; inativa e inexistente indistinguíveis; aplicação só lê; `CHECK` do código |
+| `src/cli/criar-barbearia.integration.spec.ts` | CLI: criação, duplicidade sem efeito colateral, entrada inválida sem tocar o banco, sem `DATABASE_ADMIN_URL`, banco indisponível sem vazar URL ou senha, `--ajuda` |
+
+- **Convenção para tabelas de negócio novas:** a spec que cria a tabela chama `habilitar_isolamento_por_barbearia` na migration, e a verificação de catálogo e um teste de leitura/escrita cruzada com dois tenants entram na mesma spec.
+- **Gate:** esses testes rodam em `pnpm test:integration`, no job `complementar` do CI, **fora do gate de merge** (risco em `QA.md` §3).
+
 > ⚠ A DEFINIR: dublês de Mercado Pago, e-mail, Supabase Storage e Expo Push (fake, sandbox ou dublê) — impacto: specs de integração — dono: Bruno Lucildo
 
 ## 5. Testes que o projeto exige por decisão
 
 Aprovados pelo responsável em 2026-12-22 (G4 do bloco 2):
 
-- **Isolamento entre tenants:** provar que uma barbearia não lê nem escreve dados de outra (ADR 0004).
+- **Isolamento entre tenants:** provar que uma barbearia não lê nem escreve dados de outra (ADR 0004). Implementado na spec 0002 (§4.3).
 - **Conflito de agenda:** provar que dois agendamentos simultâneos no mesmo horário não coexistem (ADR 0009).
 - **Idempotência de pagamento:** o mesmo evento do gateway não é processado duas vezes (`BUSINESS.md` 6.4).
 
@@ -84,6 +103,7 @@ O OpenAPI é gerado do código (`@nestjs/swagger`) e o cliente tipado é gerado 
 | Sem exclusões de teste | decidido | R5A | cobertura | — |
 | Testes obrigatórios de isolamento, de agenda e de idempotência | decidido | G4 do bloco 2, 2026-12-22 | qualidade | — |
 | Executor Vitest + unplugin-swc, testcontainers, convenção `*.integration.spec.ts`, Playwright com portas fixas | premissa não confirmada (ADR 0016 e 0019) | spec 0001 | scripts | Bruno Lucildo |
+| Helper único de ambiente de banco, prova de sensibilidade, verificação de catálogo e catálogo de testes de isolamento | premissa não confirmada (ADR 0020) | spec 0002 | testes de integração | Bruno Lucildo |
 | Porta `Relogio` (`agora()`, `RelogioSistema`, `RelogioFixo`) | premissa não confirmada; a implementar na spec 0003 | plano da spec 0001 | testes de agenda | Bruno Lucildo |
 | Verificação do contrato (`verificar:contrato`) | premissa não confirmada (ADR 0018) | spec 0001 | web e mobile | Bruno Lucildo |
 | Dublês de integrações (gateway, e-mail, arquivos, push) | A DEFINIR | R5A | specs de integração | Bruno Lucildo |

@@ -16,6 +16,7 @@
     "build": "node scripts/cliente-gerar.mjs && node scripts/executar-em-workspaces.mjs build",
     "test": "node scripts/executar-em-workspaces.mjs test",
     "test:integration": "node scripts/executar-em-workspaces.mjs test:integration",
+    "db:papeis": "node scripts/executar-em-workspaces.mjs db:papeis",
     "db:migrate": "node scripts/executar-em-workspaces.mjs db:migrate",
     "db:up": "docker compose up -d --wait",
     "db:down": "docker compose down",

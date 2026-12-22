@@ -7,14 +7,15 @@
 
 ## 0. Instalação e subida (passo a passo)
 
-Pré-requisitos e versões: `QA.md` §2 (Node 24.20.0, pnpm 12.18.0, Docker 29.10.1). Ferramentas e versões são **premissas não confirmadas** (ADRs 0016 a 0019, `proposto`).
+Pré-requisitos e versões: `QA.md` §2 (Node 24.20.0, pnpm 12.18.0, Docker 29.10.1). Ferramentas e versões são **premissas não confirmadas** (ADRs 0016 a 0020, `proposto`).
 
 1. `pnpm install` (no CI: `pnpm install --frozen-lockfile`). O `prepare` instala os hooks do Husky.
-2. Crie o `.env` a partir do modelo e troque os placeholders (`POSTGRES_PASSWORD` e a senha dentro de `DATABASE_URL`, que devem coincidir). O `.env` é ignorado pelo Git: nunca o commite.
+2. Crie o `.env` a partir do modelo e troque os placeholders (`POSTGRES_PASSWORD` e as senhas dentro de `DATABASE_URL` (papel `corteo_app`) e `DATABASE_ADMIN_URL` (papel `corteo_admin`); as senhas dos dois papéis são escolhidas por você). O `.env` é ignorado pelo Git: nunca o commite.
    - Bash: `cp .env.example .env`; PowerShell: `Copy-Item .env.example .env`.
 3. `pnpm db:up` sobe o PostgreSQL 18 (Docker Compose) e espera ficar saudável; `pnpm db:down` o derruba (o volume `corteo_pgdata` permanece).
-4. `pnpm db:migrate` aplica as migrations (drizzle-kit) no banco do `DATABASE_URL`.
+4. `pnpm db:papeis` cria/atualiza os papéis de banco `corteo_app` e `corteo_admin` (idempotente; conecta como o superusuário `POSTGRES_*`; deve vir **antes** das migrations). Depois, `pnpm db:migrate` aplica as migrations (drizzle-kit) com o `DATABASE_ADMIN_URL`. Um `.env` criado antes da spec 0002 tem só `DATABASE_URL` do superusuário: refaça-o a partir de `.env.example`. Em volume criado antes da spec 0002, o `db:papeis` transfere o schema `drizzle` ao papel administrativo (sem apagar o volume).
 5. API: `pnpm --filter @corteo/api run build` e depois `pnpm --filter @corteo/api run start` (lê `PORT`, `WEB_ORIGEM` e `DATABASE_URL` do `.env` da raiz; porta padrão 3000). Teste: `GET http://localhost:3000/v1/saude`.
+   - Criar barbearia (papel administrativo): `pnpm --filter @corteo/api run barbearia:criar --nome "<nome>" --fuso America/Sao_Paulo [--codigo <8 caracteres>]`; faz o build antes, imprime o código de entrada e sai com 0 (criada), 1 (erro de banco ou configuração), 2 (entrada inválida) ou 3 (código duplicado).
 6. Web: `pnpm --filter @corteo/web run dev` (porta 3001). O Next **não** lê o `.env` da raiz; a URL da API vem de `NEXT_PUBLIC_API_URL` do ambiente do processo e, se ausente, é `http://localhost:3000`.
 7. Antes de abrir PR, rode os gates de `QA.md` §3.
 
@@ -28,10 +29,14 @@ apps/
     src/
       main.ts, app.module.ts
       modules/        vazio até a spec 0003 (nove módulos de ARCHITECTURE §5.1)
+      nucleo/         núcleo da plataforma fora dos nove módulos (spec 0002): barbearia/{domain,application,infrastructure}
+      cli/            CLI com o papel administrativo (criar-barbearia, conexao-admin); a API nunca a importa
       saude/          GET /v1/saude (fora dos nove módulos)
-      shared/         logger JSON, correlação, filtro problem+json, configurar-app
-      infrastructure/ conexão com o banco (Drizzle + pg), sonda de saúde, esquema/ (vazio)
+      shared/         logger JSON, correlação, filtro problem+json, configurar-app, porta ExecutorTransacional
+      infrastructure/ conexão com o banco (Drizzle + pg), executor transacional, sonda de saúde, esquema/ (barbearia e helper de tenant)
       openapi/        geração do openapi.json (não versionado)
+    scripts/          db-papeis.ts (provisiona os papéis de banco)
+    test/             helpers dos testes de integração (ambiente de banco, isolamento, catálogo)
     drizzle/          migrations SQL e REVERSAO.md
   web/                Next.js (@corteo/web); app/ e componentes/
 packages/
@@ -71,7 +76,7 @@ docker-compose.yml    PostgreSQL 18 de desenvolvimento
 - Backend: `apps/api/src/modules/<modulo>/{domain,application,infrastructure,presentation}`.
 - Regras de dependência e de mapeamento: `ARCHITECTURE.md` seções 5.2 e 5.3.
 - Um módulo só acessa outro pelo **contrato público**; efeitos colaterais por **eventos de domínio**.
-- Toda tabela de negócio tem `tenant_id`; nenhuma consulta pode ignorar o contexto de tenant (ADR 0004).
+- Toda tabela de negócio tem `tenant_id`; nenhuma consulta pode ignorar o contexto de tenant (ADR 0004). Todo acesso da aplicação ao banco passa por `ExecutorTransacional` (`comBarbearia`/`semBarbearia`); código com sufixo `-admin.ts` e `src/cli/` usam o papel administrativo e a API não os importa (ADR 0020, regras do dependency-cruiser em `ARCHITECTURE.md` §5.5).
 
 ## 4. Convenções por tecnologia
 
@@ -96,7 +101,7 @@ Somente o que foi aprovado:
 - Migrations com **Drizzle**. A restrição de exclusão da agenda e as políticas de RLS exigem SQL escrito à mão na migration (ADR 0009 e ADR 0004).
 - Detalhes em `DATA.md`.
 
-- **Aplicação:** `pnpm db:migrate` (drizzle-kit migrate), manual no local e passo do CI antes do E2E; a API não migra no boot. Reversão manual em `apps/api/drizzle/REVERSAO.md` (ADR 0019).
+- **Aplicação:** `pnpm db:migrate` (drizzle-kit migrate, com `DATABASE_ADMIN_URL`), depois de `pnpm db:papeis`; manual no local e passo do CI antes do E2E; a API não migra no boot. Reversão manual em `apps/api/drizzle/REVERSAO.md` (ADR 0019), inclusive a remoção manual dos papéis. Toda migration de tabela de negócio chama `habilitar_isolamento_por_barbearia` (`DATA.md` §6.2).
 
 > ⚠ A DEFINIR: aplicação das migrations no ambiente de demonstração — impacto: operação — dono: Bruno Lucildo (depende da hospedagem)
 
@@ -152,3 +157,4 @@ Convenções em `API.md`.
 | Aplicação das migrations: `drizzle-kit migrate`, manual local e no CI | premissa não confirmada (ADR 0019) | spec 0001 | operação | Bruno Lucildo |
 | Aplicação das migrations na demonstração | A DEFINIR | R3 | operação | Bruno Lucildo |
 | Organização do monorepo e scripts `scripts/*.mjs` (Windows) | premissa não confirmada (ADR 0018) | spec 0001 | estrutura | Bruno Lucildo |
+| Papéis `corteo_app`/`corteo_admin`, `db:papeis` e ordem `db:up` → `db:papeis` → `db:migrate` | premissa não confirmada (ADR 0020) | spec 0002 | operação | Bruno Lucildo |

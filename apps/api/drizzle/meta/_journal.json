@@ -8,6 +8,20 @@
       "when": 1797970159340,
       "tag": "0000_extensao_btree_gist",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797971800636,
+      "tag": "0001_tabela_barbearia",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797971805236,
+      "tag": "0002_funcao_isolamento_por_barbearia",
+      "breakpoints": true
     }
   ]
 }

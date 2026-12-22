@@ -9,7 +9,7 @@
 
 | Ameaça | Mitigação aprovada | Pendência |
 | --- | --- | --- |
-| Vazamento de dados entre barbearias | `tenant_id` em toda tabela, filtro na aplicação e **RLS** (ADR 0004) | propagação do tenant ao banco: decidida em 2026-12-22 (configuração local à transação; dois papéis de banco; ADR na spec 0002) |
+| Vazamento de dados entre barbearias | `tenant_id` em toda tabela, filtro na aplicação e **RLS** (ADR 0004) | propagação do tenant: configuração local à transação, dois papéis de banco, executor transacional fail-closed (implementado na spec 0002; ADR 0020 `proposto`) |
 | Dois agendamentos simultâneos no mesmo horário | restrição de exclusão no banco (ADR 0009) | — |
 | Pagamento processado em duplicidade | registro do evento do gateway com idempotência (`API.md` 4) | mecanismo: A DEFINIR |
 | Notificação de pagamento falsa | **A DEFINIR** | validação do webhook: A DEFINIR |
@@ -30,6 +30,7 @@
 
 - Nunca commitar `.env`, chave, token ou credencial (`RULES.md`).
 - Credenciais de Mercado Pago, Resend, Supabase e Expo ficam fora do repositório.
+- **Banco:** duas credenciais separadas, `DATABASE_URL` (papel `corteo_app`, usado pela API) e `DATABASE_ADMIN_URL` (papel `corteo_admin`, `BYPASSRLS`, só para migrations e CLI); a senha do superusuário `POSTGRES_PASSWORD` só serve ao Compose e ao `pnpm db:papeis`. A API nunca usa `DATABASE_ADMIN_URL` (regras do dependency-cruiser controlam os imports); no ambiente local ela chega ao processo pelo `.env` compartilhado, e em ambiente publicado essa variável não deve ser fornecida à API. Scripts e CLI não imprimem URL nem senha. `.env.example` só tem placeholders; o CI usa valores fictícios.
 
 > ⚠ A DEFINIR: onde os segredos ficam em cada ambiente — impacto: infraestrutura — dono: Bruno Lucildo
 
@@ -39,7 +40,12 @@ Coletados: nome, e-mail, telefone, CPF e data de nascimento (R5C). Nunca aparece
 
 ## 5. Isolamento entre tenants
 
-Ver `ARCHITECTURE.md` seção 6 e ADR 0004. Todo teste de integração relevante deve provar que uma barbearia não lê dados de outra (alvo; detalhado em `TESTING.md`).
+Ver `ARCHITECTURE.md` seção 6, `DATA.md` seção 6 e ADRs 0004 e 0020. Implementado na spec 0002:
+
+- **Barreiras:** `tenant_id` + RLS forçada (`FORCE`) + papel de aplicação sem `BYPASSRLS` + configuração local à transação; sem tenant, zero linhas. O executor transacional recusa papel com `SUPERUSER` ou `BYPASSRLS` (falha fechada) e valida que o identificador da barbearia é um UUID.
+- **O que a aplicação não consegue** (provado em teste): desligar a RLS (`SET row_security = off` faz a leitura falhar), assumir `corteo_admin`, `TRUNCATE`, ler ou gravar dados de outra barbearia, trocar o `tenant_id` de uma linha por `UPDATE`, alterar `barbearia`.
+- **O que a RLS não cobre:** SQL injection (roda dentro do tenant da transação), o papel administrativo (`BYPASSRLS`) e a verificação de chave estrangeira (use FK composta `(tenant_id, id)`); detalhes em `DATA.md` §6.4.
+- **Testes:** catálogo em `TESTING.md` §4.3; rodam em `pnpm test:integration`, fora do gate de merge.
 
 ## 6. Auditoria
 
@@ -71,3 +77,4 @@ Registro de operações administrativas relevantes (contexto §7), nos grupos ap
 | Segredos por ambiente | A DEFINIR | R5B | infraestrutura | Bruno Lucildo |
 | Campos e retenção da auditoria | A DEFINIR | R5C | LGPD | Bruno Lucildo |
 | Atualização de dependências e incidentes | A DEFINIR | — | CI e LGPD | Bruno Lucildo |
+| Papéis de banco, executor fail-closed e regras do código administrativo | premissa não confirmada (ADR 0020) | spec 0002 | segurança | Bruno Lucildo |

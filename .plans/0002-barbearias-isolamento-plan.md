@@ -1,6 +1,6 @@
 # Plano — Barbearias e isolamento por tenant
 
-- **Status:** em implementação
+- **Status:** concluído
 - **Slug:** barbearias-isolamento
 - **Spec:** `.specs/0002-barbearias-isolamento.md`
 - **Data:** 2026-12-22
@@ -82,22 +82,22 @@ PostgreSQL apenas. Propagação: `set_config('app.tenant_id', $1, true)` (escopo
 ## Fatias de implementação
 | # | Fatia | Requisitos | Testes | Status |
 | - | ----- | ---------- | ------ | ------ |
-| 1 | Papéis, `db:papeis`, variáveis, CI, migration de `barbearia` com a função de RLS, helper de teste e ajuste do teste existente | R3, R4 | Integração (PostgreSQL real): papéis com atributos corretos; função de RLS aplicável | pendente |
-| 2 | Executor transacional e leitura cruzada bloqueada, "sem tenant" (conexão nova e reutilizada), prova de sensibilidade automatizada | R3, R4, R5 | Integração | pendente |
-| 3 | Escrita/atualização/delete cruzados, tentativas de contornar a RLS, teste de catálogo | R4, R7 | Integração | pendente |
-| 4 | Concorrência (pool de 2, ~50 transações) e falha de rollback | R5, R7 | Integração | pendente |
-| 5 | Domínio da barbearia (código, fuso, estado) | R1, R2 | Unitário (TDD) | pendente |
-| 6 | Persistência e consulta por código | R1, R8 | Integração | pendente |
-| 7 | CLI `criar-barbearia` | R6 | Integração/processo | pendente |
-| 8 | ADR 0020 e documentos | R7 | Revisão | pendente |
+| 1 | Papéis, `db:papeis`, variáveis, CI, migration de `barbearia` com a função de RLS, helper de teste e ajuste do teste existente | R3, R4 | Integração (PostgreSQL real): papéis com atributos corretos; função de RLS aplicável | concluída (gates, `test:integration` 22 testes e E2E 10 com saída 0; `db:papeis` sobre o volume antigo sem apagá-lo) |
+| 2 | Executor transacional e leitura cruzada bloqueada, "sem tenant" (conexão nova e reutilizada), prova de sensibilidade automatizada | R3, R4, R5 | Integração | concluída (executor com `pool.connect()` próprio e checagem fail-closed; prova de sensibilidade automatizada) |
+| 3 | Escrita/atualização/delete cruzados, tentativas de contornar a RLS, teste de catálogo | R4, R7 | Integração | concluída (gates com saída 0; 65 unitários, 63 integração, 10 E2E) |
+| 4 | Concorrência (pool de 2, ~50 transações) e falha de rollback | R5, R7 | Integração | concluída (gates com saída 0; 65 unitários, 63 integração, 10 E2E) |
+| 5 | Domínio da barbearia (código, fuso, estado) | R1, R2 | Unitário (TDD) | concluída (gates com saída 0; 65 unitários, 63 integração, 10 E2E) |
+| 6 | Persistência e consulta por código | R1, R8 | Integração | concluída (gates com saída 0; 65 unitários, 63 integração, 10 E2E) |
+| 7 | CLI `criar-barbearia` | R6 | Integração/processo | concluída (gates com saída 0; 65 unitários, 63 integração, 10 E2E) |
+| 8 | ADR 0020 e documentos | R7 | Revisão | concluída (ADR 0020 `proposto`; DATA, ARCHITECTURE, TESTING, SECURITY, QA, DEVELOPMENT, INFRASTRUCTURE atualizados) |
 
 > E2E Playwright não se aplica (sem HTTP nem tela); cobertura de integração com PostgreSQL real. Verificar que o E2E existente continua verde com `DATABASE_URL` do papel `corteo_app`.
 
 ## Arquivos previstos
 - `apps/api/drizzle/*` — migrations (papéis, `barbearia`, função/SQL do recurso de RLS)
-- `apps/api/src/nucleo/{barbearia,executor-transacional,rls}/` — núcleo (fora dos 9 módulos)
+- `apps/api/src/nucleo/barbearia/` (núcleo, fora dos 9 módulos), `src/shared/executor-transacional.ts`, `src/infrastructure/executor-transacional-postgres.ts`
 - `apps/api/src/cli/criar-barbearia.ts` — CLI
-- `apps/api/test/isolamento/*.int-spec.ts` — testes de integração
+- `apps/api/src/**/*.integration.spec.ts` e `apps/api/test/*` — testes de integração e helpers
 - `.docs/DATA.md`, `.docs/ARCHITECTURE.md`, `.docs/TESTING.md`, `.adrs/NNNN-propagacao-do-tenant-e-papeis-de-banco.md`
 
 ## Testes
@@ -112,11 +112,11 @@ PostgreSQL apenas. Propagação: `set_config('app.tenant_id', $1, true)` (escopo
 - Reverter: migration com `down` que remove tabela e política; papéis removidos manualmente; nenhum dado de negócio existe ainda.
 
 ## Critério de pronto
-- [ ] Critérios de aceite R1–R8 e os 5 da spec verificados; evidência de que o teste falha sem RLS.
-- [ ] Gates 1, 2 e 3 de `QA.md` (comandos A DEFINIR na 0001) passando; suíte de integração rodada.
-- [ ] `DATA.md`, `ARCHITECTURE.md`, `TESTING.md` atualizados; uso do recurso de RLS documentado para as specs seguintes.
-- [ ] ADR de propagação do tenant escrito (proposto; aceito pelo responsável).
-- [ ] Nenhum dado pessoal em logs; código de entrada não logado com PII.
+- [x] Critérios de aceite R1–R8 e os 5 da spec verificados; prova de sensibilidade automatizada (RLS desabilitada ⇒ vazamento detectado).
+- [x] Gates 1, 2 e 3 de `QA.md` passando; suíte de integração rodada (o teste de isolamento está no job `complementar`, fora do gate).
+- [x] `DATA.md`, `ARCHITECTURE.md`, `TESTING.md` atualizados; uso do recurso de RLS documentado para as specs seguintes.
+- [x] ADR de propagação do tenant escrito (proposto; aceito pelo responsável).
+- [x] Nenhum dado pessoal em logs; código de entrada não logado com PII.
 
 ## Perguntas abertas
 | Pergunta | Impacto | Bloqueante? | Quem decide |

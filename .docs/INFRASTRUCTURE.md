@@ -32,7 +32,7 @@ Não há staging separado.
 ### Pipeline (`.github/workflows/ci.yml`; premissa não confirmada, ADR 0016)
 
 - **Gatilhos:** `pull_request` (sem filtro de branch base, para PRs encadeados) e `push` em `main`. Permissões mínimas (`contents: read`); `concurrency` cancela execuções antigas da mesma ref; actions fixadas por SHA.
-- **Job `gate`** (gate de merge, `QA.md` §3; PostgreSQL 18 como serviço do job, Node 24, pnpm da `packageManager`): `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm format:check`, `pnpm typecheck`, `pnpm build`, `pnpm db:migrate`, instalação do chromium e `pnpm test:e2e`. Em falha, publica `playwright-report/` e `test-results/` (7 dias).
+- **Job `gate`** (gate de merge, `QA.md` §3; PostgreSQL 18 como serviço do job, Node 24, pnpm da `packageManager`): `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm format:check`, `pnpm typecheck`, `pnpm build`, `pnpm db:papeis`, `pnpm db:migrate`, instalação do chromium e `pnpm test:e2e`. Em falha, publica `playwright-report/` e `test-results/` (7 dias).
 - **Job `complementar`** (`continue-on-error`, informativo, **fora do gate**; não exija na proteção de branch): `pnpm deps:verificar`, `pnpm test` e `pnpm test:integration` (testcontainers).
 - Os valores de banco do CI são fictícios e não secretos. Alterar a proteção de branch é decisão do responsável.
 
@@ -47,10 +47,15 @@ Modelo em `.env.example` (copie para `.env`, ignorado pelo Git; nunca commite va
 | --- | --- | --- |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | credenciais e nome do banco do Compose (`POSTGRES_PASSWORD` é obrigatória, sem padrão) | `docker-compose.yml` |
 | `POSTGRES_PORTA` | porta do host do PostgreSQL (padrão 54329, para não colidir com um PostgreSQL local) | `docker-compose.yml` |
-| `DATABASE_URL` | URL de conexão; deve refletir as quatro variáveis acima | API, `db:migrate`, E2E |
+| `DATABASE_URL` | URL do papel de aplicação `corteo_app` (sem BYPASSRLS); host, porta e banco refletem as variáveis acima | API, E2E |
+| `DATABASE_ADMIN_URL` | URL do papel administrativo `corteo_admin` (BYPASSRLS); nunca usada pela API | `db:papeis` (lê a senha), `db:migrate`, CLI `barbearia:criar` |
 | `PORT` | porta da API (padrão 3000) | API |
 | `WEB_ORIGEM` | única origem liberada no CORS (sem ela, nenhum cabeçalho CORS) | API |
 | `NEXT_PUBLIC_API_URL` | URL da API embutida no build da web (padrão `http://localhost:3000`) | web |
+
+Os usuários das duas URLs são fixos (`corteo_app` e `corteo_admin`); as senhas são escolhidas por você no `.env` e `pnpm db:papeis` as aplica aos papéis (`POSTGRES_*` é o superusuário, usado só pelo Compose e por esse script; `POSTGRES_HOST` opcional, padrão `127.0.0.1`). **Ordem:** `pnpm db:up` → `pnpm db:papeis` → `pnpm db:migrate`. Um `.env` criado antes da spec 0002 (só `DATABASE_URL` do superusuário) precisa ser refeito a partir de `.env.example`; o script não lê nem sobrescreve o `.env` por você. Em volume antigo, `db:papeis` transfere o schema `drizzle` ao papel administrativo, sem apagar o volume.
+
+**Script `barbearia:criar`** (`apps/api`, spec 0002): `pnpm --filter @corteo/api run barbearia:criar --nome <nome> --fuso <IANA> [--codigo <código>]`. O script compila com `tsc -p tsconfig.build.json` e roda `dist/cli/criar-barbearia.js` com `--env-file-if-exists=../../.env`; exige `DATABASE_ADMIN_URL`. Só a CLI escreve em `barbearia`.
 
 O Compose publica o banco só em `127.0.0.1` e usa o volume nomeado `corteo_pgdata`. No CI, os mesmos nomes vêm do `env` do workflow, com valores fictícios.
 
@@ -86,6 +91,8 @@ Nenhum custo previsto (só planos gratuitos). Contas de desenvolvedor das lojas,
 | Pipeline de CI (`gate` e `complementar`) | premissa não confirmada (ADR 0016) | spec 0001 | merge | Bruno Lucildo |
 | Release e rollback | A DEFINIR | R7A1 | operação | Bruno Lucildo |
 | Lista de variáveis de ambiente (`.env.example`) e Compose com PostgreSQL 18 | premissa não confirmada (ADR 0016 e 0019) | spec 0001 | onboarding | Bruno Lucildo |
+| `DATABASE_URL` (papel de aplicação) e `DATABASE_ADMIN_URL` (administrativo), `db:papeis` no CI e na demonstração | premissa não confirmada (ADR 0020) | spec 0002 | operação | Bruno Lucildo |
+| Hospedagem permite papel com `BYPASSRLS` | A DEFINIR (pendência não bloqueante do ADR 0020) | spec 0002 | hospedagem | Bruno Lucildo |
 | Segredos por ambiente (demonstração) | A DEFINIR | R5B | segurança | Bruno Lucildo |
 | Backup | A DEFINIR | contexto §7 | continuidade | Bruno Lucildo |
 | Distribuição do app | A DEFINIR | R2 | Fase 4 | Bruno Lucildo |

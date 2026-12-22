@@ -2,7 +2,7 @@
 
 > **Público:** agentes de código e pessoas que vão atuar no projeto.
 > **Fonte de verdade:** este arquivo (alvo); depois, o schema em `apps/api`.
-> **Status:** alvo (projeto novo: nada implementado)
+> **Status:** alvo; núcleo de barbearia e isolamento por tenant implementados (spec 0002)
 > **Última revisão aprovada por:** Bruno Lucildo em 2026-12-22
 
 ## 1. Princípios aprovados
@@ -14,7 +14,7 @@
 - Histórico financeiro, de assinaturas e de consumo **não é apagado** (`BUSINESS.md` 6.3). Pedido de exclusão do titular **anonimiza** dados pessoais e mantém registros (ADR 0014).
 - Conflito de agenda impedido por **restrição de exclusão** por profissional (ADR 0009).
 - Tabelas e colunas em **português sem acento** e `snake_case`; `tenant_id` mantém o nome já documentado (decidido em 2026-12-22).
-- A barbearia da requisição chega ao banco por **configuração local à transação**, lida pelas políticas RLS; dois papéis de banco: **aplicação** (sem `BYPASSRLS`) e **administrativo** (migrations e jobs). Detalhe e ADR na spec 0002 (decidido em 2026-12-22).
+- A barbearia da requisição chega ao banco por **configuração local à transação**, lida pelas políticas RLS; dois papéis de banco: **aplicação** (sem `BYPASSRLS`) e **administrativo** (migrations e jobs). Detalhe no ADR 0020 (`proposto`) e na seção 6 (decidido em 2026-12-22).
 
 ## 2. Entidades candidatas
 
@@ -23,7 +23,7 @@
 | Módulo | Entidades candidatas |
 | --- | --- |
 | `identidade-acesso` | usuário (conta global), vínculo com barbearia e papel, sessão, redefinição de senha, consentimento, registro de auditoria |
-| Núcleo | barbearia (tenant), com fuso, código ou link de entrada e identidade visual (logo e cores) |
+| Núcleo | barbearia (tenant), com fuso, código ou link de entrada e identidade visual (logo e cores); **implementado** nome, código, fuso e estado (seção 6), sem identidade visual ainda |
 | `clientes` | cliente (por barbearia) |
 | `profissionais` | profissional, jornada, intervalo, folga/férias/ausência, bloqueio, serviços executados, percentual de comissão |
 | `servicos` | serviço, categoria, exceção de percentual de comissão por serviço |
@@ -53,8 +53,43 @@
 > **Decidido (2026-12-22):** dinheiro em **inteiro de centavos**, BRL.
 > ⚠ A DEFINIR: regra de arredondamento (comissão e rateio) — impacto: cálculos de comissão e cobrança — dono: Bruno Lucildo (decidir na spec da Fase 3)
 > ⚠ A DEFINIR: índices críticos e volumes esperados — impacto: desempenho da busca de disponibilidade — dono: Bruno Lucildo
-> ⚠ A DEFINIR: quem aplica as migrations e como (local e demonstração) — impacto: operação — dono: Bruno Lucildo
+> **Parcialmente decidido:** local e CI aplicam as migrations por `pnpm db:migrate` com o papel administrativo (ADR 0019 e 0020).
+> ⚠ A DEFINIR: aplicação das migrations e provisionamento dos papéis na demonstração — impacto: operação — dono: Bruno Lucildo
 > ⚠ A DEFINIR: estratégia de backup e restauração (depende da hospedagem) — impacto: continuidade — dono: Bruno Lucildo
+
+## 6. Barbearia, isolamento por tenant e papéis de banco (spec 0002, implementado)
+
+Premissas não confirmadas até a aceitação do ADR 0020. Código em `apps/api` (esquema em `src/infrastructure/esquema/`, migrations em `drizzle/`).
+
+### 6.1 Tabela `barbearia` (núcleo, fora da RLS)
+
+`id` (uuid), `nome` (não vazio), `codigo_entrada` (`varchar(8)`, único, `CHECK` de formato: dígitos 2-9 e letras A-Z sem I, L e O), `fuso_horario` (IANA, validado no domínio), `ativa`, `criada_em` e `atualizada_em` (UTC). Sem dado pessoal. Barbearia não é apagada (só `ativa = false`). O papel da aplicação só tem `SELECT`; a escrita é da CLI `barbearia:criar` (papel administrativo). A consulta por código (contrato interno de R8) devolve `{ id, nome, fusoHorario }` só para barbearia ativa; inativa e inexistente são indistinguíveis.
+
+### 6.2 Convenção das tabelas de negócio
+
+- `tenant_id uuid not null references barbearia(id)` e índice em `tenant_id`, pelo helper Drizzle `colunaTenantId()` e `indicePorTenant(nomeTabela, coluna)` (`src/infrastructure/esquema/tenant.ts`).
+- RLS habilitada e forçada, com a política `isolamento_por_barbearia` (`FOR ALL TO corteo_app`, `USING` e `WITH CHECK` por `tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid`): sem barbearia definida, zero linhas.
+- **Como usar:** na migration da tabela (SQL escrito à mão após o `CREATE TABLE`), chame `SELECT habilitar_isolamento_por_barbearia('nome_da_tabela');`. A função valida a coluna, aplica `ENABLE` e `FORCE`, cria a política e concede `SELECT, INSERT, UPDATE, DELETE` a `corteo_app` (nunca `TRUNCATE`, `REFERENCES` nem `TRIGGER`). Rodar como `corteo_admin` (dono da tabela). Reversão: `apps/api/drizzle/REVERSAO.md`.
+- O teste de catálogo (`apps/api/test/verificar-catalogo.ts`) falha se uma tabela de `public` com `tenant_id` não tiver `ENABLE`, `FORCE` e política, ou se uma tabela sem `tenant_id` não estiver na lista explícita `TABELAS_SEM_TENANT` (hoje só `barbearia`).
+
+### 6.3 Papéis de banco
+
+| Papel | Atributos | Uso |
+| --- | --- | --- |
+| `corteo_app` | `LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEROLE NOCREATEDB NOREPLICATION`; só DML | API e E2E (`DATABASE_URL`), sempre pelo `ExecutorTransacional` |
+| `corteo_admin` | `LOGIN NOSUPERUSER BYPASSRLS`; `CONNECT`, `CREATE` no banco; `USAGE`, `CREATE` em `public` | migrations e CLI (`DATABASE_ADMIN_URL`); nunca na API |
+| superusuário `POSTGRES_*` | do contêiner | só Compose e `pnpm db:papeis` |
+
+Os papéis são criados por `pnpm db:papeis`, não por migration. Ordem: `pnpm db:up` → `pnpm db:papeis` → `pnpm db:migrate`.
+
+### 6.4 Regras para as tabelas de negócio (specs 0003 a 0009)
+
+1. **FK não respeita a RLS** (a verificação da chave estrangeira ignora as políticas): entre tabelas de negócio, use **FK composta** `(tenant_id, id)`, com `UNIQUE (tenant_id, id)` na tabela referenciada, para impedir referência a linha de outra barbearia.
+2. **Unicidade inclui `tenant_id`** (ex.: `UNIQUE (tenant_id, campo)`); uma unicidade global vazaria a existência de valores de outras barbearias.
+3. **Views** com `security_invoker = true`, para que a RLS valha para quem consulta; view sem isso roda com o dono e ignora a política.
+4. **A RLS não protege contra SQL injection:** a injeção roda com o tenant da transação e pode ler e alterar dados dele. Use sempre parâmetros; identificadores dinâmicos só por `sql.identifier` e nunca de entrada externa.
+5. A RLS também não protege contra o papel administrativo (`BYPASSRLS`): jobs e CLI que o usem devem filtrar por `tenant_id` explicitamente.
+6. Todo acesso da aplicação passa por `ExecutorTransacional` (`comBarbearia` ou `semBarbearia`); a transação define o tenant, nada fica em sessão.
 
 ## Decisões e premissas
 
@@ -73,3 +108,6 @@
 | Arredondamento do dinheiro | A DEFINIR | R2 | financeiro | Bruno Lucildo |
 | Índices e volumes | A DEFINIR | — | desempenho | Bruno Lucildo |
 | Backup | A DEFINIR | contexto §7 | continuidade | Bruno Lucildo |
+| Tabela `barbearia` fora da RLS, código de 8 caracteres sem ambíguos, só `SELECT` para a aplicação | premissa não confirmada (ADR 0020) | spec 0002 | núcleo | Bruno Lucildo |
+| Configuração `app.tenant_id`, papéis `corteo_app` e `corteo_admin`, função `habilitar_isolamento_por_barbearia` | premissa não confirmada (ADR 0020) | spec 0002 | RLS e migrations | Bruno Lucildo |
+| Hospedagem permite papel com `BYPASSRLS` | A DEFINIR (pendência não bloqueante do ADR 0020) | spec 0002 | operação | Bruno Lucildo |
