@@ -1,6 +1,6 @@
 # Plano — Recuperação de senha por e-mail
 
-- **Status:** rascunho
+- **Status:** em implementação
 - **Slug:** identidade-recuperacao-senha
 - **Spec:** `.specs/0004-identidade-recuperacao-senha.md`
 - **Data:** 2026-12-22
@@ -65,16 +65,24 @@ Qualquer pessoa, sem autenticação e sem barbearia. Rotas públicas sob limite 
 6. Telas web "esqueci minha senha" e "definir nova senha" e consumo do cliente gerado.
 7. Testes de integração e E2E; atualizar `INTEGRATIONS.md`, `SECURITY.md`, `API.md`.
 
+## Ajustes do Advisor (Opus, 2026-12-22) — contrato de implementação
+**Reconciliação.** (1) Estrutura real: arquivos planos em `apps/api/src/modules/identidade-acesso/{domain,application,infrastructure,presentation}`; porta `EnviadorEmail` em `application/portas.ts`; também tocar `packages/cliente-api/src/index.ts`, `infrastructure/esquema/*`, `drizzle/0007_*` e `REVERSAO.md`, `test/verificar-catalogo.ts` (`TABELAS_SEM_TENANT`), `test/repositorios-memoria.ts`, `shared/configuracao.ts`, `main.ts`, `playwright.config.ts`, `.gitignore`, `next.config.ts`.
+**Dados e transações.** (3) Migration `0007`: tabela global `redefinicao_senha` (`id`, `conta_id` FK+índice, `token_hash` único com CHECK SHA-256 hex, `criada_em`, `expira_em`, `usado_em`, `invalidada_em`; índice único parcial em `conta_id` onde `usado_em` e `invalidada_em` são nulos); `REVOKE ALL FROM PUBLIC`; `corteo_app`: `SELECT, INSERT, UPDATE (usado_em, invalidada_em)`; **`GRANT UPDATE (senha_hash) ON conta TO corteo_app`** (reversão no REVERSAO.md); teste: a aplicação altera `senha_hash` mas não `email` nem `nome`. (4) Redefinição atômica em um método de repositório numa única `semBarbearia`: achar conta pelo hash do token → travar `conta` (`FOR NO KEY UPDATE`) → consumir o token por `UPDATE` condicional (não usado, não invalidado, não expirado) → gravar `senha_hash` → encerrar TODAS as sessões ativas; token recusado **retorna** resultado e o erro HTTP sai após o COMMIT. (5) Novo pedido também trava `conta` primeiro, invalida tokens anteriores e insere o novo (sem deadlock, sem dois tokens válidos). (6) Corrida com login: `sessoes.abrir` recebe o `senhaHash` verificado, trava `conta` com `FOR SHARE` e só insere se o hash não mudou; senão 401 neutro; teste de integração determinístico. (7) Argon2 fora da transação: formato do token → leitura barata de validade → política de senha → `hash.gerar` → transação; senha fora da política não consome o token; token inválido não custa Argon2.
+**Segurança.** (8) Resposta neutra por construção: o pedido só valida formato, reserva limites e responde `202` fixo; busca da conta, token e envio rodam **depois da resposta**, em processo, com erro sempre capturado; expor espera para testes e drenar tarefas no desligamento (`enableShutdownHooks`); risco aceito: queda do processo perde o envio; não usar pg-boss; teste com adaptador lento e razão entre medianas ≤ 1,5. (9) Limites no `LimiteRequisicoes` existente, sem mudar a porta: por conta `[e-mail normalizado]` sem IP, 3 por 1 h (janela e bloqueio 1 h); por origem `[IP]` 10/h (premissa não confirmada, reversível); reservar origem antes da conta e ambas antes de saber se a conta existe; 429 idêntico. Registrar: terceiro pode esgotar a cota da vítima. (10) Após redefinir, `zerar(REGRA_LIMITE_LOGIN, [email, origem])` e teste. (11) Link com **fragmento** `/redefinir-senha#token=…` (não `?token=`); a página lê o token uma vez, guarda em memória e limpa com `history.replaceState` (cuidado com StrictMode em dev); `Referrer-Policy: no-referrer` na rota; token só no corpo do `POST`; base do link sempre de `WEB_ORIGEM`, nunca de `Host`/`Origin`, validada no boot. (12) Logs: falha de envio registra só evento, tipo do erro e `correlationId`; nunca mensagem ou corpo do Resend; estender o teste de vazamento ao trabalho em segundo plano.
+**Contratos.** (13) `POST /v1/autenticacao/redefinicao-senha` → 202/400/429/503 e `POST /v1/autenticacao/redefinicao-senha/confirmar` → 204/400/503, ambas `@Publica()` e `no-store`; token inválido, expirado ou usado: mesmo 400 com `erros: [{campo:"token",...}]` (não 401).
+**E-mail e config.** (14) Captura **em arquivo** num diretório configurado e ignorado pelo Git (a API do Playwright roda em outro processo); o E2E lê o arquivo filtrando pelo destinatário único; sem rota HTTP de teste. (15) `EMAIL_ADAPTADOR=captura|resend`: ausente/inválido → não sobe; `captura` com `NODE_ENV=production` → não sobe; `resend` exige chave e remetente; validar em `main.ts` (não no `AppModule`); definir no `env` das duas APIs do `playwright.config.ts` e no `.env.example` (avisar que o `.env` local precisa da variável; o `.env` local é ignorado pelo Git e foi criado por agente: pode atualizá-lo). (16) Resend por `fetch` nativo com `AbortSignal.timeout`, uma tentativa, sem SDK; conferir endpoint e payload na documentação oficial ao implementar; limites/domínio "a conferir"; relatar que o envio real **não foi testado**.
+**Fatias.** Ver tabela. **E2E** (18): API — fluxo completo, reuso, primeiro token após o segundo pedido, sessão antiga recusada, e-mail inexistente com resposta igual e sem captura, 4º pedido 429 com `Retry-After`; Web — link em "Entrar", solicitar, abrir o link, redefinir e logar, link inválido com "pedir novo link", senha fraca, URL sem token após abrir; expiração na integração com `RelogioFixo`. **ADR** (19): `0024` `proposto` (porta de e-mail e adaptadores, HTTP direto, captura em arquivo, envio após a resposta, token em fragmento, limites, grant em `conta.senha_hash`; complementa o item 6 do 0021). (20) Atualizar `DATA.md` §7, `COMPLIANCE.md`, `TESTING.md`, `ARCHITECTURE.md`, índice de ADRs, `SECURITY`, `API`, `INTEGRATIONS`. **Premissas não confirmadas:** limite por origem 10/h; sem `DELETE` em `redefinicao_senha` (retenção A DEFINIR); texto do e-mail provisório.
+
 ## Fatias de implementação
 | # | Fatia | Requisitos | Testes | Status |
 | - | ----- | ---------- | ------ | ------ |
-| 1 | Caminho mais fino: solicitar → mensagem capturada com link → redefinir → login com a nova senha (API) | R1, R2, R3, R6 | Unitário do token; integração: fluxo com captura; E2E API (Playwright): redefine e loga | pendente |
-| 2 | Uso único, expiração (relógio injetável) e invalidação por novo pedido | R2, R4 | Unitário/integração: usado, expirado, primeiro token após segundo pedido recusados | pendente |
-| 3 | Encerramento das sessões e política de senha | R3 | Integração: refresh de sessão antiga recusado após a troca; senha fora da política → erro por campo | pendente |
-| 4 | Resposta neutra e tempo equivalente | R1 | Integração: corpo/status idênticos com conta existente e inexistente; teste de tolerância da 0003 | pendente |
-| 5 | Limite 3/hora por conta e por origem | R5 | Integração com relógio injetável; E2E API: 4º pedido → `problem+json` | pendente |
-| 6 | Logs sem PII e adaptador Resend (sem rede nos testes) | R7, R6 | Varredura de logs (sem e-mail, token, corpo); teste do adaptador Resend com cliente HTTP substituído | pendente |
-| 7 | Telas web | R8 | E2E Playwright web: solicitar, abrir link capturado, definir senha, logar; estados de erro | pendente |
+| 1 | Migration, grants, captura em arquivo, configuração e fluxo completo pela API (uso único, política, sessões encerradas, resposta antes do envio) | R1, R2, R3, R6 | Unitário, app, integração, E2E API | pendente |
+| 2 | Expiração, novo pedido e concorrência (dois pedidos, dois usos, login × redefinição) | R2, R3, R4 | Integração | pendente |
+| 3 | Neutralidade e tempo | R1 | Integração (mediana), E2E API | pendente |
+| 4 | Limites e desbloqueio do login | R5 | Integração, E2E API | pendente |
+| 5 | Adaptador Resend e logs | R6, R7 | Unitário (HTTP simulado), teste de vazamento | pendente |
+| 6 | Web | R8 | E2E web | pendente |
+| 7 | Documentação e ADR 0024 | — | Revisão | pendente |
 
 ## Arquivos previstos
 - `apps/api/src/modules/identidade-acesso/{domain,application,infrastructure,presentation}/redefinicao-senha/` — caso de uso, porta, adaptadores
@@ -104,8 +112,8 @@ Qualquer pessoa, sem autenticação e sem barbearia. Rotas públicas sob limite 
 ## Perguntas abertas
 | Pergunta | Impacto | Bloqueante? | Quem decide |
 | -------- | ------- | ----------- | ----------- |
-| Validação do plano pelo Advisor e "pronto para implementar" | libera código | Sim (sair de rascunho) | Responsável/Advisor |
-| Gate de QA.md com comando A DEFINIR até a 0001 | gates | Sim até a 0001 concluir | Bruno Lucildo |
+| Validação do plano pelo Advisor e "pronto para implementar" | libera código | Resolvida pelo parecer do Advisor | Responsável/Advisor |
+| Gate de QA.md com comando A DEFINIR até a 0001 | gates | Resolvida (gates existem desde a 0001) | Bruno Lucildo |
 | Remetente, domínio de envio e condições do plano gratuito do Resend | envio real | Não (produção fica para a infraestrutura) | Bruno Lucildo |
 | Ferramenta de captura local de e-mail | ambiente | Não (adaptador interno) | Bruno Lucildo |
 | Texto do e-mail (pt-BR, provisório) | comunicação | Não | Bruno Lucildo |
