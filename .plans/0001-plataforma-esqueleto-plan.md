@@ -1,6 +1,6 @@
 # Plano — Esqueleto da plataforma
 
-- **Status:** rascunho
+- **Status:** em implementação
 - **Slug:** plataforma-esqueleto
 - **Spec:** `.specs/0001-plataforma-esqueleto.md`
 - **Data:** 2026-12-22
@@ -52,12 +52,12 @@ Sem entidade de negócio. Uma migration inicial (extensões ou tabela técnica m
 ## Decisões e premissas
 - Decisão (breakdown): `/v1`, `problem+json`, tabelas em português sem acento e `snake_case`, GitHub Actions, gates de merge = lint, tipos, build, E2E.
 - Decisão: a rota de saúde fica fora dos 9 módulos (spec §7.2); local previsto `apps/api/src/saude/` (premissa reversível, registrar no ADR).
-- Premissa (reversível): runner de testes Vitest (a spec admite "ou equivalente"), lint/format ESLint + Prettier, verificação de dependências com dependency-cruiser, cliente OpenAPI gerado em `packages/cliente-api`. Nenhuma versão é gravada sem confirmação do responsável; **cada escolha vira ADR proposto e só vira `aceito` com decisão explícita**.
+- Premissa (reversível): runner de testes Vitest (a spec admite "ou equivalente"), lint/format ESLint + Prettier, verificação de dependências com dependency-cruiser, cliente OpenAPI gerado em `packages/cliente-api`. **Cada escolha vira ADR `proposto` e só vira `aceito` com decisão explícita do responsável** (premissa não confirmada, listada no PR).
 - Premissa: relógio injetável (porta `Relogio` no `domain`/shared) criado aqui, pois `TESTING.md` §4 o remete à spec do esqueleto.
 - ADRs a escrever: (a) ferramentas de toolchain (runner, lint/format, OpenAPI client, verificação de dependências, logger) com versões; (b) formato de erro e correlação; (c) organização do monorepo e nomes de `packages/*`; (d) estratégia de migrations (quem aplica, como) e de subida do contêiner nos testes.
 
 ## Abordagem
-1. Confirmar com o responsável versões de Node.js, pnpm e Docker e as ferramentas da premissa acima; gravar em ADR.
+1. Registrar as ferramentas e versões como **premissa não confirmada** (Node 24.20.0, pnpm 12.18.0, Docker 29.10.1 da máquina; Vitest, ESLint, Prettier, dependency-cruiser, logger, gerador OpenAPI, biblioteca de contêiner de teste, driver e versão do PostgreSQL), cada uma em ADR `proposto`, listadas no PR em "Escolhas aguardando sua confirmação". Motivo: a spec as marca como não bloqueantes e reversíveis; a ordem do responsável é só parar em bloqueio.
 2. Criar `package.json` raiz, `pnpm-workspace.yaml`, `tsconfig` base e scripts de raiz (nomes finais registrados em QA.md).
 3. Criar `apps/api` (NestJS) com `modules/` vazio, filtro global de exceções `problem+json`, logger JSON com correlação e rota `GET /v1/saude`.
 4. Configurar Drizzle, `docker-compose.yml`, `.env.example`, primeira migration e comando de aplicação.
@@ -66,20 +66,24 @@ Sem entidade de negócio. Uma migration inicial (extensões ou tabela técnica m
 7. Atualizar `QA.md` (comandos reais dos gates), `DEVELOPMENT.md`, `ARCHITECTURE.md` (versões, ferramenta de dependências) e `API.md`.
 
 ## Fatias de implementação
+Reconciliado com o parecer do Advisor (Opus, 2026-12-22): ordem corrigida (toolchain de teste na 1; Playwright na 4).
+
 | # | Fatia | Requisitos | Testes | Status |
 | - | ----- | ---------- | ------ | ------ |
-| 1 | Caminho mais fino: monorepo + API NestJS com `/v1/saude` sem banco + script de lint e de tipos locais | R1, R2 (parcial), R7 (parcial) | Unitário do verificador de saúde; integração HTTP da rota; gates de lint e tipos (comando A DEFINIR nesta fatia) | pendente |
-| 2 | Erro `problem+json`, logs JSON com correlação e teste de ausência de dado proibido | R6 | Unitário do filtro; integração: rota inexistente → formato; teste que inspeciona o log capturado (sem e-mail/token) | pendente |
-| 3 | Docker Compose, Drizzle, migration, saúde consulta o banco (200/503), `.env.example` | R2, R3, R10 (integração) | Integração com PostgreSQL real em contêiner: 200 com banco, 503 com banco parado | pendente |
-| 4 | OpenAPI gerado, cliente tipado em `packages/*`, web com página de saúde, carregando, erro e "Tentar novamente" | R4, R5 | Verificação de compilação quebrando ao mudar o contrato; E2E Playwright web (ok e erro com API fora) | pendente |
-| 5 | Playwright da API e da web, scripts de teste/E2E/build completos | R7, R10 | E2E Playwright: `GET /v1/saude` e página inicial; script retorna código ≠ 0 em falha | pendente |
-| 6 | Husky + lint-staged e CI no GitHub Actions com os gates de merge | R8, R9 | Manual: commit com erro de lint bloqueado; PR de teste com 4 gates executados | pendente |
-| 7 | Documentação e ADRs | R11 | Revisão: seguir `DEVELOPMENT.md` num clone limpo e rodar os gates | pendente |
+| 1 | Monorepo (`packageManager`, `engines`, `.gitattributes` LF, scripts de build de dependências permitidos), toolchain (Vitest com metadados de decorators, ESLint, Prettier, tsc) com scripts de lint, formatação, tipos, build e teste unitário; API NestJS com `GET /v1/saude` **sem banco** (não afirma banco ok) | R1, R2 (parcial), R7 (parcial) | Unitário do verificador de saúde; integração HTTP da rota; scripts rodando | pendente |
+| 2 | `problem+json` (inclui 503 com `componentes`), logs JSON com correlação (id validado ou gerado; só caminho, sem query string), teste de vazamento com valores-sentinela fictícios em query, cabeçalho e corpo | R6 | Unitário do filtro; integração: rota inexistente; log capturado sem sentinelas | pendente |
+| 3 | Docker Compose (healthcheck, porta configurável), Drizzle, migration SQL customizada (`CREATE EXTENSION IF NOT EXISTS btree_gist`, sem tabela; reversão manual documentada), `.env.example`, saúde consulta o banco | R2, R3, R10 (integração) | Integração com PostgreSQL real em contêiner: 200; 503 com contêiner próprio do teste; migration aplicada e reaplicada | pendente |
+| 4 | OpenAPI (200 e 503) gerado sem banco, cliente tipado em `packages/cliente-api` **não versionado** (gerado antes de tipos e build), web Next.js com página de saúde (carregando, erro API fora, erro banco fora, tentar novamente, pt-BR, temas), Playwright configurado com E2E da web | R4, R5 | Compilação da web quebra ao mudar o contrato; E2E web | pendente |
+| 5 | E2E Playwright da API, scripts agregados (teste, E2E, build), dependency-cruiser com regras de ARCHITECTURE §5.2 **fora do gate de merge** (violação temporária prova a regra) | R7, R10 | E2E API; scripts com código ≠ 0 em falha | pendente |
+| 6 | Husky + lint-staged e CI GitHub Actions (`pull_request` sem filtro de base, permissões mínimas, navegadores Playwright, migrations antes do E2E) | R8, R9 | Manual: commit com lint quebrado bloqueado; CI do PR | pendente |
+| 7 | Documentação (`QA.md`, `DEVELOPMENT.md`, `TESTING.md`, `OBSERVABILITY.md`, `INFRASTRUCTURE.md`, `ARCHITECTURE.md`, `API.md`, `AGENTS.md` §1/§3/§7) e ADRs; porta `Relogio` definida no ADR/`TESTING.md` e implementada na 0003 | R11 | Clone limpo com lockfile congelado seguindo `DEVELOPMENT.md` | pendente |
+
+Pastas técnicas em inglês (`infrastructure`, `shared`). Docs de comandos atualizados a cada fatia que cria comando. Não iniciar a 0002 com o CI vermelho. Alteração de proteção de branch é do responsável. Se o Docker não subir, é pendência bloqueante (fatia 3).
 
 ## Arquivos previstos
 - `package.json`, `pnpm-workspace.yaml`, `tsconfig.base.json`, configs de lint/format, `.env.example`, `docker-compose.yml`, `.github/workflows/ci.yml`, `.husky/`
-- `apps/api/src/{main.ts,app.module.ts,saude/,compartilhado/}` — API, filtro de erro, logger
-- `apps/api/drizzle/` e `apps/api/src/infraestrutura-banco/` — migrations e cliente Drizzle (nomes finais no ADR)
+- `apps/api/src/{main.ts,app.module.ts,saude/,shared/}` — API, filtro de erro, logger
+- `apps/api/drizzle/` e `apps/api/src/infrastructure/` — migrations e cliente Drizzle (nomes finais no ADR)
 - `apps/web/` — Next.js mínima; `packages/cliente-api/` — cliente gerado (nome provisório)
 - `e2e/` ou `apps/*/e2e` — Playwright (local final no ADR)
 - `.docs/QA.md`, `.docs/DEVELOPMENT.md`, `.docs/ARCHITECTURE.md`, `.docs/API.md`, `.adrs/0016-*` em diante
@@ -91,7 +95,7 @@ Sem entidade de negócio. Uma migration inicial (extensões ou tabela técnica m
 - Manual: seguir `DEVELOPMENT.md` do zero; parar o banco e ver o erro na web; commit com lint quebrado.
 
 ## Riscos e rollback
-- Risco: escolher ferramenta por palpite → ADR confirmado antes de gravar. Risco: esqueleto grande → web com uma única página, sem módulo de negócio.
+- Risco: escolher ferramenta por palpite → ADR `proposto` e listado no PR para confirmação. Risco: esqueleto grande → web com uma única página, sem módulo de negócio.
 - Risco: minutos/limites do GitHub Actions gratuito desconhecidos → conferir antes de depender; gate local equivalente continua válido.
 - Risco: unitário/integração fora do gate (risco já registrado em `QA.md`).
 - Reverter: tudo é código novo; reverter o PR restaura o repositório só com docs. Migration inicial reversível (down documentado).
