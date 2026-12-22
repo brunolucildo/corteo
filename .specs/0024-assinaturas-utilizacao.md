@@ -122,7 +122,7 @@ Decisões compartilhadas: eventos por tabela e job; auditoria; fuso da barbearia
 | Premissa: Cliente ausente consome o crédito | regra | Não | Bruno Lucildo |
 | Premissa: agendamento remarcado pelo administrador mantém o crédito já reservado | regra | Não | Bruno Lucildo |
 | Premissa: serviço ilimitado no plano não mantém saldo, só registra o uso no extrato | modelo | Não | Bruno Lucildo |
-| Pergunta (sugestão: o ciclo da data do atendimento): agendamento feito até 7 dias antes pode cair no ciclo seguinte; o crédito reservado sai do saldo do ciclo da data de criação ou do ciclo da data do atendimento, e o que acontece com reservas pendentes quando o ciclo vira | saldo, expiração e acúmulo (R1, R2, R8) | **Sim, para R2 e R8** (duas interpretações com impactos diferentes, `RULES.md` §8) | Bruno Lucildo |
+| Decidido (2026-12-22): o crédito reservado sai do saldo do **ciclo da data de criação** do agendamento (crédito já pago); a reserva vale mesmo se o atendimento cair depois da virada do ciclo, e reservas pendentes na virada não são realocadas | saldo, expiração e acúmulo (R1, R2, R8) | — | Bruno Lucildo |
 | Pergunta (sugestão: recusar a edição de serviços de agendamento por plano; trocar horário ou profissional mantém a reserva): administrador edita os serviços (0014 R6) de um agendamento por plano | reserva | Não | Bruno Lucildo |
 
 ## 12. Refinamento
@@ -131,3 +131,4 @@ Decisões compartilhadas: eventos por tabela e job; auditoria; fuso da barbearia
 | --- | --- | --- |
 | 2026-12-22 | Criada em rascunho | `breakdown-specs` da Fase 3 |
 | 2026-12-22 | R1: plano vigente no ciclo; R2: reserva tudo ou nada (critério); R10: barbeiro sem acesso; risco de evento de Cliente ausente (divergência com 0019); duas perguntas novas (ciclo da reserva é bloqueante para R2 e R8) | Ambiguidade de ciclo, vários serviços sem regra, evento ausente na 0019, interação com a edição da 0014 |
+| 2026-12-22 | Pergunta bloqueante sobre o ciclo da reserva decidida: vale o ciclo da data de criação | Decisão do responsável no quiz de perguntas bloqueantes |

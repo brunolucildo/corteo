@@ -53,7 +53,7 @@ Decisões compartilhadas: dinheiro em centavos; fuso da barbearia; SSE da agenda
 | R1 | Mostra os agendamentos do dia e os próximos (próximas horas) com atalho para a agenda do dia | Must | Given agendamentos hoje, When abre, Then a contagem e a lista curta batem com a agenda |
 | R2 | Mostra atendimentos concluídos, cancelamentos e "Cliente ausente" do dia e do mês (data do atendimento, fuso da barbearia) | Must | Given um cancelamento hoje, When abre, Then a contagem de cancelamentos o inclui |
 | R3 | Mostra clientes cadastrados e profissionais ativos, com atalho para as listagens | Must | Given um profissional desativado, When abre, Then ele não entra na contagem de ativos |
-| R4 | Mostra assinaturas ativas e inadimplentes, com atalho para as listagens; "inadimplentes" usa a mesma definição e a mesma consulta da lista de inadimplentes da 0026 (clientes com cobrança Vencida) | Must | Given um cliente com cobrança Vencida, When abre, Then entra em inadimplentes e o total é o da lista da 0026; Given uma assinatura suspensa por atraso, Then o cliente dela está entre os inadimplentes |
+| R4 | Mostra assinaturas ativas e inadimplentes, com atalho para as listagens; "inadimplentes" usa a mesma definição e a mesma consulta da lista de inadimplentes da 0026 (clientes com cobrança Vencida além da tolerância) | Must | Given um cliente com cobrança Vencida além da tolerância, When abre, Then entra em inadimplentes e o total é o da lista da 0026; Given uma assinatura suspensa por atraso, Then o cliente dela está entre os inadimplentes (a suspensão por atraso só ocorre após a tolerância) |
 | R5 | Mostra faturamento mensal, receita recorrente mensal e valores pendentes de recebimento do mês atual | Must | Given pagamentos do mês, When abre, Then os valores coincidem com os da 0027 |
 | R6 | Cada indicador leva à listagem ou ao relatório correspondente já filtrado | Must | Given o indicador "vencidas", When clica, Then abre a lista de cobranças vencidas |
 | R7 | Os indicadores de agenda se atualizam ao vivo pelo fluxo SSE da agenda (herdado da 0014) | Should | Given o dashboard aberto, When um agendamento é criado, Then a contagem do dia atualiza |
@@ -114,7 +114,7 @@ Decisões compartilhadas: dinheiro em centavos; fuso da barbearia; SSE da agenda
 | Premissa: "próximos agendamentos" são os das próximas 3 horas | experiência | Não | Bruno Lucildo |
 | Premissa: o mês do dashboard é o mês corrente, sem seletor de período | escopo | Não | Bruno Lucildo |
 | Direção visual e tokens (A DEFINIR em `DESIGN.md`) | aparência | Não | Bruno Lucildo |
-| Pergunta (diverge de `BUSINESS.md` §3: Inadimplência é vencida **além da tolerância**; R4 usa toda cobrança Vencida, como a 0026; ver 0025 §11): definição de inadimplente no dashboard | R4 | Não | Bruno Lucildo |
+| Decidido (2026-12-22): inadimplente é o cliente com cobrança Vencida **além da tolerância** (`BUSINESS.md` §3); a cobrança Vencida dentro da tolerância aparece como "vencida" e não entra nas listas e totais de inadimplentes | listas, totais e dashboard | — | Bruno Lucildo |
 
 ## 12. Refinamento
 
@@ -122,3 +122,5 @@ Decisões compartilhadas: dinheiro em centavos; fuso da barbearia; SSE da agenda
 | --- | --- | --- |
 | 2026-12-22 | Criada em rascunho | `breakdown-specs` da Fase 3 |
 | 2026-12-22 | R4: critério de aceite alinhado à definição de inadimplente da 0026 (antes só "suspensa por atraso", que divergia da lista de destino); R2: base de data e vocabulário "Cliente ausente"; R7: fonte do ao vivo herdada da 0014 (a 0013 não vira dependência nova); pergunta sobre inadimplente | Contradição com a 0026 (número do dashboard divergiria da listagem), vocabulário e dependências só do mapa |
+| 2026-12-22 | Definição de inadimplente decidida (além da tolerância, como no BUSINESS.md); requisitos de lista e totais a alinhar ao ler esta decisão | Decisão do responsável no quiz de perguntas bloqueantes |
+| 2026-12-22 | R4: inadimplente = Vencida além da tolerância | Decisão do responsável no quiz de perguntas bloqueantes |

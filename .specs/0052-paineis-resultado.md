@@ -113,7 +113,7 @@ Decisões compartilhadas: dinheiro em centavos; fuso da barbearia; somente admin
 | Premissa: regime de caixa (por data de lançamento) e comissão pelo mês da estimativa ou do fechamento | cálculo | Não | Bruno Lucildo |
 | Premissa: o custo de produtos vendidos não entra (só a receita da venda e as despesas lançadas) | cálculo | Não | Bruno Lucildo |
 | Premissa: o resultado de "todas as unidades" é a soma, sem rateio de despesas gerais | cálculo | Não | Bruno Lucildo |
-| **Pergunta (bloqueante para R1 e R4):** as comissões são mensais (estimativa ou fechamento por barbeiro, 0030), então como entram num período que não é de meses inteiros e como se atribuem a uma unidade (o rateio das mensalidades é um único pool da barbearia, e o barbeiro pode ter sido transferido). Sugestão: período em meses inteiros neste painel e comissão da unidade = soma dos barbeiros da unidade no mês (histórico da 0043 R4); "todas" soma tudo | cálculo | Sim | Bruno Lucildo |
+| Decidido (2026-12-22): o painel usa **períodos de meses inteiros**; a comissão da unidade é a soma dos barbeiros da unidade no mês (histórico da 0043 R4); "todas" soma tudo | cálculo | — | Bruno Lucildo |
 | Pergunta: como os lançamentos manuais do caixa (origem manual, 0045) entram nas receitas e nas despesas, já que a abertura da receita tem só três origens. Sugestão: linha "outras entradas" e "outras saídas" no resultado | R2 e soma das partes | Não | Bruno Lucildo |
 | Premissa: os ajustes do caixa entram líquidos na origem do lançamento ajustado | cálculo | Não | Bruno Lucildo |
 | Premissa: se o administrador lançar o pagamento de comissão como despesa (0047), ela entra duas vezes (comissão e despesa); a tela rotula a base e não deduplica | cálculo | Não | Bruno Lucildo |
@@ -124,3 +124,4 @@ Decisões compartilhadas: dinheiro em centavos; fuso da barbearia; somente admin
 | --- | --- | --- |
 | 2026-12-22 | Criada em rascunho | `breakdown-specs` da Fase 5 |
 | 2026-12-22 | R2 e R3 (origem do lançamento e ajustes líquidos), R4 (referência à pergunta bloqueante de período e unidade das comissões), R6 (valor a receber dos itens avulsos), R9 (rótulo: receitas não são o faturamento da 0027); risco de dependências; critério; perguntas e premissas | Soma das partes não fechava com estorno; comissão mensal versus período e unidade sem regra; ligação com 0046 e 0049 não declarada |
+| 2026-12-22 | Pergunta bloqueante de R1 e R4 decidida: meses inteiros e comissão por unidade do barbeiro | Decisão do responsável no quiz de perguntas bloqueantes |

@@ -116,7 +116,7 @@ Decisões compartilhadas: dinheiro em centavos; fuso da barbearia; somente admin
 | Decidido (2026-12-22): entram séries históricas e comparativos de faturamento, MRR e atendimentos | escopo | — | Bruno Lucildo |
 | Premissa: o histórico de MRR e de assinaturas ativas começa na primeira fotografia | dados | Não | Bruno Lucildo |
 | Premissa: janela de 12 meses nas séries | experiência | Não | Bruno Lucildo |
-| **Pergunta (bloqueante para R1 e R5):** quais indicadores têm unidade. Assinaturas, cobranças e MRR são da barbearia (0043/0044), e as mensalidades entram no caixa da unidade padrão (0045), então MRR, assinaturas ativas e faturamento de mensalidades por unidade não têm atribuição natural. Sugestão: comparar unidades só em atendimentos concluídos (e valor dos atendimentos); MRR, assinaturas e faturamento de mensalidades só no total da barbearia | modelo da fotografia e do comparativo | Sim | Bruno Lucildo |
+| Decidido (2026-12-22): o comparativo entre unidades cobre **só atendimentos concluídos** (e o valor deles); MRR, assinaturas ativas e faturamento de mensalidades só no total da barbearia | modelo da fotografia e do comparativo | — | Bruno Lucildo |
 | Premissa: faturamento desta spec é o de mensalidades da 0027 (data de confirmação), diferente das receitas do painel de resultado (0052, regime de caixa); a tela rotula a diferença | cálculo | Não | Bruno Lucildo |
 | Biblioteca de gráficos para a web | UI | Não (escolhida no plano, com acessibilidade) | Bruno Lucildo |
 
@@ -126,3 +126,4 @@ Decisões compartilhadas: dinheiro em centavos; fuso da barbearia; somente admin
 | --- | --- | --- |
 | 2026-12-22 | Criada em rascunho | `breakdown-specs` da Fase 5 |
 | 2026-12-22 | R1 (instante de referência no fuso da barbearia, transação por barbearia, instante da captura; unidade condicionada à pergunta), R2 (fontes), R4 (comparativo parcial), R5 e R6; risco do job tardio; novas perguntas (indicadores por unidade, bloqueante) e premissa de rótulo; critérios | MRR e assinaturas não têm unidade no modelo (0043/0044); fotografia tardia gravaria estado errado; mês em andamento e comparativos ambíguos |
+| 2026-12-22 | Pergunta bloqueante de R1 e R5 decidida: comparativo só de atendimentos | Decisão do responsável no quiz de perguntas bloqueantes |

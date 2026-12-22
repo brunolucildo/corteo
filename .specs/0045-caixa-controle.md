@@ -119,7 +119,7 @@ Decisões compartilhadas: dinheiro em centavos; fuso da barbearia; auditoria; RL
 | Premissa: mensalidades entram no caixa da unidade padrão (sede) da barbearia | modelo | Não | Bruno Lucildo |
 | Premissa: um caixa por unidade e por dia, aberto e fechado manualmente | regra | Não | Bruno Lucildo |
 | Premissa: formas de pagamento: dinheiro, cartão de débito, cartão de crédito, Pix e outro | cadastro | Não | Bruno Lucildo |
-| **Pergunta (bloqueante para R3):** o que fazer com a entrada automática da mensalidade quando a unidade padrão não tem caixa aberto (o gateway paga a qualquer hora). Sugestão: registrar a entrada como pendente de caixa e lançá-la no próximo caixa aberto da unidade padrão, com a data de confirmação do pagamento guardada e sem perder nem duplicar | modelo e painéis (0052) | Sim | Bruno Lucildo |
+| Decidido (2026-12-22): com a unidade padrão sem caixa aberto, a entrada da mensalidade fica **pendente de caixa**, guarda a data real de confirmação do pagamento e é lançada no próximo caixa aberto da unidade padrão, sem perder nem duplicar | modelo e painéis (0052) | — | Bruno Lucildo |
 | Pergunta: o saldo e a diferença do fechamento consideram todas as formas de pagamento ou só o dinheiro físico (cartão e Pix não passam pela gaveta). Sugestão: saldo e valor contado só em dinheiro, com o extrato total por forma | R4 e R5 | Não | Bruno Lucildo |
 | Pergunta: categorias do lançamento manual (lista fixa, cadastrável ou texto) e se uma saída pode deixar o saldo negativo. Sugestão: lista fixa curta e saída permitida com aviso | R2 | Não | Bruno Lucildo |
 | Premissa: o dia do caixa é a data de abertura no fuso da barbearia; o ajuste pode corrigir lançamento de caixa já fechado | regra | Não | Bruno Lucildo |
@@ -130,3 +130,4 @@ Decisões compartilhadas: dinheiro em centavos; fuso da barbearia; auditoria; RL
 | --- | --- | --- |
 | 2026-12-22 | Criada em rascunho | `breakdown-specs` da Fase 5 |
 | 2026-12-22 | R1 (saldo inicial, unidade ativa, abertura simultânea), R2 (data, origem do lançamento, idempotência), R3 (origem; manual também; aguarda pergunta), R6 (regra do ajuste), R9 (texto livre fora de logs); linha de concorrência; critérios e perguntas (entrada com caixa fechado, forma de pagamento no fechamento, categorias) | Lacunas: mensalidade sem caixa aberto, origem necessária ao painel 0052, regra de ajuste indefinida, concorrência |
+| 2026-12-22 | Pergunta bloqueante do R3 decidida: entrada pendente até o próximo caixa aberto | Decisão do responsável no quiz de perguntas bloqueantes |

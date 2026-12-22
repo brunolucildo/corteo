@@ -129,7 +129,7 @@ Decisões compartilhadas: dinheiro em centavos; fuso da barbearia; auditoria do 
 | Premissa: o fechamento "pago" é um único marcador por mês para toda a barbearia | fechamento | Não | Bruno Lucildo |
 | Premissa: o mês de um atendimento é o da data do atendimento (a mesma que o evento da 0019 traz), no fuso da barbearia; já o mês da mensalidade é o da confirmação do pagamento | R4 e R9 | Não | Bruno Lucildo |
 | Pergunta (sugestão: só meses já encerrados podem ser fechados): o administrador pode fechar o mês corrente antes de ele terminar? | R8 | Não | Bruno Lucildo |
-| Pergunta: como é calculado o **ajuste** de atendimento **por plano** concluído após o fechamento, já que o rateio do mês fechado não pode mudar (o ajuste de avulso é a própria comissão do item) | R9 para atendimentos por plano | **Sim, só para o ajuste por plano** (duas interpretações com impactos diferentes, `RULES.md` §8) | Bruno Lucildo |
+| Decidido (2026-12-22): o ajuste de atendimento **por plano** concluído após o fechamento usa o **valor por atendimento por plano congelado no fechamento do mês original** e é lançado no mês aberto seguinte; o rateio fechado não muda | R9 para atendimentos por plano | — | Bruno Lucildo |
 
 ## 12. Refinamento
 
@@ -137,3 +137,4 @@ Decisões compartilhadas: dinheiro em centavos; fuso da barbearia; auditoria do 
 | --- | --- | --- |
 | 2026-12-22 | Criada em rascunho | `breakdown-specs` da Fase 3 |
 | 2026-12-22 | R2: critério para barbeiro sem percentual; R9: define "seu mês"; §7: leitura por contratos públicos; três linhas novas na seção 11 (mês do atendimento, fechar mês corrente, ajuste por plano) | "Mês" ambíguo, comportamento sem percentual não testável, regra de módulos de `ARCHITECTURE.md` §5.4 e lacuna no ajuste por plano |
+| 2026-12-22 | Pergunta bloqueante sobre o ajuste por plano decidida: valor por atendimento do mês original, lançado no mês seguinte | Decisão do responsável no quiz de perguntas bloqueantes |

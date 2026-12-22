@@ -53,7 +53,7 @@ Decisões compartilhadas: dinheiro em centavos; paginação; fuso da barbearia; 
 | R1 | A lista de cobranças mostra cliente, plano, valor, vencimento, estado (Pendente, Paga, Vencida, Cancelada) e data de pagamento, com paginação | Must | Given 30 cobranças, When abre a lista, Then vê a primeira página e navega |
 | R2 | Filtros por estado, período de vencimento, cliente e plano | Must | Given o filtro "Vencida" e um período, When aplica, Then só aparecem as vencidas do período |
 | R3 | Totais do filtro: valor recebido, pendente e vencido, em centavos formatados | Must | Given um filtro, When exibe, Then os totais correspondem às linhas filtradas |
-| R4 | A lista de inadimplentes mostra cliente, valor em aberto, vencimento mais antigo, dias em atraso, situação da assinatura e acesso ao histórico | Must | Given duas cobranças vencidas do mesmo cliente, When consulta, Then o valor em aberto é a soma e os dias contam do vencimento mais antigo |
+| R4 | A lista de inadimplentes mostra cliente, valor em aberto, vencimento mais antigo, dias em atraso, situação da assinatura e acesso ao histórico | Must | Given duas cobranças vencidas além da tolerância do mesmo cliente, When consulta, Then o valor em aberto é a soma e os dias contam do vencimento mais antigo; Given cobrança Vencida dentro da tolerância, Then o cliente não entra na lista |
 | R5 | O administrador registra pagamento manual de uma mensalidade pela interface, informando forma e data; a ação gera auditoria | Must | Given cobrança Vencida, When registra, Then fica Paga e sai da lista de inadimplentes |
 | R6 | O detalhe do cliente (0009) mostra o histórico de cobranças e pagamentos e a situação da assinatura | Must | Given um cliente com cobranças, When abre o detalhe, Then vê o histórico paginado |
 | R7 | O controle de vencimentos mostra as cobranças que vencem nos próximos dias, em ordem de vencimento | Should | Given cobranças futuras, When abre a visão, Then vê as próximas em ordem crescente |
@@ -114,7 +114,7 @@ Decisões compartilhadas: dinheiro em centavos; paginação; fuso da barbearia; 
 | Premissa: "valor em aberto" soma as cobranças Vencidas (as Pendentes dentro do prazo não entram) | inadimplentes | Não | Bruno Lucildo |
 | Premissa: "registro de regularização" é o próprio pagamento manual (sem tela extra) | escopo | Não | Bruno Lucildo |
 | Exportação para planilha | uso | Não (backlog) | Bruno Lucildo |
-| Pergunta (diverge de `BUSINESS.md` §3: Inadimplência é vencida **além da tolerância**; aqui a lista usa toda cobrança Vencida; sugestão: manter e destacar as além da tolerância, ver 0025 §11): definição de inadimplente | R4 | Não | Bruno Lucildo |
+| Decidido (2026-12-22): inadimplente é o cliente com cobrança Vencida **além da tolerância** (`BUSINESS.md` §3); a cobrança Vencida dentro da tolerância aparece como "vencida" e não entra nas listas e totais de inadimplentes | listas, totais e dashboard | — | Bruno Lucildo |
 
 ## 12. Refinamento
 
@@ -122,3 +122,5 @@ Decisões compartilhadas: dinheiro em centavos; paginação; fuso da barbearia; 
 | --- | --- | --- |
 | 2026-12-22 | Criada em rascunho | `breakdown-specs` da Fase 3 |
 | 2026-12-22 | §5: retry do registro manual (idempotência por chave versus 409) reconciliado; R9: fluxo SSE citado sem nova dependência; §7: consultas via contratos públicos; pergunta sobre a definição de inadimplente | Contradição interna (idempotente versus 409), regra de módulos de `ARCHITECTURE.md` §5.4 e divergência com `BUSINESS.md` |
+| 2026-12-22 | Definição de inadimplente decidida (além da tolerância, como no BUSINESS.md); requisitos de lista e totais a alinhar ao ler esta decisão | Decisão do responsável no quiz de perguntas bloqueantes |
+| 2026-12-22 | R4: lista de inadimplentes só com cobrança Vencida além da tolerância | Decisão do responsável no quiz de perguntas bloqueantes |

@@ -115,7 +115,7 @@ Decisões compartilhadas: dinheiro em centavos; fuso da barbearia; leitura sem a
 | Premissa: faturamento considera a data de confirmação do pagamento, não a de vencimento | números | Não | Bruno Lucildo |
 | Premissa: a receita por serviço e por profissional inclui os atendimentos feitos por plano, a preço de tabela | números | Não | Bruno Lucildo |
 | Premissa: MRR é calculado na data atual, sem série histórica | escopo | Não | Bruno Lucildo |
-| Pergunta (diverge de `BUSINESS.md` §3: Inadimplência é vencida **além da tolerância**; R7 usa "valor vencido" de toda cobrança Vencida; ver 0025 §11): definição de inadimplência nos relatórios | R7 | Não | Bruno Lucildo |
+| Decidido (2026-12-22): inadimplente é o cliente com cobrança Vencida **além da tolerância** (`BUSINESS.md` §3) | relatórios de inadimplência | — | Bruno Lucildo |
 
 ## 12. Refinamento
 
@@ -123,3 +123,4 @@ Decisões compartilhadas: dinheiro em centavos; fuso da barbearia; leitura sem a
 | --- | --- | --- |
 | 2026-12-22 | Criada em rascunho | `breakdown-specs` da Fase 3 |
 | 2026-12-22 | R1: inclui pagamento manual; R3: data do atendimento define o período; R5: "data de referência" trocada por "data da consulta" (alinha com a premissa); R6: data do cancelamento; R9: comparação só onde há base histórica; §7: contratos públicos; pergunta sobre inadimplência | Contradição R5 versus premissa do MRR, R9 inviável para MRR sem série, períodos ambíguos e divergência com `BUSINESS.md` |
+| 2026-12-22 | Definição de inadimplente decidida (além da tolerância) | Decisão do responsável no quiz de perguntas bloqueantes |

@@ -120,7 +120,7 @@ Decisões compartilhadas: dados pessoais fora de logs; auditoria; eventos por ta
 | Premissa: a exportação é um arquivo JSON gerado sob demanda e compartilhado pelo app, disponível por 24 horas | formato | Não | Bruno Lucildo |
 | Premissa: o aviso de que o login durante a carência não cancela o pedido sozinho | experiência | Não | Bruno Lucildo |
 | Cobranças Pendentes ou Vencidas da assinatura Ativa cancelada na execução: manter como registro financeiro (e a pessoa aparece como "Titular anonimizado" nos inadimplentes) ou cancelá-las? E o cancelamento da assinatura é imediato ou no fim do ciclo pago, como no cancelamento direto (0023)? Sugestão: cancelamento imediato e cobranças em aberto canceladas, sem apagar o histórico | regra financeira e LGPD | Não (default conservador na premissa anterior: nada é apagado) | Bruno Lucildo |
-| Exclusão da conta de barbeiro: o cadastro de profissional, a agenda futura dele e a comissão não são tratados pelo R3 a R5 (que anonimizam a conta e os cadastros de cliente). Sugestão: tratar como o R8, com 409 enquanto o profissional estiver ativo com agenda futura, até decisão | LGPD e agenda | Não (a exclusão de barbeiro fica bloqueada por 409 até decisão) | Bruno Lucildo |
+| Decidido (2026-12-22): o barbeiro não exclui a conta pelo app; a exclusão fica bloqueada com 409 e o administrador desativa o profissional | LGPD e agenda | — | Bruno Lucildo |
 | Premissa: um pedido de exportação ativo por titular; o arquivo fica acessível só ao titular autenticado por 24 horas e é apagado por job | privacidade | Não | Bruno Lucildo |
 
 ## 12. Refinamento
@@ -129,3 +129,4 @@ Decisões compartilhadas: dados pessoais fora de logs; auditoria; eventos por ta
 | --- | --- | --- |
 | 2026-12-22 | Criada em rascunho | `breakdown-specs` da Fase 4 |
 | 2026-12-22 | Estados do pedido de exclusão renomeados (Em carência, Executado, Cancelado) para não colidir com o status "Agendado" do agendamento; R1 com limite de tentativas da 0003; R2 com critério do login sem confirmação; R3 com e-mail do cliente e textos livres (0009 não tem "observações"); R9 com estados da exportação; exportação idempotente e sem retenção além de 24 horas; perguntas novas (cobranças em aberto, conta de barbeiro) | Vocabulário; Must sem critério; campo inexistente e dado pessoal esquecido; força bruta na confirmação por senha; lacunas de LGPD |
+| 2026-12-22 | Exclusão de conta de barbeiro decidida: bloqueada com 409 | Decisão do responsável no quiz de perguntas bloqueantes |

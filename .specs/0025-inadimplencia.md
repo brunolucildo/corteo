@@ -120,7 +120,7 @@ Decisões compartilhadas: eventos por tabela e job; fuso da barbearia; auditoria
 | Pergunta (sugestão: só reativa quando não restar cobrança Vencida da assinatura): pagamento de uma de várias cobranças Vencidas reativa a assinatura? | R4 | Não | Bruno Lucildo |
 | Pergunta (sugestão: "pendente" avisa quando a cobrança do ciclo é gerada, "vencimento próximo" 3 dias antes e "vencida" ao virar Vencida; o "pendente" que reaparece após o vencimento do R7 seria o próprio aviso "vencida"): quando exatamente cada aviso sai | R6 e R7 | Não | Bruno Lucildo |
 | Pergunta (sugestão: o job desta spec cancela a assinatura Pendente quando a primeira cobrança vira Vencida, conforme a premissa da 0023): quem executa o cancelamento automático da assinatura Pendente | 0023 e R3 (que só suspende Ativa) | Não | Bruno Lucildo |
-| Pergunta (diverge de `BUSINESS.md` §3, que define Inadimplência como vencida **além da tolerância**; esta spec e as 0026, 0027 e 0028 chamam de inadimplente a cobrança já Vencida): qual definição vale para listas, relatórios e dashboard | 0026, 0027 e 0028 | Não (sugestão: manter Vencida e destacar as além da tolerância) | Bruno Lucildo |
+| Decidido (2026-12-22): inadimplente é o cliente com cobrança Vencida **além da tolerância** (`BUSINESS.md` §3); a cobrança Vencida dentro da tolerância aparece como "vencida" e não entra nas listas e totais de inadimplentes | listas, totais e dashboard | — | Bruno Lucildo |
 
 ## 12. Refinamento
 
@@ -128,3 +128,4 @@ Decisões compartilhadas: eventos por tabela e job; fuso da barbearia; auditoria
 | --- | --- | --- |
 | 2026-12-22 | Criada em rascunho | `breakdown-specs` da Fase 3 |
 | 2026-12-22 | R1: momento exato do vencimento; R3: regra da fronteira da tolerância com critério extra; quatro perguntas não bloqueantes (reativação com várias Vencidas, momento dos avisos, cancelamento da Pendente, definição de inadimplente versus `BUSINESS.md`) | Bordas ambíguas, avisos sobrepostos e divergência de vocabulário com o `BUSINESS.md` |
+| 2026-12-22 | Definição de inadimplente decidida (além da tolerância, como no BUSINESS.md); requisitos de lista e totais a alinhar ao ler esta decisão | Decisão do responsável no quiz de perguntas bloqueantes |
