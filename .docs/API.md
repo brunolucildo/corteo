@@ -17,14 +17,14 @@
 
 Autenticação própria: token de acesso curto e refresh com rotação, com sessões em tabela (ADR 0006). Papel e barbearia vêm do vínculo da conta (ADR 0005).
 
-> ⚠ A DEFINIR: como a requisição informa a barbearia (cabeçalho, subdomínio, claim no token) — impacto: toda rota e a RLS — dono: Bruno Lucildo
+> **Decidido (2026-12-22):** a requisição informa a barbearia no cabeçalho `X-Barbearia`, validado contra os vínculos ativos da conta; o token identifica a conta, não a barbearia.
 
 ## 3. Itens ainda não decididos
 
-> ⚠ A DEFINIR: versionamento da API — impacto: evolução de contratos — dono: Bruno Lucildo
-> ⚠ A DEFINIR: formato de erro padrão — impacto: web, mobile e testes — dono: Bruno Lucildo
-> ⚠ A DEFINIR: paginação, filtros e ordenação — impacto: listagens — dono: Bruno Lucildo
-> ⚠ A DEFINIR: rate limit — impacto: segurança — dono: Bruno Lucildo
+> **Decidido (2026-12-22):** versionamento por prefixo `/v1`.
+> **Decidido (2026-12-22):** erro no formato `application/problem+json` (RFC 9457).
+> **Decidido em parte (2026-12-22):** paginação por página e tamanho (padrão 20, máximo 100). ⚠ A DEFINIR: filtros e ordenação — definidos na spec 0006 — dono: Bruno Lucildo
+> **Decidido em parte (2026-12-22):** login e pedidos sensíveis: 5 falhas em 15 minutos por conta e origem, com bloqueio de 15 minutos. ⚠ A DEFINIR: limites das demais rotas — dono: Bruno Lucildo
 
 ## 4. Idempotência e webhooks
 
@@ -47,7 +47,7 @@ Autenticação própria: token de acesso curto e refresh com rotação, com sess
 | REST, OpenAPI gerado, cliente tipado gerado | decidido | contexto §6 e R4c, 2026-12-22 | contratos | — |
 | Rotas em português sem acento | decidido | R7A3, 2026-12-22 | nomes | — |
 | SSE para tempo real | decidido | R5A, 2026-12-22 | agenda | — |
-| Identificação da barbearia na requisição | A DEFINIR | R4 | rotas e RLS | Bruno Lucildo |
-| Versionamento, erro, paginação, rate limit | A DEFINIR | R4c | contratos | Bruno Lucildo |
+| Identificação da barbearia na requisição: cabeçalho `X-Barbearia` | decidido | quiz da Fase 1, 2026-12-22 | rotas e RLS | — |
+| Versionamento `/v1`, erro `problem+json`, paginação por página e tamanho, rate limit de login | decidido | quiz da Fase 1, 2026-12-22 | contratos | — |
 | Autenticidade do webhook e idempotência | A DEFINIR | contexto §5.4 | financeiro | Bruno Lucildo |
 | SSE no React Native e em várias instâncias | A DEFINIR | R5A | mobile e escala | Bruno Lucildo |

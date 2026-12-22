@@ -28,7 +28,8 @@ Não há staging separado.
 - O repositório está no **GitHub**, acesso por HTTPS: `https://github.com/brunolucildo/corteo.git`, branch `main` (confirmado em 2026-12-22).
 - Os gates de merge (lint, tipos, build e E2E) devem rodar em CI (`QA.md`).
 
-> ⚠ A DEFINIR: ferramenta de CI, pipeline e quando cada gate roda — impacto: merge — dono: Bruno Lucildo
+> **Decidido (2026-12-22):** ferramenta de CI é o GitHub Actions (ver `QA.md`).
+> ⚠ A DEFINIR: desenho do pipeline e quando cada gate roda — impacto: merge — dono: Bruno Lucildo (definir na spec 0001)
 > ⚠ A DEFINIR: estratégia de release e rollback do ambiente de demonstração — impacto: operação — dono: Bruno Lucildo
 
 ## 5. Variáveis de ambiente e segredos

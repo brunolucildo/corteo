@@ -13,6 +13,8 @@
 - **Datas em UTC**; fuso configurado por barbearia; moeda BRL.
 - Histórico financeiro, de assinaturas e de consumo **não é apagado** (`BUSINESS.md` 6.3). Pedido de exclusão do titular **anonimiza** dados pessoais e mantém registros (ADR 0014).
 - Conflito de agenda impedido por **restrição de exclusão** por profissional (ADR 0009).
+- Tabelas e colunas em **português sem acento** e `snake_case`; `tenant_id` mantém o nome já documentado (decidido em 2026-12-22).
+- A barbearia da requisição chega ao banco por **configuração local à transação**, lida pelas políticas RLS; dois papéis de banco: **aplicação** (sem `BYPASSRLS`) e **administrativo** (migrations e jobs). Detalhe e ADR na spec 0002 (decidido em 2026-12-22).
 
 ## 2. Entidades candidatas
 
@@ -48,7 +50,8 @@
 
 ## 5. Lacunas
 
-> ⚠ A DEFINIR: tipo de dado monetário e regra de arredondamento — impacto: cálculos de comissão e cobrança — dono: Bruno Lucildo
+> **Decidido (2026-12-22):** dinheiro em **inteiro de centavos**, BRL.
+> ⚠ A DEFINIR: regra de arredondamento (comissão e rateio) — impacto: cálculos de comissão e cobrança — dono: Bruno Lucildo (decidir na spec da Fase 3)
 > ⚠ A DEFINIR: índices críticos e volumes esperados — impacto: desempenho da busca de disponibilidade — dono: Bruno Lucildo
 > ⚠ A DEFINIR: quem aplica as migrations e como (local e demonstração) — impacto: operação — dono: Bruno Lucildo
 > ⚠ A DEFINIR: estratégia de backup e restauração (depende da hospedagem) — impacto: continuidade — dono: Bruno Lucildo
@@ -66,6 +69,7 @@
 | Lista de entidades candidatas | premissa derivada dos requisitos | contexto inicial | specs | — |
 | Finalidade e base legal por dado | A DEFINIR | R5C | LGPD | Bruno Lucildo |
 | Retenção | A DEFINIR | R5C | LGPD | Bruno Lucildo |
-| Dinheiro (tipo e arredondamento) | A DEFINIR | R2 | financeiro | Bruno Lucildo |
+| Dinheiro: inteiro em centavos, BRL | decidido | quiz da Fase 1, 2026-12-22 | financeiro | — |
+| Arredondamento do dinheiro | A DEFINIR | R2 | financeiro | Bruno Lucildo |
 | Índices e volumes | A DEFINIR | — | desempenho | Bruno Lucildo |
 | Backup | A DEFINIR | contexto §7 | continuidade | Bruno Lucildo |

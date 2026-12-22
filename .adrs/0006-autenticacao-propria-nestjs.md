@@ -17,4 +17,4 @@ Autenticação **própria** no NestJS: token de acesso curto, **refresh com rota
 ## Consequências
 - Positivas: controle total de sessões; demonstra a competência no portfolio; sem custo de serviço.
 - Negativas: a segurança fica sob responsabilidade do projeto.
-- Impacto em código, operação e time: parâmetros (algoritmo de hash, prazos, política de senha) A DEFINIR (`SECURITY.md`).
+- Impacto em código, operação e time: parâmetros decididos pelo responsável em 2026-12-22 (detalhe em `SECURITY.md`): hash Argon2id, com custo pela recomendação da OWASP, a confirmar no plano da spec 0003; senha de no mínimo 8 caracteres com maiúscula, número e símbolo; token de acesso de 15 minutos e refresh de 30 dias com rotação; na web, refresh em cookie `httpOnly` e acesso em memória; bloqueio de 15 minutos após 5 falhas em 15 minutos. A decisão principal (autenticação própria) não mudou.

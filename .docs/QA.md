@@ -27,7 +27,7 @@ Não medido: o projeto não existe. Nenhum número de teste, cobertura ou tempo 
 
 > **Risco registrado:** sem esses testes no gate, regras de domínio, a RLS e a restrição de exclusão da agenda só são protegidas se alguém rodar a suíte. Reavaliar quando existir CI.
 
-> ⚠ A DEFINIR: ferramenta de CI (o repositório está no GitHub, mas o CI não foi escolhido) — impacto: onde os gates rodam — dono: Bruno Lucildo
+> **Decidido (2026-12-22):** o CI é o GitHub Actions; o workflow nasce na spec 0001. As condições do plano gratuito (minutos, limites) estão a conferir antes de depender dele.
 
 ## 4. Como subir o ambiente
 
@@ -93,6 +93,6 @@ Não medido: o projeto não existe. Nenhum número de teste, cobertura ou tempo 
 | Gate de merge: E2E Playwright | decidido (reconfirmado) | R5A e G4 do bloco 2, 2026-12-22 | CI | — |
 | Unitários, integração e verificação de dependências **fora** do gate de merge | decidido (com risco registrado) | G4 do bloco 2, 2026-12-22 | qualidade do domínio | — |
 | Comandos de todos os gates | A DEFINIR | R5A | `implement-me` | Bruno Lucildo |
-| Ferramenta de CI | A DEFINIR | R7A1 | gates | Bruno Lucildo |
+| Ferramenta de CI: GitHub Actions | decidido (condições do plano gratuito a conferir) | quiz da Fase 1, 2026-12-22 | gates | — |
 | Docker Compose no desenvolvimento local | sugestão aprovada | R3b, 2026-12-22 | ambiente | — |
 | Pré-requisitos e versões | A DEFINIR | R3 | onboarding | Bruno Lucildo |

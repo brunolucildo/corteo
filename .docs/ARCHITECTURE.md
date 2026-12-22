@@ -170,7 +170,7 @@ Todos os ADRs foram aceitos no G4 do bloco 1 (2026-12-22).
 | Versões das tecnologias | A DEFINIR | R3 | reprodutibilidade | Bruno Lucildo |
 | Redis | A DEFINIR | contexto §6 | infraestrutura | Bruno Lucildo |
 | Tabela de dependência entre camadas (seção 5.2) | decidido | confirmação G4, 2026-12-22 | gate de arquitetura | — |
-| Propagação do tenant à RLS | A DEFINIR | R4 | modelo de acesso a dados | Bruno Lucildo |
+| Propagação do tenant à RLS: configuração local à transação; papéis de banco aplicação (sem `BYPASSRLS`) e administrativo | decidido | quiz da Fase 1, 2026-12-22 | modelo de acesso a dados | — |
 | Garantia de entrega dos eventos de domínio | A DEFINIR | R4 | comissão e notificações | Bruno Lucildo |
 | Ferramenta de verificação de dependências | A DEFINIR | R4b | QA | Bruno Lucildo |
 | Nomes dos pacotes de `packages/` | A DEFINIR | R3 | monorepo | Bruno Lucildo |
