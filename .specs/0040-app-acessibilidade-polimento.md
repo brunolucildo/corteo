@@ -54,7 +54,7 @@ Decisões compartilhadas: alvo WCAG AA; tema claro e escuro; alvo de toque confo
 | R3 | Todos os controles interativos têm nome acessível, papel e estado; imagens e ícones informativos têm descrição e os decorativos são ignorados | Must | Given o leitor de tela, When navega, Then cada controle é anunciado com nome e estado |
 | R4 | O contraste de texto e de controles atende AA nos temas claro e escuro | Must | Given os dois temas, When mede, Then os pares de cor atendem AA |
 | R5 | Alvos de toque seguem o tamanho mínimo do design system e a ordem de foco segue a leitura visual | Must | Given um botão, When mede, Then atende o tamanho mínimo |
-| R6 | O app respeita o tamanho de fonte do sistema e não corta conteúdo até o limite definido no plano | Must | Given a fonte ampliada, When abre as telas principais, Then o conteúdo permanece legível e acionável |
+| R6 | O app respeita o tamanho de fonte do sistema e não corta conteúdo até o limite de 200% (premissa da seção 11) | Must | Given a fonte ampliada a 200%, When abre as telas principais, Then o conteúdo permanece legível e acionável |
 | R7 | O app respeita "reduzir movimento": animações viram transições simples ou somem | Must | Given a preferência ligada, When navega, Then não há animações decorativas |
 | R8 | Animações discretas e feedback tátil nas ações principais (confirmar, cancelar, concluir), sem atrasar a ação nem ser a única indicação de resultado | Should | Given a confirmação do agendamento, When conclui, Then há feedback visual e tátil e também texto |
 | R9 | Estados vazios consistentes em todas as listas, com texto curto e ação sugerida | Should | Given uma lista vazia, When abre, Then mostra o padrão de estado vazio do design system |
@@ -73,7 +73,7 @@ Decisões compartilhadas: alvo WCAG AA; tema claro e escuro; alvo de toque confo
 
 - [ ] Given a ferramenta automatizada, When roda nas telas principais, Then não há violações de severidade alta abertas.
 - [ ] Given os dois temas, When mede o contraste, Then atende AA.
-- [ ] Given a fonte do sistema ampliada, When abre as telas principais, Then nada fica inacessível.
+- [ ] Given a fonte do sistema ampliada a 200%, When abre as telas principais, Then nada fica inacessível.
 - [ ] Given "reduzir movimento", When navega, Then não há animações decorativas.
 - [ ] Given o checklist manual com leitor de tela, When executado nos fluxos críticos, Then todos passam.
 - [ ] Given a suíte de componente, When roda, Then passa com a verificação de acessibilidade integrada.
@@ -116,9 +116,11 @@ Decisões compartilhadas: alvo WCAG AA; tema claro e escuro; alvo de toque confo
 | Ferramenta automatizada de acessibilidade | QA | Não (escolhida no plano, com ADR) | Bruno Lucildo |
 | Direção visual e tokens (A DEFINIR em `DESIGN.md`) | aparência | Não | Bruno Lucildo |
 | Premissa: limite de ampliação de fonte do sistema suportado de 200% | critério de pronto | Não | Bruno Lucildo |
+| O tamanho mínimo do alvo de toque (R5) ainda não está no design system (pendência da 0010 e de `DESIGN.md`). Sugestão: 44 x 44 pt no iOS e 48 x 48 dp no Android, a conferir nas diretrizes das plataformas | critério do R5 | Não (definido no plano e registrado em `DESIGN_SYSTEM.md`) | Bruno Lucildo |
 
 ## 12. Refinamento
 
 | Data | O que mudou | Motivo |
 | --- | --- | --- |
 | 2026-12-22 | Criada em rascunho | `breakdown-specs` da Fase 4 |
+| 2026-12-22 | R6 e critério alinhados à premissa de 200% (antes "limite definido no plano"); pergunta sobre o tamanho mínimo do alvo de toque, que o design system não define | Requisito não verificável; referência a valor inexistente |

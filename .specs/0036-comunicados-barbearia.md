@@ -49,12 +49,12 @@ Decisões compartilhadas: dados pessoais fora de logs; RLS; auditoria dos cadast
 | ID | Requisito | Prioridade | Critério de aceite |
 | --- | --- | --- | --- |
 | R1 | O administrador edita a apresentação da barbearia: nome, descrição, endereço, horário de funcionamento (texto) e contato (telefone) | Must | Given dados válidos, When salva, Then o app mostra a apresentação atualizada |
-| R2 | O administrador cria, edita, publica e arquiva comunicados com título, texto, público (clientes, barbeiros ou todos), início e fim de exibição | Must | Given fim anterior ao início, When salva, Then recebe 422 |
+| R2 | O administrador cria, edita, publica e arquiva comunicados com título, texto, público (clientes, barbeiros ou todos), início e fim de exibição | Must | Given fim anterior ao início, When salva, Then recebe 422; Given título ou texto acima do limite da premissa da seção 11, When salva, Then recebe 422 |
 | R3 | O comunicado só aparece no app dentro do período, para o público escolhido, e deixa de aparecer ao ser arquivado | Must | Given comunicado de barbeiros, When o cliente abre o início, Then não o vê |
 | R4 | O início do cliente mostra a apresentação da barbearia e os comunicados vigentes (destaques) em ordem do mais recente | Must | Given dois vigentes, When abre, Then vê os dois, o mais novo primeiro |
 | R5 | O barbeiro vê os comunicados vigentes para barbeiros ou todos em uma seção de avisos | Must | Given um comunicado para barbeiros, When o barbeiro abre os avisos, Then o vê |
-| R6 | Ao publicar, o sistema notifica o público (lista dentro do app e push conforme a preferência "Comunicados"), uma vez por destinatário | Must | Given a publicação, When processa duas vezes, Then há uma só notificação por destinatário |
-| R7 | O texto do comunicado é puro, com limite de tamanho, e é exibido sem interpretar marcação (sem HTML) | Must | Given texto com HTML, When exibe, Then aparece literal |
+| R6 | Ao publicar, o sistema notifica o público (lista dentro do app e push conforme a preferência "Comunicados"), uma vez por destinatário com vínculo ativo naquele momento | Must | Given a publicação, When processa duas vezes, Then há uma só notificação por destinatário |
+| R7 | O título e o texto do comunicado são puros, com limite de tamanho (valores na seção 11), e são exibidos sem interpretar marcação (sem HTML) | Must | Given texto com HTML, When exibe, Then aparece literal |
 | R8 | Somente administradores criam e alteram; qualquer vínculo ativo lê o que lhe cabe; dados isolados por barbearia com RLS; alterações geram auditoria | Must | Given um cliente, When tenta criar comunicado, Then recebe 403 |
 | R9 | A web tem telas de apresentação e de comunicados (lista, filtro por vigência, formulário, pré-visualização) com estados vazio, carregando e erro | Should | Given nenhum comunicado, When abre a lista, Then vê o estado vazio com a ação "Novo comunicado" |
 | R10 | O app mostra estados vazio, carregando e erro; sem comunicados, o início mostra só a apresentação | Should | Given nenhum comunicado vigente, When abre o início, Then vê só a apresentação |
@@ -113,6 +113,9 @@ Decisões compartilhadas: dados pessoais fora de logs; RLS; auditoria dos cadast
 | --- | --- | --- | --- |
 | Decidido (2026-12-22): comunicados com título, texto, público e período; apresentação com nome, descrição, endereço, horário e contato; sem imagens | escopo | — | Bruno Lucildo |
 | Premissa: título até 80 e texto até 1000 caracteres | cadastro | Não | Bruno Lucildo |
+| Comunicado publicado com início de exibição no futuro: notificar na publicação (o aviso aponta para algo ainda não visível) ou quando passar a vigorar? E republicar após arquivar notifica de novo? Sugestão: notificar uma só vez, quando o comunicado passa a vigorar | experiência | Não (default conservador: notificar na publicação, uma só vez por comunicado) | Bruno Lucildo |
+| Premissa: quem entra na barbearia depois da publicação vê o comunicado vigente no início, mas não recebe notificação | experiência | Não | Bruno Lucildo |
+| O "nome" da apresentação é o nome da barbearia da 0002 (campo único, hoje criado só pela linha de comando) ou um campo próprio de exibição? Sugestão: campo único, editável pelo administrador | modelo de dados | Não | Bruno Lucildo |
 | Premissa: o horário de funcionamento é texto livre, não derivado da jornada dos profissionais | modelo | Não | Bruno Lucildo |
 | Premissa: comunicado Publicado sem fim de exibição fica vigente até ser arquivado | regra | Não | Bruno Lucildo |
 
@@ -121,3 +124,4 @@ Decisões compartilhadas: dados pessoais fora de logs; RLS; auditoria dos cadast
 | Data | O que mudou | Motivo |
 | --- | --- | --- |
 | 2026-12-22 | Criada em rascunho | `breakdown-specs` da Fase 4 |
+| 2026-12-22 | R2 com critério do limite de tamanho e R7 com referência aos valores da seção 11 (limite antes sem número no requisito); R6 limitado a vínculos ativos; perguntas novas (momento da notificação e republicação, destinatários que entram depois, nome da barbearia) | Requisito não testável sem o limite; ambiguidade de destinatários e de momento da notificação; duplicidade possível com o cadastro da 0002 |

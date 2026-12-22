@@ -50,13 +50,13 @@ Decisões compartilhadas: reserva atômica; aditivo ao fluxo de agendar da Fase 
 | ID | Requisito | Prioridade | Critério de aceite |
 | --- | --- | --- | --- |
 | R1 | O app mostra o cartão: carimbos atuais, N, quanto falta e as recompensas disponíveis com o serviço de cada uma | Must | Given 7 carimbos e N 10, When abre o cartão, Then vê "faltam 3" |
-| R2 | Ao agendar o serviço da recompensa, o cliente pode marcar "usar recompensa" quando houver uma disponível | Must | Given recompensa disponível, When agenda o serviço dela, Then vê a opção |
+| R2 | Ao agendar o serviço da recompensa, o cliente pode marcar "usar recompensa" quando houver uma disponível, o programa estiver ligado e o serviço estiver ativo; havendo mais de uma, usa-se a mais antiga | Must | Given recompensa disponível, When agenda o serviço dela, Then vê a opção; Given o programa desligado, When agenda, Then a opção não aparece e a API recusa com 422 |
 | R3 | A recompensa é reservada ao criar o agendamento; duas reservas simultâneas da mesma recompensa resultam em uma aceita e uma recusada com 409 | Must | Given uma recompensa e duas requisições, When executam, Then uma recebe 201 e a outra 409 |
-| R4 | A recompensa só vale para o serviço configurado; combinar com outros serviços cobra os demais normalmente (premissa) | Must | Given um agendamento com dois serviços, When usa a recompensa, Then só o serviço gratuito é marcado como resgate |
-| R5 | Cancelar o agendamento devolve a recompensa; Concluído e Cliente ausente consomem | Must | Given um agendamento cancelado, When consulta o cartão, Then a recompensa voltou a Disponível |
+| R4 | A recompensa só vale para o serviço configurado; combinar com outros serviços cobra os demais normalmente (premissa) | Must | Given um agendamento com dois serviços, When usa a recompensa, Then só o serviço gratuito é marcado como resgate e ele não consome crédito de plano (com "usar plano" no mesmo agendamento, os demais serviços seguem a 0024) |
+| R5 | Cancelar o agendamento (pelo cliente ou pelo administrador) devolve a recompensa; Concluído e Cliente ausente consomem; remarcar ou trocar o profissional mantém a reserva | Must | Given um agendamento cancelado, When consulta o cartão, Then a recompensa voltou a Disponível |
 | R6 | A agenda administrativa oferece "usar recompensa" ao agendar para um cliente com recompensa disponível | Must | Given um cliente com recompensa, When o administrador agenda, Then vê a opção |
-| R7 | Atendimento resgatado não gera recebimento pendente no caixa e conta como carimbo ao concluir | Must | Given atendimento resgatado concluído, When consulta as pendências, Then não consta e o cartão ganha um carimbo |
-| R8 | O cliente é avisado no app quando ganha uma recompensa (lista de notificações, categoria de plano e cobrança ou comunicados, a definir no plano) | Should | Given o décimo carimbo, When o atendimento conclui, Then há a notificação |
+| R7 | O item resgatado não gera recebimento pendente no caixa (0046 R5; com itens avulsos no mesmo agendamento, só estes são cobrados) e o atendimento conta como carimbo ao concluir | Must | Given atendimento só com item resgatado concluído, When consulta as pendências, Then não consta e o cartão ganha um carimbo |
+| R8 | O cliente é avisado no app quando ganha uma recompensa (lista de notificações e push na categoria "Comunicados", premissa; disparado pelo evento "recompensa gerada" da 0050 R4) | Should | Given o décimo carimbo, When o atendimento conclui, Then há a notificação |
 | R9 | O cliente só vê e usa as próprias recompensas; dados isolados por barbearia com RLS | Must | Given outro cliente, When tenta usar a recompensa alheia, Then recebe 403 ou 404 |
 | R10 | Estados vazio, carregando e erro; acessibilidade AA; nenhum dado pessoal em log do app | Should | Given nenhum carimbo, When abre o cartão, Then vê o estado vazio explicando como funciona |
 
@@ -66,7 +66,7 @@ Decisões compartilhadas: reserva atômica; aditivo ao fluxo de agendar da Fase 
 - **Caminho feliz:** o cliente completa o cartão → recebe o aviso → agenda o serviço usando a recompensa → é atendido.
 - **Vazio:** sem recompensas, o app mostra só o progresso.
 - **Carregando:** botão de confirmar bloqueado durante o envio, com chave de idempotência.
-- **Erro:** recompensa já reservada (409), serviço diferente (422), programa desligado (422).
+- **Erro:** recompensa já reservada (409), serviço diferente (422), serviço da recompensa inativo (422; a recompensa segue Disponível), programa desligado (422; o cartão e as recompensas continuam visíveis, mas "usar recompensa" fica indisponível até religar).
 - **Sucesso parcial:** agendamento e reserva são atômicos.
 - **Cancelamento/retry:** devolução e consumo idempotentes por agendamento.
 
@@ -75,6 +75,8 @@ Decisões compartilhadas: reserva atômica; aditivo ao fluxo de agendar da Fase 
 - [ ] Given uma recompensa disponível, When o cliente agenda o serviço dela usando a recompensa, Then a recompensa fica Reservada.
 - [ ] Given duas reservas simultâneas, When executam, Then uma é aceita.
 - [ ] Given o agendamento cancelado, When consulta o cartão, Then a recompensa voltou a Disponível.
+- [ ] Given o programa desligado, When o cliente abre o cartão, Then vê as recompensas e não consegue usá-las.
+- [ ] Given o serviço da recompensa inativo, When tenta usar, Then recebe 422 e a recompensa continua Disponível.
 - [ ] Given o atendimento resgatado concluído, When consulta o caixa, Then não há pendência de recebimento.
 - [ ] Given a suíte de componente e o E2E de API (Playwright), When rodam, Then passam; o checklist manual do mobile é executado.
 
@@ -115,9 +117,13 @@ Decisões compartilhadas: reserva atômica; aditivo ao fluxo de agendar da Fase 
 | Premissa: a recompensa vale só para o serviço configurado; outros serviços do mesmo agendamento são cobrados normalmente | regra | Não | Bruno Lucildo |
 | Premissa: um serviço do agendamento usa plano ou recompensa, nunca os dois | regra | Não | Bruno Lucildo |
 | Premissa: o aviso de recompensa usa a categoria "Comunicados" do push | notificações | Não | Bruno Lucildo |
+| Premissa: com o programa desligado a recompensa existente é preservada (0050 R7) mas não pode ser reservada até religar | regra | Não | Bruno Lucildo |
+| Premissa: remarcar ou trocar o profissional mantém a reserva, como em "usar plano" (0024) | regra | Não | Bruno Lucildo |
+| Premissa: a comissão do item resgatado segue a 0030 (preço do item × percentual), como em qualquer atendimento Concluído (0046 mantém a comissão pelo preço do agendamento) | cálculo | Não | Bruno Lucildo |
 
 ## 12. Refinamento
 
 | Data | O que mudou | Motivo |
 | --- | --- | --- |
 | 2026-12-22 | Criada em rascunho | `breakdown-specs` da Fase 5 |
+| 2026-12-22 | R2 (programa ligado e serviço ativo, ordem das recompensas), R4 (convivência com "usar plano"), R5 (quem cancela, remarcação), R7 (itens mistos, ligação com a 0046 R5), R8 (categoria "Comunicados" e evento da 0050); erro com programa desligado e serviço inativo; critérios e premissas | Contradição aparente entre 0050 R7 (preserva) e erro "programa desligado"; R8 deixava a categoria "a definir"; agendamento misto indefinido; comissão do item resgatado não dita |

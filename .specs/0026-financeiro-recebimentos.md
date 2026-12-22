@@ -53,12 +53,12 @@ Decisões compartilhadas: dinheiro em centavos; paginação; fuso da barbearia; 
 | R1 | A lista de cobranças mostra cliente, plano, valor, vencimento, estado (Pendente, Paga, Vencida, Cancelada) e data de pagamento, com paginação | Must | Given 30 cobranças, When abre a lista, Then vê a primeira página e navega |
 | R2 | Filtros por estado, período de vencimento, cliente e plano | Must | Given o filtro "Vencida" e um período, When aplica, Then só aparecem as vencidas do período |
 | R3 | Totais do filtro: valor recebido, pendente e vencido, em centavos formatados | Must | Given um filtro, When exibe, Then os totais correspondem às linhas filtradas |
-| R4 | A lista de inadimplentes mostra cliente, valor em aberto, vencimento mais antigo, dias em atraso, situação da assinatura e acesso ao histórico | Must | Given duas cobranças vencidas do mesmo cliente, When consulta, Then o valor em aberto é a soma e os dias contam do vencimento mais antigo |
+| R4 | A lista de inadimplentes mostra cliente, valor em aberto, vencimento mais antigo, dias em atraso, situação da assinatura e acesso ao histórico | Must | Given duas cobranças vencidas além da tolerância do mesmo cliente, When consulta, Then o valor em aberto é a soma e os dias contam do vencimento mais antigo; Given cobrança Vencida dentro da tolerância, Then o cliente não entra na lista |
 | R5 | O administrador registra pagamento manual de uma mensalidade pela interface, informando forma e data; a ação gera auditoria | Must | Given cobrança Vencida, When registra, Then fica Paga e sai da lista de inadimplentes |
 | R6 | O detalhe do cliente (0009) mostra o histórico de cobranças e pagamentos e a situação da assinatura | Must | Given um cliente com cobranças, When abre o detalhe, Then vê o histórico paginado |
 | R7 | O controle de vencimentos mostra as cobranças que vencem nos próximos dias, em ordem de vencimento | Should | Given cobranças futuras, When abre a visão, Then vê as próximas em ordem crescente |
 | R8 | Somente administradores acessam; dados isolados por barbearia; CPF mascarado nas listas | Must | Given um barbeiro, When abre o financeiro, Then recebe 403 |
-| R9 | Estados vazio, carregando e erro; acessibilidade AA; atualização ao vivo quando uma cobrança muda de estado | Should | Given nenhuma cobrança, When abre, Then vê o estado vazio |
+| R9 | Estados vazio, carregando e erro; acessibilidade AA; atualização ao vivo quando uma cobrança muda de estado (pelo fluxo SSE da Fase 2, ADR 0012) | Should | Given nenhuma cobrança, When abre, Then vê o estado vazio |
 
 ## 5. Fluxos e estados
 
@@ -67,7 +67,7 @@ Decisões compartilhadas: dinheiro em centavos; paginação; fuso da barbearia; 
 - **Carregando:** esqueleto da lista; botão de registrar bloqueado durante o envio.
 - **Erro:** cobrança já paga (409), valor ou data inválidos (422), sem permissão (403), falha de rede.
 - **Sucesso parcial:** não se aplica.
-- **Cancelamento/retry:** registrar pagamento repetido é idempotente.
+- **Cancelamento/retry:** repetir o mesmo envio do registro (mesma chave de idempotência) devolve o mesmo resultado, sem segundo pagamento; um registro novo sobre cobrança já Paga recebe 409.
 
 ## 6. Acceptance Criteria
 
@@ -80,7 +80,7 @@ Decisões compartilhadas: dinheiro em centavos; paginação; fuso da barbearia; 
 
 ## 7. O que fazer
 
-1. Criar as consultas do módulo `financeiro` (leitura sobre cobranças, pagamentos e assinaturas) e os endpoints (`/v1/financeiro/cobrancas`, `/v1/financeiro/inadimplentes`), com índices para os filtros.
+1. Criar as consultas do módulo `financeiro` (leitura sobre cobranças, pagamentos e assinaturas, obtidas pelos contratos públicos dos módulos `pagamentos` e `assinaturas`, sem importar camadas internas deles; `ARCHITECTURE.md` §5.4) e os endpoints (`/v1/financeiro/cobrancas`, `/v1/financeiro/inadimplentes`), com índices para os filtros.
 2. Criar as telas de recebimentos, vencimentos e inadimplentes na web.
 3. Acrescentar o histórico financeiro ao detalhe do cliente.
 4. Ligar o registro manual à API da 0022, com confirmação.
@@ -114,9 +114,13 @@ Decisões compartilhadas: dinheiro em centavos; paginação; fuso da barbearia; 
 | Premissa: "valor em aberto" soma as cobranças Vencidas (as Pendentes dentro do prazo não entram) | inadimplentes | Não | Bruno Lucildo |
 | Premissa: "registro de regularização" é o próprio pagamento manual (sem tela extra) | escopo | Não | Bruno Lucildo |
 | Exportação para planilha | uso | Não (backlog) | Bruno Lucildo |
+| Decidido (2026-12-22): inadimplente é o cliente com cobrança Vencida **além da tolerância** (`BUSINESS.md` §3); a cobrança Vencida dentro da tolerância aparece como "vencida" e não entra nas listas e totais de inadimplentes | listas, totais e dashboard | — | Bruno Lucildo |
 
 ## 12. Refinamento
 
 | Data | O que mudou | Motivo |
 | --- | --- | --- |
 | 2026-12-22 | Criada em rascunho | `breakdown-specs` da Fase 3 |
+| 2026-12-22 | §5: retry do registro manual (idempotência por chave versus 409) reconciliado; R9: fluxo SSE citado sem nova dependência; §7: consultas via contratos públicos; pergunta sobre a definição de inadimplente | Contradição interna (idempotente versus 409), regra de módulos de `ARCHITECTURE.md` §5.4 e divergência com `BUSINESS.md` |
+| 2026-12-22 | Definição de inadimplente decidida (além da tolerância, como no BUSINESS.md); requisitos de lista e totais a alinhar ao ler esta decisão | Decisão do responsável no quiz de perguntas bloqueantes |
+| 2026-12-22 | R4: lista de inadimplentes só com cobrança Vencida além da tolerância | Decisão do responsável no quiz de perguntas bloqueantes |

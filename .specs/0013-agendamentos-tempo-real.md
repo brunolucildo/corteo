@@ -50,13 +50,13 @@ Pendências de `API.md` §5: biblioteca de SSE no React Native, autenticação d
 | R1 | Existe um endpoint de fluxo SSE (`GET /v1/eventos`) que exige sessão válida e a barbearia no cabeçalho `X-Barbearia` | Must | Given sem sessão, When conecta, Then recebe 401; Given vínculo inativo, Then 403 |
 | R2 | Criação, alteração, cancelamento e mudança de status de agendamento geram evento no fluxo da barbearia | Must | Given uma conexão aberta, When outro usuário cria um agendamento, Then a conexão recebe o evento em poucos segundos |
 | R3 | Mudança que afeta a disponibilidade de um profissional em uma data gera evento de disponibilidade com profissional e data | Must | Given a lista de horários aberta, When um horário é ocupado, Then o evento chega com o profissional e a data |
-| R4 | Cada conexão recebe só o que o papel permite: administrador, tudo da barbearia; barbeiro, os seus agendamentos e a disponibilidade; cliente, apenas a disponibilidade e os seus agendamentos | Must | Given um barbeiro, When ocorre um agendamento de outro profissional, Then não recebe os dados dele; recebe, no máximo, o aviso de disponibilidade |
+| R4 | Cada conexão recebe só o que o papel permite: administrador, tudo da barbearia; barbeiro, os seus agendamentos e a disponibilidade; cliente, apenas a disponibilidade e os seus agendamentos; eventos endereçados a uma conta (como "notificação criada", acrescentado pela 0020) chegam só ao destinatário, nunca ao administrador por isso | Must | Given um barbeiro, When ocorre um agendamento de outro profissional, Then não recebe os dados dele; recebe, no máximo, o aviso de disponibilidade; Given um evento endereçado à conta X, When o administrador está conectado, Then não o recebe |
 | R5 | Os eventos não carregam dados pessoais: apenas identificadores, tipo e instante | Must | Given um evento, When inspeciona o conteúdo, Then não há nome, e-mail, telefone ou CPF |
 | R6 | O servidor envia batimentos periódicos e o cliente reconecta automaticamente com retomada pelo último evento recebido (quando possível) | Should | Given uma queda de rede, When volta, Then o cliente reconecta e a tela reconsulta o estado |
 | R7 | Quando o token de acesso expira, a conexão é encerrada de forma identificável e o cliente renova a sessão e reconecta | Must | Given token expirado, When passa o prazo, Then a conexão encerra com motivo e o cliente reabre com token novo |
 | R8 | Dados isolados por barbearia: uma conexão nunca recebe evento de outra barbearia | Must | Given conexões em A e B, When ocorre evento em A, Then B não recebe |
 | R9 | Um cliente reutilizável de SSE existe em `packages/` e é usado na web e no app (biblioteca de SSE do React Native decidida no plano) | Must | Given web e app, When consomem, Then usam o mesmo cliente com a mesma tipagem dos eventos |
-| R10 | O número de conexões por conta é limitado e conexões ociosas são encerradas | Should | Given conexões acima do limite, When abre outra, Then a mais antiga é encerrada ou a nova recebe 429 |
+| R10 | O número de conexões por conta é limitado e conexões ociosas são encerradas | Should | Given conexões acima do limite, When abre outra, Then ocorre a política definida no plano (encerrar a mais antiga ou recusar a nova com 429) e o teste verifica essa política |
 
 ## 5. Fluxos e estados
 
@@ -78,8 +78,8 @@ Pendências de `API.md` §5: biblioteca de SSE no React Native, autenticação d
 
 ## 7. O que fazer
 
-1. Definir o contrato dos eventos (tipos e payload só com identificadores) e registrá-lo em `API.md` e no OpenAPI.
-2. Implementar o publicador que escuta os eventos de domínio da 0011 e o endpoint SSE com filtro por papel e barbearia.
+1. Definir o contrato dos eventos (tipos e payload só com identificadores) e registrá-lo em `API.md` e no OpenAPI; o catálogo é extensível por tipo (a 0020 acrescenta "notificação criada", com identificador e conta destinatária, sem texto).
+2. Implementar o publicador que escuta os eventos de domínio da 0011 (e os que as 0014, 0017 e 0019 publicam no mesmo formato) e o endpoint SSE com filtro por papel e barbearia.
 3. Implementar batimento, expiração e limite de conexões.
 4. Criar o cliente reutilizável em `packages/` e o uso mínimo na web e no app (teste de componente).
 5. Escrever testes de integração e E2E; registrar a decisão da biblioteca de SSE do React Native e a premissa de uma instância em ADR.
@@ -110,10 +110,11 @@ Pendências de `API.md` §5: biblioteca de SSE no React Native, autenticação d
 
 | Pergunta/Premissa | Impacto | Bloqueante? | Quem decide |
 | --- | --- | --- | --- |
-| Biblioteca de SSE no React Native e forma de autenticar o fluxo | app mobile | Não (decidida no plano, com ADR) | Bruno Lucildo |
+| Biblioteca de SSE no React Native e forma de autenticar o fluxo (na web, o `EventSource` nativo não envia cabeçalhos como `Authorization` e `X-Barbearia`; o cliente de R9 precisa de alternativa, por exemplo SSE sobre `fetch`) | app mobile e web | Não (decidida no plano, com ADR) | Bruno Lucildo |
+| Pergunta (default sugerido: sim, de forma aditiva): mudanças de jornada, folga, férias, ausência e bloqueio da 0008 também geram "disponibilidade alterada" (hoje a 0008 não publica evento; quem o publicaria seria a 0013 estendendo o módulo `profissionais`) | R3 e telas abertas na 0014, 0015 e 0018 | Não | Bruno Lucildo |
 | Decidido (2026-12-22): uma instância da API; com mais de uma, usar LISTEN/NOTIFY do PostgreSQL (ADR 0012) | escala | — | Bruno Lucildo |
 | Decidido (2026-12-22): eventos só com identificadores; os dados vêm da reconsulta | privacidade | — | Bruno Lucildo |
-| Limite de conexões por conta e período do batimento | operação | Não (definidos no plano) | Bruno Lucildo |
+| Limite de conexões por conta, período do batimento e política ao exceder o limite (encerrar a mais antiga ou 429) | operação | Não (definidos no plano) | Bruno Lucildo |
 | Decidido (2026-12-22): o SSE sai da memória após o commit; a garantia de entrega por tabela de eventos vale para notificações e comissão, não para o SSE | confiabilidade do aviso ao vivo | — | Bruno Lucildo |
 
 ## 12. Refinamento
@@ -123,3 +124,4 @@ Pendências de `API.md` §5: biblioteca de SSE no React Native, autenticação d
 | 2026-12-22 | Criada em rascunho | `breakdown-specs` da Fase 2 |
 | 2026-12-22 | Decisões do quiz de 2026-12-22 aplicadas (premissas aceitas e garantia de entrega dos eventos) | Quiz da Fase 2 |
 | 2026-12-22 | Últimas premissas decididas no quiz | Quiz da Fase 2 |
+| 2026-12-22 | R4: eventos endereçados a uma conta só chegam ao destinatário (necessário para a "notificação criada" da 0020; **antes** o administrador receberia "tudo da barbearia"); R10: critério testável (política definida no plano); catálogo de eventos extensível (§7); perguntas novas: autenticação do fluxo também na web e eventos da 0008 | Auditoria do `refine-spec`: contrato sem tipo para a 0020, critério com "ou", fonte dos eventos de disponibilidade indefinida |

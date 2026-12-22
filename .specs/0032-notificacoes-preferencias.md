@@ -15,8 +15,8 @@
 ### Dentro do escopo
 
 - **Preferências de notificação** por conta e barbearia, organizadas por **categoria**: agendamentos, lembretes, plano e cobrança, comunicados.
-- Tela "Notificações" no app, para cliente e para barbeiro, mostrando só as categorias do papel.
-- API de consulta e alteração, usada pelo envio de push (0033).
+- Tela "Preferências de notificação" no app, para cliente e para barbeiro, mostrando só as categorias do papel (nome diferente do da lista de notificações da 0020, para não confundir).
+- API de consulta e alteração, usada pelo envio de push (0033) por contrato público do módulo `notificacoes` (ADR 0003).
 - Valores padrão para contas novas e existentes.
 
 ### Fora do escopo
@@ -26,6 +26,7 @@
 - Preferências de e-mail → backlog (não há e-mail de notificação).
 - Tela de perfil do cliente que aponta para esta tela → 0034.
 - Comunicados em si → 0036.
+- Preferências e notificações do administrador → não há notificações dirigidas a ele (backlog; ver 0037).
 
 ## 2. Contexto
 
@@ -54,8 +55,8 @@ Decisões compartilhadas: dados pessoais fora de logs; RLS; estados vazio, carre
 | ID | Requisito | Prioridade | Critério de aceite |
 | --- | --- | --- | --- |
 | R1 | Cada conta tem, por barbearia, uma preferência de push por categoria (ligada ou desligada), com padrão ligada | Must | Given conta nova, When consulta, Then todas as categorias do papel estão ligadas |
-| R2 | As categorias exibidas dependem do papel: o cliente não vê as de barbeiro e vice-versa; plano e cobrança só para cliente | Must | Given um barbeiro, When abre a tela, Then não vê "Plano e cobrança" |
-| R3 | O usuário liga e desliga cada categoria, e a alteração vale imediatamente para os próximos envios | Must | Given "Lembretes" desligada, When chega o horário do lembrete, Then não há push |
+| R2 | As categorias exibidas dependem do papel, conforme os tipos de aviso da 0020 e da 0025: o cliente vê Agendamentos, Lembretes, Plano e cobrança e Comunicados; o barbeiro vê só Agendamentos e Comunicados (não recebe lembrete nem aviso de plano) | Must | Given um barbeiro, When abre a tela, Then vê só "Agendamentos" e "Comunicados" e não vê "Plano e cobrança" nem "Lembretes" |
+| R3 | O usuário liga e desliga cada categoria, e a alteração vale imediatamente para os próximos envios | Must | Given "Lembretes" desligada, When a API de consulta é chamada em seguida, Then devolve "desligada"; o efeito no envio (sem push no horário do lembrete) é verificado na 0033, R3 |
 | R4 | Desligar uma categoria não remove nem esconde as notificações dela na lista dentro do app | Must | Given "Agendamentos" desligada, When um agendamento é cancelado, Then a notificação aparece na lista |
 | R5 | A API de preferências é consultável pelo módulo de envio de push e só altera a preferência do próprio usuário | Must | Given outro usuário, When tenta alterar a preferência alheia, Then recebe 403 |
 | R6 | A preferência é por conta e barbearia: trocar de barbearia mostra as preferências daquela barbearia | Must | Given dois vínculos, When troca de barbearia, Then vê as preferências correspondentes |
@@ -65,7 +66,7 @@ Decisões compartilhadas: dados pessoais fora de logs; RLS; estados vazio, carre
 
 ## 5. Fluxos e estados
 
-- **Caminho feliz:** abrir "Notificações" → desligar uma categoria → o push dessa categoria deixa de chegar.
+- **Caminho feliz:** abrir "Preferências de notificação" → desligar uma categoria → o push dessa categoria deixa de chegar.
 - **Vazio:** não se aplica (sempre há categorias do papel).
 - **Carregando:** esqueleto da lista; interruptor bloqueado durante o envio.
 - **Erro:** falha ao salvar (reverte o interruptor e mostra mensagem), sem rede.
@@ -85,7 +86,7 @@ Decisões compartilhadas: dados pessoais fora de logs; RLS; estados vazio, carre
 
 1. Modelar `preferencia_notificacao` (conta, barbearia, categoria, ligada), com `tenant_id`, RLS e migration com padrão retroativo.
 2. Implementar o domínio, a API (`/v1/preferencias-notificacao`) e atualizar `API.md`.
-3. Criar a tela "Notificações" no app (cliente e barbeiro).
+3. Criar a tela "Preferências de notificação" no app (cliente e barbeiro).
 4. Escrever testes de integração (papéis, RLS, padrão) e de componente.
 
 ## 8. O que não fazer
@@ -117,9 +118,11 @@ Decisões compartilhadas: dados pessoais fora de logs; RLS; estados vazio, carre
 | Premissa: quatro categorias (agendamentos, lembretes, plano e cobrança, comunicados), por categoria e não por tipo | granularidade | Não | Bruno Lucildo |
 | Premissa: padrão ligado em todas as categorias | experiência | Não | Bruno Lucildo |
 | Premissa: a lista dentro do app não é controlada por preferência | regra | Não | Bruno Lucildo |
+| Ponto de entrada da tela para o barbeiro (o perfil da 0034 é só do cliente e o perfil do barbeiro não foi pedido). Sugestão: item "Preferências de notificação" acessível pela tela de notificações da 0020; a confirmar | navegação do barbeiro | Não | Bruno Lucildo |
 
 ## 12. Refinamento
 
 | Data | O que mudou | Motivo |
 | --- | --- | --- |
 | 2026-12-22 | Criada em rascunho | `breakdown-specs` da Fase 4 |
+| 2026-12-22 | R2 com a matriz papel × categoria (barbeiro sem Lembretes e sem Plano e cobrança, conforme 0020 e 0025); critério do R3 separado entre a consulta (0032) e o efeito no envio (0033); consulta pelo envio por contrato público; tela renomeada "Preferências de notificação" (evita confusão com a lista da 0020); administrador fora do escopo; pergunta aberta sobre o ponto de entrada do barbeiro | Critério do R3 só verificável após a 0033; ambiguidade de categorias por papel; vocabulário; lacuna de navegação |

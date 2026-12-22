@@ -135,3 +135,7 @@ graph TD
 - **0020 (Fase 2):** novos tipos de notificação (cobrança, vencimento, suspensão, pagamento confirmado) são criados pela 0025 sobre o mesmo módulo.
 - **`BUSINESS.md` 6.3 e 6.5:** passam a registrar o ciclo mensal, a troca de plano, o arredondamento, a base do rateio e o ajuste pós-fechamento (feito junto desta entrega).
 - **Mapa da Fase 2, §6:** a linha "Antecedência mínima para agendar" ficou desatualizada; a antecedência de 1 hora foi decidida depois.
+
+## Resultado do refine-spec (2026-12-22)
+
+Specs 0021 a 0031 refinadas (continuam em rascunho). Pergunta **bloqueante** em aberto: 0022 (condições do Mercado Pago). Decididas em 2026-12-22: 0024 (crédito sai do ciclo da data de criação), 0030 (ajuste por plano usa o valor por atendimento do mês original, lançado no mês seguinte) e a definição de inadimplente (vencida além da tolerância, como no BUSINESS.md). Dependências do mapa a revisar: 0030 (app do barbeiro: 0010 e 0018) e 0026 (SSE: 0013 e 0014).

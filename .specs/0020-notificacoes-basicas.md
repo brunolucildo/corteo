@@ -53,18 +53,18 @@ Decisões compartilhadas: dados pessoais fora de logs; notificação mostra só 
 | ID | Requisito | Prioridade | Critério de aceite |
 | --- | --- | --- | --- |
 | R1 | Cada notificação guarda conta, barbearia, tipo, texto, referência ao agendamento, lida ou não e instante | Must | Given uma notificação criada, When consulta, Then os campos existem e a leitura é do dono |
-| R2 | O cliente recebe: agendamento confirmado, horário alterado, agendamento cancelado e decisão do reagendamento | Must | Given o administrador cancelando, When ocorre, Then o cliente recebe a notificação de cancelamento |
+| R2 | O cliente recebe: agendamento confirmado, horário alterado, agendamento cancelado e decisão do reagendamento; cliente sem conta vinculada não tem destinatário | Must | Given o administrador cancelando, When ocorre, Then o cliente recebe a notificação de cancelamento; Given um cliente cadastrado sem conta, When o administrador cancela, Then nenhuma notificação é criada e o cancelamento segue normal |
 | R3 | O barbeiro recebe: novo agendamento, cancelamento, reagendamento e alteração na agenda | Must | Given um cliente agendando com o barbeiro, When ocorre, Then o barbeiro recebe "novo agendamento" |
 | R4 | Cada evento gera uma notificação por destinatário, mesmo que o evento seja entregue mais de uma vez | Must | Given o evento repetido, When processa, Then existe uma só notificação por destinatário |
 | R5 | O lembrete é gerado 24 horas antes do início, um por agendamento Agendado ou Confirmado | Must | Given um agendamento para daqui a 3 dias, When chega 24 horas antes, Then o cliente recebe o lembrete |
 | R6 | O lembrete é reprogramado quando o horário muda e cancelado quando o agendamento é cancelado ou concluído | Must | Given um agendamento reagendado, When o job roda, Then o lembrete sai no novo horário e não no antigo |
-| R7 | Agendamentos criados com menos de 24 horas de antecedência não geram lembrete | Must | Given um agendamento para daqui a 5 horas, When criado, Then não há lembrete |
+| R7 | Agendamentos criados com menos de 24 horas de antecedência não geram lembrete; se depois o horário passar a ficar a mais de 24 horas, o lembrete é programado | Must | Given um agendamento para daqui a 5 horas, When criado, Then não há lembrete; Given esse agendamento reagendado para daqui a 3 dias, When o horário muda, Then o lembrete é programado para 24 horas antes do novo horário; Given o reagendamento para daqui a 6 horas, Then continua sem lembrete |
 | R8 | O texto da notificação traz só o necessário (tipo, serviço, data e hora) e nunca é logado | Must | Given o texto, When inspeciona os logs, Then não há conteúdo de notificação nem dados pessoais |
 | R9 | A lista de notificações no app mostra as mais recentes primeiro, com contagem de não lidas, e permite marcar uma ou todas como lidas | Must | Given três não lidas, When marca uma, Then a contagem cai para duas |
 | R10 | Uma nova notificação aparece ao vivo na lista e na contagem pelo fluxo da 0013 | Should | Given a lista aberta, When chega um evento, Then a lista e a contagem atualizam |
 | R11 | Cada pessoa só lê as próprias notificações da barbearia selecionada; dados isolados por barbearia | Must | Given outra conta, When tenta ler, Then não vê nada |
 | R12 | Falha no processamento de uma notificação não impede a operação de negócio que a originou e é reprocessada | Must | Given uma falha ao gravar a notificação, When ocorre, Then o agendamento permanece e a notificação é tentada de novo |
-| R13 | Retenção das notificações lidas por prazo definido no plano, com limpeza por job | Should | Given notificações antigas lidas, When o job roda, Then são removidas |
+| R13 | Retenção das notificações lidas por 90 dias (decidido em §11), com limpeza por job | Should | Given notificações lidas há mais de 90 dias, When o job roda, Then são removidas; Given lidas há menos de 90 dias ou não lidas, Then permanecem |
 
 ## 5. Fluxos e estados
 
@@ -87,10 +87,10 @@ Decisões compartilhadas: dados pessoais fora de logs; notificação mostra só 
 
 ## 7. O que fazer
 
-1. Registrar em ADR e em `ARCHITECTURE.md` a garantia de entrega decidida (tabela de eventos transacional com processamento por job; SSE em memória) e implementar o processador de eventos por job.
+1. Registrar em ADR a garantia de entrega decidida (tabela de eventos transacional com processamento por job; SSE em memória; já descrita em `ARCHITECTURE.md` 5.4) e implementar o processador de eventos por job, que também atenderá a comissão da Fase 3.
 2. Modelar `notificacao` e a programação de lembrete, com `tenant_id`, RLS e migrations.
 3. Implementar o domínio, os consumidores dos eventos de 0011, 0014, 0017 e 0019, os endpoints (`/v1/notificacoes`) e o job de lembrete com pg-boss.
-4. Criar a lista de notificações no app (cliente e barbeiro) com contagem e leitura, integrada ao fluxo da 0013.
+4. Acrescentar ao catálogo de eventos da 0013 o tipo "notificação criada" (identificador e conta destinatária, sem texto; entregue só ao destinatário) e criar a lista de notificações no app (cliente e barbeiro) com contagem e leitura, integrada ao fluxo da 0013.
 5. Escrever testes unitários, de integração (idempotência, isolamento, job) e E2E de API; testes de componente no app.
 
 ## 8. O que não fazer
@@ -126,6 +126,9 @@ Decisões compartilhadas: dados pessoais fora de logs; notificação mostra só 
 | Decidido (2026-12-22): o texto é fixo por tipo, em pt-BR, sem personalização | conteúdo | — | Bruno Lucildo |
 | Decidido (2026-12-22): retenção das notificações lidas de 90 dias | LGPD e dados | — | Bruno Lucildo |
 | Notificar o barbeiro da confirmação feita pelo administrador | conteúdo | Não | Bruno Lucildo |
+| Pergunta (default sugerido): destinatários por evento. Barbeiro: "novo agendamento" na criação (por cliente ou administrador) e no novo profissional após troca; "reagendamento" na aprovação da 0017; "alteração na agenda" na edição ou troca pelo administrador (o profissional anterior recebe "alteração"); "cancelamento" em qualquer cancelamento. Cliente: não recebe a notificação do cancelamento que ele mesmo fez | R2 e R3 (hoje ambíguos) | Não | Bruno Lucildo |
+| Pergunta (default sugerido: uma só notificação ao cliente, a da decisão): a aprovação da 0017 publica "reagendamento decidido" e "agendamento alterado"; sem regra, o cliente receberia "decisão" e "horário alterado" | duplicidade de aviso (R4) | Não | Bruno Lucildo |
+| Pergunta (default sugerido: não lidas mantidas até serem lidas; o prazo de 90 dias conta da leitura) e política de repetição do processador (tentativas, espera e descarte, definidas no plano com o ADR) | retenção e R12 | Não | Bruno Lucildo |
 
 ## 12. Refinamento
 
@@ -133,3 +136,4 @@ Decisões compartilhadas: dados pessoais fora de logs; notificação mostra só 
 | --- | --- | --- |
 | 2026-12-22 | Criada em rascunho | `breakdown-specs` da Fase 2 |
 | 2026-12-22 | Decisões do quiz de 2026-12-22 aplicadas (premissas aceitas e garantia de entrega dos eventos) | Quiz da Fase 2 |
+| 2026-12-22 | R2: cliente sem conta; R7: lembrete programado se o horário passar a >24 h; R13: **antes** "prazo definido no plano", **depois** 90 dias (decisão já registrada em §11); §7: ADR sem duplicar `ARCHITECTURE.md` e tipo "notificação criada" no catálogo da 0013 (R10 dependia dele); 3 perguntas novas (destinatários por evento, duplicidade na aprovação, retenção das não lidas e repetição do job) | Auditoria do `refine-spec`: requisito sem decisão aplicada, evento ao vivo sem tipo no contrato, destinatários ambíguos |
