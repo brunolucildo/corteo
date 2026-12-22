@@ -31,7 +31,7 @@ Finalização dos apps Android e iOS, notificações push, otimizações de expe
 
 Controle de caixa, gestão de despesas, estoque e produtos, programa de fidelidade, múltiplas unidades, painéis avançados. (Gestão de comissões saiu daqui.)
 
-> ⚠ A DEFINIR: relação entre "múltiplas unidades" (Fase 5) e "múltiplas barbearias" (SaaS, desde o início): se unidade é um nível dentro de uma barbearia — impacto: modelo de dados — dono: Bruno Lucildo
+> Decidido (2026-12-22, Fase 5): unidade é um nível **dentro** da barbearia (um tenant, várias filiais); o administrador vê todas as unidades e os barbeiros ficam em uma só. Detalhes em `.plans/fase-5-evolucao-breakdown.md` e nas specs 0043 a 0054.
 
 ## Fora de escopo
 
@@ -45,5 +45,5 @@ Marketplace de barbearias, folha de pagamento, emissão de nota fiscal, pagament
 | MVP = Fases 1 a 3 com app básico | decidido | R8, 2026-12-22 | escopo | — |
 | Comissão na Fase 3 | decidido | R2, 2026-12-22 | escopo da Fase 3 | — |
 | Publicação nas lojas | A DEFINIR | R2 | Fase 4 | Bruno Lucildo |
-| "Unidades" versus "barbearias" | A DEFINIR | contexto §8 | modelo de dados | Bruno Lucildo |
+| "Unidades" versus "barbearias" | Decidido (2026-12-22): unidade é nível dentro da barbearia | Fase 5 | modelo de dados | Bruno Lucildo |
 | Sem prazos | decidido | R2, 2026-12-22 | planejamento | — |

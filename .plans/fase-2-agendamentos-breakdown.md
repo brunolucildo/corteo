@@ -108,7 +108,7 @@ graph TD
 | Dashboard administrativo (agendamentos do dia, próximos, cancelamentos) | Depende dos demais indicadores (Fase 3); a agenda da 0014 cobre a operação | Bruno Lucildo |
 | Barbeiro cria agendamento (encaixe) | Não foi pedido | Bruno Lucildo |
 | Lista de espera | Não foi pedida | Bruno Lucildo |
-| Antecedência mínima para agendar; limite de agendamentos futuros por cliente | Não pedidos; ver perguntas abertas | Bruno Lucildo |
+| Limite de agendamentos futuros por cliente | Não pedido; decidido sem limite dentro dos 7 dias (a antecedência mínima de 1 hora foi decidida e está na 0012) | Bruno Lucildo |
 | Utilização de planos nos atendimentos e cálculo de comissão ao concluir | Fase 3 (a 0019 só publica o evento de conclusão) | — |
 
 ## 7. Perguntas abertas
