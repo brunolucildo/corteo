@@ -55,13 +55,14 @@ Decisões compartilhadas: RLS inalterada; auditoria dos cadastros; dados pessoai
 | R1 | O administrador cria, edita, ativa e desativa unidades com nome (único na barbearia), endereço e contato | Must | Given nome já usado, When salva, Then recebe 409 |
 | R2 | Toda barbearia tem pelo menos uma unidade ativa; a última ativa não pode ser desativada | Must | Given uma só unidade ativa, When tenta desativar, Then recebe 409 |
 | R3 | A migração cria uma unidade padrão em cada barbearia existente e associa todos os profissionais a ela, sem alterar agendamentos | Must | Given dados antigos, When migra, Then todos os profissionais têm unidade e a agenda segue igual |
-| R4 | Cada profissional pertence a exatamente uma unidade; o administrador o transfere para outra unidade ativa, respeitando agendamentos futuros (transferência bloqueada com agendamentos futuros ou cancelados primeiro, conforme premissa) | Must | Given agendamento futuro, When transfere, Then recebe 409 com a orientação |
-| R5 | Desativar uma unidade exige que ela não tenha profissionais ativos nem agendamentos futuros | Must | Given profissional ativo, When desativa a unidade, Then recebe 409 |
-| R6 | O administrador escolhe a unidade ativa na web (ou "todas") e a escolha persiste na sessão e filtra as listas que têm unidade | Must | Given a unidade B ativa, When abre a lista de profissionais, Then vê só os dela |
+| R4 | Cada profissional pertence a exatamente uma unidade; o administrador o transfere para outra unidade ativa. A transferência é bloqueada enquanto o profissional tiver agendamentos futuros (Agendado, Confirmado ou Em atendimento), com a orientação de cancelá-los ou trocar o profissional antes (premissa). A transferência guarda o histórico (unidade anterior e data) e não altera a unidade de agendamentos passados | Must | Given agendamento futuro, When transfere, Then recebe 409 com a orientação; Given transferência concluída, When consulta um agendamento passado, Then ele continua na unidade anterior |
+| R5 | Desativar uma unidade exige que ela não tenha profissionais ativos nem agendamentos futuros; a unidade padrão não pode ser desativada (premissa) | Must | Given profissional ativo, When desativa a unidade, Then recebe 409; Given a unidade padrão, When tenta desativar, Then recebe 409 |
+| R6 | O administrador escolhe a unidade ativa na web (ou "todas") e a escolha persiste na sessão do navegador e filtra as listas que têm unidade (a API não guarda a unidade ativa: a web a envia em cada consulta, conforme R7) | Must | Given a unidade B ativa, When abre a lista de profissionais, Then vê só os dela |
 | R7 | A API aceita a unidade como parâmetro explícito, validada contra a barbearia e o papel; barbeiro só enxerga a própria | Must | Given um barbeiro, When pede outra unidade, Then recebe 403 |
 | R8 | A criação de barbearia pela CLI cria a unidade padrão; as unidades herdam o fuso da barbearia | Must | Given a CLI, When cria a barbearia, Then ela já tem uma unidade |
 | R9 | Alterações geram auditoria sem dados pessoais; dados isolados por barbearia com RLS | Must | Given duas barbearias, When cada uma lista, Then não vê as unidades da outra |
 | R10 | Tela de unidades na web com listagem, formulário e seletor de unidade ativa, com estados vazio, carregando e erro | Should | Given uma só unidade, When abre o seletor, Then o seletor não aparece (sem ruído para barbearia simples) |
+| R11 | Qualquer vínculo ativo consulta o catálogo de unidades ativas (nome, endereço e contato); só o administrador altera. O catálogo não é filtrado pela unidade do barbeiro (o filtro de R7 vale para dados da unidade) | Must | Given um cliente, When consulta as unidades, Then vê só as ativas e, When tenta criar ou editar, Then recebe 403 |
 
 ## 5. Fluxos e estados
 
@@ -70,6 +71,7 @@ Decisões compartilhadas: RLS inalterada; auditoria dos cadastros; dados pessoai
 - **Carregando:** esqueleto da lista; botões bloqueados durante o envio.
 - **Erro:** nome duplicado (409), última unidade ativa (409), transferência bloqueada (409), sem permissão (403).
 - **Sucesso parcial:** a transferência de profissional é atômica.
+- **Concorrência:** a verificação de agendamentos futuros e a transferência (ou a desativação da unidade) ocorrem na mesma transação, com o profissional (ou a unidade) bloqueado; um agendamento criado ao mesmo tempo ou impede a transferência (409) ou a antecede.
 - **Cancelamento/retry:** repetir a ativação e a desativação é idempotente.
 
 ## 6. Acceptance Criteria
@@ -79,6 +81,9 @@ Decisões compartilhadas: RLS inalterada; auditoria dos cadastros; dados pessoai
 - [ ] Given uma unidade com profissional ativo, When tenta desativá-la, Then é recusado.
 - [ ] Given um barbeiro, When tenta acessar outra unidade, Then é recusado.
 - [ ] Given dois tenants, When cada um lista, Then não vê o outro.
+- [ ] Given um profissional transferido, When consulta agendamentos anteriores à transferência, Then eles seguem na unidade anterior.
+- [ ] Given a unidade padrão, When tenta desativá-la, Then é recusado.
+- [ ] Given um cliente, When consulta as unidades, Then vê só as ativas e não pode alterá-las.
 - [ ] Given o E2E (Playwright, web e API), When roda, Then cobre criar, transferir, desativar e seleção de unidade.
 
 ## 7. O que fazer
@@ -121,9 +126,12 @@ Decisões compartilhadas: RLS inalterada; auditoria dos cadastros; dados pessoai
 | Premissa: clientes, serviços, planos e assinaturas são da barbearia, compartilhados entre unidades | modelo | Não | Bruno Lucildo |
 | Premissa: transferir profissional com agendamentos futuros é bloqueado | regra | Não | Bruno Lucildo |
 | Premissa: a unidade entra na API como parâmetro explícito de consulta (nome a definir no plano) | contrato | Não | Bruno Lucildo |
+| Premissa: a unidade padrão não pode ser desativada e não há troca de unidade padrão nesta fase (as 0045 e 0047 usam a padrão para mensalidades e despesas gerais) | modelo | Não | Bruno Lucildo |
+| Pergunta: ao desativar uma unidade, o que fazer com caixa aberto, saldo de estoque e despesas a pagar dela (as regras nascem nas 0045, 0047 e 0048). Sugestão: bloquear com caixa aberto e despesas a pagar, e exigir saldo de estoque zerado | regra | Não (a 0043 só bloqueia por profissionais e agendamentos; as specs seguintes estendem R5) | Bruno Lucildo |
 
 ## 12. Refinamento
 
 | Data | O que mudou | Motivo |
 | --- | --- | --- |
 | 2026-12-22 | Criada em rascunho | `breakdown-specs` da Fase 5 |
+| 2026-12-22 | R4 sem ambiguidade (status que bloqueiam, histórico da transferência, unidade de agendamentos passados preservada); R5 e premissa: unidade padrão não desativável; R6: API não guarda a unidade ativa; novo R11 (catálogo de unidades para qualquer vínculo ativo); linha de concorrência no fluxo; critérios e perguntas correspondentes | Lacunas: 0044 R1 e R6 precisam do catálogo para o cliente; unidade padrão desativável quebraria as mensalidades da 0045; transferência alteraria a unidade de agendamentos passados |

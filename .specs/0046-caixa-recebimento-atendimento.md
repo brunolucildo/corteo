@@ -29,7 +29,7 @@
 
 ## 2. Contexto
 
-O responsável decidiu o **lançamento manual**: ao concluir o atendimento, alguém registra o **recebimento**, com a **forma de pagamento**. O sistema **não processa nada**, só anota. Atendimentos **por plano** não têm recebimento (o valor já veio pela mensalidade) e os **resgatados com recompensa** de fidelidade também não.
+O responsável decidiu o **lançamento manual**: ao concluir o atendimento, alguém registra o **recebimento**, com a **forma de pagamento**. O sistema **não processa nada**, só anota. Itens **por plano** não têm recebimento (o valor já veio pela mensalidade) e os **resgatados com recompensa** de fidelidade também não; o recebimento cobre só os itens avulsos do atendimento.
 
 A **comissão não muda**: continua sendo calculada pelo preço guardado no agendamento (0030), independentemente do valor registrado no caixa. O valor recebido pode diferir do preço (ex.: desconto no balcão); a **diferença fica registrada** para o painel de resultado.
 
@@ -48,12 +48,12 @@ Decisões compartilhadas: dinheiro em centavos; auditoria; RLS; barbeiro registr
 
 | ID | Requisito | Prioridade | Critério de aceite |
 | --- | --- | --- | --- |
-| R1 | Ao concluir um atendimento avulso, o app do barbeiro sugere registrar o recebimento, com o valor do agendamento preenchido e a forma de pagamento a escolher | Must | Given um atendimento concluído, When o barbeiro registra, Then a entrada aparece no caixa com a forma de pagamento |
-| R2 | O valor recebido é editável (maior que zero); a diferença para o preço do agendamento é guardada | Must | Given preço 50,00 e recebido 45,00, When registra, Then guarda a diferença de 5,00 |
-| R3 | Cada atendimento tem no máximo um recebimento ativo; repetir o registro é idempotente | Must | Given recebimento registrado, When repete com a mesma chave, Then não duplica |
-| R4 | O recebimento exige caixa aberto na unidade do atendimento; sem caixa aberto, o registro é adiado e o atendimento fica como pendente | Must | Given o caixa fechado, When tenta registrar, Then recebe 422 e o atendimento aparece nas pendências |
-| R5 | Atendimentos por plano e os resgatados com recompensa de fidelidade não geram recebimento e são identificados como tal | Must | Given atendimento por plano, When consulta as pendências, Then ele não aparece |
-| R6 | O administrador registra, corrige (por ajuste, 0045) e consulta recebimentos na agenda da web, com a lista de pendências de recebimento | Must | Given três pendentes, When abre a lista, Then vê os três com filtros por data e profissional |
+| R1 | Ao concluir um atendimento avulso, o app do barbeiro sugere registrar o recebimento, com o valor dos itens a receber preenchido (itens avulsos: os não pagos por plano nem por recompensa) e a forma de pagamento a escolher | Must | Given um atendimento concluído, When o barbeiro registra, Then a entrada aparece no caixa com a forma de pagamento |
+| R2 | O valor recebido é editável (maior que zero); a diferença para o valor dos itens a receber é guardada | Must | Given valor a receber 50,00 e recebido 45,00, When registra, Then guarda a diferença de 5,00 |
+| R3 | Cada atendimento tem no máximo um recebimento; repetir o registro com a mesma chave é idempotente, e uma segunda tentativa com chave diferente recebe 409. Correção é ajuste no caixa (0045 R6), não novo recebimento | Must | Given recebimento registrado, When repete com a mesma chave, Then não duplica; Given dois registros simultâneos com chaves diferentes, When executam, Then um é aceito e o outro recebe 409 |
+| R4 | O recebimento exige caixa aberto na unidade do atendimento (a do profissional no agendamento, 0043 e 0044 R11); sem caixa aberto, o registro é adiado e o atendimento fica como pendente (a pendência é derivada: atendimento avulso Concluído com valor a receber e sem recebimento) | Must | Given o caixa fechado, When tenta registrar, Then recebe 422 e o atendimento aparece nas pendências |
+| R5 | Atendimentos sem valor a receber (todos os itens por plano e, quando a 0051 existir, por recompensa de fidelidade) não geram recebimento nem pendência e são identificados como tal; com itens mistos, o recebimento cobre só os itens avulsos | Must | Given atendimento por plano, When consulta as pendências, Then ele não aparece; Given itens por plano e avulso, When registra, Then o valor sugerido é só o dos itens avulsos (o caso da recompensa é verificado na 0051 R7) |
+| R6 | O administrador registra, corrige (por ajuste, 0045) e consulta recebimentos na agenda da web, com a lista de pendências de recebimento | Must | Given três pendentes, When abre a lista, Then vê os três com filtros por data, profissional e unidade |
 | R7 | O barbeiro registra e vê somente os recebimentos dos próprios atendimentos; o administrador, todos | Must | Given outro barbeiro, When tenta registrar atendimento alheio, Then recebe 403 |
 | R8 | Cada registro gera auditoria sem dados pessoais; dados isolados por barbearia com RLS | Must | Given dois tenants, When cada um consulta, Then não vê o outro |
 | R9 | Estados vazio, carregando e erro no app e na web; nenhum dado pessoal em log | Should | Given nenhuma pendência, When abre a lista, Then vê o estado vazio |
@@ -63,7 +63,7 @@ Decisões compartilhadas: dinheiro em centavos; auditoria; RLS; barbeiro registr
 - **Caminho feliz:** o barbeiro conclui → registra o recebimento → a entrada aparece no caixa.
 - **Vazio:** sem pendências mostra estado vazio.
 - **Carregando:** botões bloqueados durante o envio, com chave de idempotência.
-- **Erro:** caixa fechado (422), atendimento por plano (422), duplicidade (idempotente), sem permissão (403).
+- **Erro:** caixa fechado (422), atendimento sem valor a receber (422), duplicidade (idempotente com a mesma chave; 409 com chave diferente), sem permissão (403).
 - **Sucesso parcial:** o registro e a entrada no caixa são atômicos.
 - **Cancelamento/retry:** repetir é idempotente; correção por ajuste.
 
@@ -96,7 +96,7 @@ Decisões compartilhadas: dinheiro em centavos; auditoria; RLS; barbeiro registr
 | Dependência | 0014 e 0019 (agenda e status), 0045 (caixa) | Executar depois delas |
 | Risco | Esquecimento de registrar | Lista de pendências e aviso no fechamento do caixa |
 | Risco | Valor recebido diferente do preço | Diferença guardada e visível |
-| Risco | Atendimento recompensado por fidelidade ainda inexistente na ordem | Tratar quando a 0051 existir, com teste |
+| Risco | Atendimento recompensado por fidelidade ainda inexistente na ordem (0051 vem depois) | R5 define a exclusão por "sem valor a receber"; o teste do caso recompensa é a 0051 R7 |
 
 ## 10. Resultado
 
@@ -111,10 +111,12 @@ Decisões compartilhadas: dinheiro em centavos; auditoria; RLS; barbeiro registr
 | Decidido (2026-12-22): lançamento manual ao concluir o atendimento, com forma de pagamento | fluxo | — | Bruno Lucildo |
 | Premissa: o valor recebido pode diferir do preço, e a diferença é guardada | regra | Não | Bruno Lucildo |
 | Premissa: recebimento pode ser registrado depois, enquanto houver caixa aberto da unidade | regra | Não | Bruno Lucildo |
-| Premissa: atendimentos de dias anteriores sem recebimento são regularizados pelo administrador com ajuste | regra | Não | Bruno Lucildo |
+| Premissa: atendimento de dia anterior sem recebimento é regularizado registrando o recebimento no caixa aberto (lançamento com a data do registro; o atendimento mantém a sua data); o ajuste da 0045 só corrige recebimento já registrado | regra | Não | Bruno Lucildo |
+| Pergunta: como baixar uma pendência que não terá recebimento (cobrança perdoada ou cortesia), com motivo e auditoria, sem lançar valor no caixa; a métrica de sucesso fala em atendimentos "justificados", mas nenhum requisito os cria. Sugestão: baixa por motivo pelo administrador | regra e painel 0052 | Não | Bruno Lucildo |
 
 ## 12. Refinamento
 
 | Data | O que mudou | Motivo |
 | --- | --- | --- |
 | 2026-12-22 | Criada em rascunho | `breakdown-specs` da Fase 5 |
+| 2026-12-22 | R1, R2, R5 e contexto: recebimento cobre os itens avulsos (valor a receber) em vez do preço do agendamento inteiro; R3 (um recebimento por atendimento, 409 com chave diferente, correção por ajuste); R4 (unidade e definição de pendência); R6 (filtro por unidade); premissa de regularização reescrita; pergunta de baixa de pendência; critérios e risco | Agendamento misto (plano ou recompensa mais avulso, 0051 R4) tornava o valor indefinido; premissa citava ajuste sem lançamento original; R5 dependia da 0051 (número maior); "justificados" sem requisito |

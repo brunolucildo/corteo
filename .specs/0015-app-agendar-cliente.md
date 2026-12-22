@@ -52,14 +52,14 @@ Decisões compartilhadas: o agendamento nasce Agendado; o app não processa paga
 | --- | --- | --- | --- |
 | R1 | O cliente vê os serviços ativos da barbearia (por categoria) e seleciona um ou mais | Must | Given serviços ativos, When abre o fluxo, Then lista por categoria; Given nenhum selecionado, Then não avança |
 | R2 | O cliente escolhe um profissional entre os que executam todos os serviços ou "qualquer profissional" | Must | Given dois serviços, When abre as opções, Then vê só profissionais que executam os dois, mais "qualquer" |
-| R3 | O cliente escolhe a data dentro de 7 dias e vê os horários disponíveis vindos da API (a API só oferece horários com pelo menos 1 hora de antecedência) | Must | Given o oitavo dia, When tenta escolher, Then não é selecionável; Given um dia válido, Then vê os horários da API |
+| R3 | O cliente escolhe a data dentro de 7 dias e vê os horários disponíveis vindos da API, exibidos no fuso da barbearia (a API só oferece horários com pelo menos 1 hora de antecedência) | Must | Given uma data além de 7 dias, When tenta escolher, Then não é selecionável; Given um dia válido, Then vê os horários da API; Given o aparelho em outro fuso, Then os horários seguem o fuso da barbearia |
 | R4 | O resumo mostra serviços, profissional (ou "qualquer"), data, horário, duração total e preço total | Must | Given a escolha completa, When abre o resumo, Then os valores coincidem com a soma dos serviços |
 | R5 | Ao confirmar, o app cria o agendamento e mostra o profissional atribuído, o horário e o status Agendado | Must | Given "qualquer", When confirma, Then a tela de sucesso mostra o profissional atribuído |
 | R6 | Se o horário ficou indisponível, o app mostra mensagem clara e recarrega os horários mantendo as escolhas | Must | Given conflito 409, When confirma, Then vê "esse horário acabou de ser ocupado" e a lista atualizada |
 | R7 | A lista de horários se atualiza ao vivo pelo fluxo da 0013 e reconsulta ao reconectar | Should | Given a tela aberta, When outro cliente ocupa um horário, Then ele some da lista |
 | R8 | O cliente pode informar observações opcionais com limite de tamanho | Should | Given observações acima do limite, When confirma, Then é recusado com mensagem |
 | R9 | Somente contas com vínculo de cliente ativo agendam; cliente desativado vê mensagem adequada | Must | Given um cliente desativado, When tenta agendar, Then recebe a mensagem e nada é criado |
-| R10 | Estados vazio, carregando e erro em cada passo; tema claro e escuro; rótulos de acessibilidade | Should | Given um dia sem horários, When seleciona, Then vê o estado vazio e a sugestão do próximo dia com horários |
+| R10 | Estados vazio, carregando e erro em cada passo; tema claro e escuro; rótulos de acessibilidade | Should | Given um dia sem horários, When seleciona, Then vê o estado vazio e a sugestão do próximo dia com horários (indicação devolvida pela API, 0012), quando houver |
 | R11 | Nenhum dado pessoal nem identificador de pagamento aparece em log do app | Must | Given o fluxo completo, When inspeciona os logs, Then não há dados pessoais |
 
 ## 5. Fluxos e estados
@@ -114,7 +114,8 @@ Decisões compartilhadas: o agendamento nasce Agendado; o app não processa paga
 
 | Pergunta/Premissa | Impacto | Bloqueante? | Quem decide |
 | --- | --- | --- | --- |
-| Chave de idempotência para criação de agendamento (premissa: cabeçalho gerado pelo app por tentativa) | duplicidade | Não (definida no plano, com `API.md`) | Bruno Lucildo |
+| Chave de idempotência para criação de agendamento (premissa: cabeçalho gerado pelo app por tentativa; requisito R13 da 0011, que define o comportamento no servidor) | duplicidade | Não (nome do cabeçalho definido no plano, com `API.md`) | Bruno Lucildo |
+| Premissa: a lista de profissionais que executam todos os serviços escolhidos usa a consulta de profissionais da 0007 (filtro por vários serviços, a confirmar na 0007) e mostra só o nome de exibição | R2 | Não | Bruno Lucildo |
 | Decidido (2026-12-22): observações do cliente com até 300 caracteres | cadastro | — | Bruno Lucildo |
 | Decidido (2026-12-22): sem limite de agendamentos futuros por cliente (dentro dos 7 dias) | abuso | — | Bruno Lucildo |
 | Tela de escolha de profissional com foto (upload de fotos está no backlog da Fase 1) | design | Não (sem foto por ora) | Bruno Lucildo |
@@ -126,3 +127,4 @@ Decisões compartilhadas: o agendamento nasce Agendado; o app não processa paga
 | 2026-12-22 | Criada em rascunho | `breakdown-specs` da Fase 2 |
 | 2026-12-22 | Decisões do quiz de 2026-12-22 aplicadas (premissas aceitas e garantia de entrega dos eventos) | Quiz da Fase 2 |
 | 2026-12-22 | R3 cita a antecedência mínima de 1 hora decidida na 0012 | Quiz das pendências não bloqueantes |
+| 2026-12-22 | R3: fuso da barbearia e critério sem "oitavo dia" ambíguo; R10 aponta a indicação do próximo dia para a API da 0012; idempotência apontada para o R13 da 0011; premissa sobre a lista de profissionais (0007) | Auditoria do `refine-spec`: idempotência sem requisito no dono da API, fuso omitido, fonte da sugestão de dia indefinida |

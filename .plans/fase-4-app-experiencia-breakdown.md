@@ -116,3 +116,7 @@ graph TD
 - **`TESTING.md`, `RULES.md` e `AGENTS.md`:** a exceção de E2E do mobile é atualizada pela 0041.
 - **`DESIGN.md`:** a pendência da ferramenta automatizada de acessibilidade é fechada pela 0040.
 - **`INFRASTRUCTURE.md`:** a pendência de distribuição do app é tratada pela 0042.
+
+## Resultado do refine-spec (2026-12-22)
+
+Specs 0032 a 0042 refinadas (continuam em rascunho); a única pergunta bloqueante segue sendo a da 0033. Decisões pendentes não bloqueantes principais: ponto de entrada das preferências de notificação para o barbeiro, exclusão de conta de barbeiro (0035, padrão conservador: bloqueada com 409), cobranças em aberto na exclusão, roteiro da 0041 (incluir push, comunicados, ações do administrador e exportação) e a navegação do administrador no app, que contradiz a 0010 R7 e exige ajuste na 0037.

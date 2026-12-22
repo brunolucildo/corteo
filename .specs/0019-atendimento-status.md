@@ -50,14 +50,14 @@ Decisões compartilhadas: eventos de domínio no mesmo processo; auditoria dos a
 | R1 | As transições válidas são: Agendado → Confirmado; Confirmado → Em atendimento; Em atendimento → Concluído; Agendado ou Confirmado → Cancelado (0011); Confirmado → Cliente ausente | Must | Given um Agendado, When tenta ir direto a Concluído, Then recebe 422 |
 | R2 | Barbeiro e administrador confirmam um agendamento (Agendado → Confirmado) | Must | Given um Agendado, When o barbeiro confirma, Then o status vira Confirmado |
 | R3 | O barbeiro só altera o status dos próprios atendimentos; o administrador, de qualquer um | Must | Given outro profissional, When o barbeiro tenta confirmar, Then recebe 403 |
-| R4 | "Em atendimento" pode ser marcado a partir de 15 minutos antes do início; "Cliente ausente" só após o início | Must | Given 20 minutos antes, When o barbeiro tenta marcar Em atendimento, Then recebe 422; Given 10 minutos antes, Then aceita; Given antes do horário, When tenta marcar Cliente ausente, Then recebe 422 |
+| R4 | "Em atendimento" pode ser marcado a partir de 15 minutos antes do início (inclusive); "Cliente ausente" só após o início; as duas regras valem para o barbeiro e para o administrador | Must | Given 20 minutos antes, When o barbeiro tenta marcar Em atendimento, Then recebe 422; Given exatamente 15 minutos antes ou 10 minutos antes, Then aceita; Given antes do horário, When o barbeiro ou o administrador tenta marcar Cliente ausente, Then recebe 422 |
 | R5 | Concluído, Cancelado e Cliente ausente são estados finais; nenhum retorna a outro estado | Must | Given um Concluído, When tenta reabrir, Then recebe 422 |
-| R6 | Cada transição grava o histórico (de, para, ator, instante) e é idempotente quando repetida com o mesmo destino | Must | Given duas chamadas iguais, When ocorrem, Then há um só registro de histórico |
-| R7 | Ao concluir, publica-se o evento "atendimento concluído" com identificadores, profissional, data e preços dos itens, uma única vez | Must | Given a conclusão repetida, When ocorre, Then só um evento é publicado |
+| R6 | Cada transição grava o histórico (de, para, ator, instante), publica o evento "status alterado" (só identificadores e os estados de e para, na tabela de eventos da 0011) e é idempotente quando repetida com o mesmo destino | Must | Given duas chamadas iguais, When ocorrem, Then há um só registro de histórico e um só evento de status; Given Cliente ausente, When marcado, Then o evento "status alterado" para Cliente ausente é publicado |
+| R7 | Ao concluir, publica-se também o evento "atendimento concluído" com identificadores, profissional, data (do atendimento) e preços dos itens, uma única vez, sem dados pessoais | Must | Given a conclusão repetida, When ocorre, Then só um evento é publicado; Given o evento, When inspeciona o conteúdo, Then não há nome, e-mail, telefone nem CPF |
 | R8 | Transições feitas pelo administrador geram auditoria sem dados pessoais | Must | Given uma confirmação pelo administrador, When ocorre, Then há registro de auditoria |
-| R9 | No app, o barbeiro vê as ações possíveis do atendimento conforme o estado e confirma antes de ações finais | Must | Given um Confirmado, When abre o detalhe, Then vê "Iniciar", "Cliente ausente" e não vê "Concluir" |
+| R9 | No app, o barbeiro vê as ações possíveis do atendimento conforme o estado e confirma antes de ações finais; ações fora da janela de tempo (R4) ficam indisponíveis com explicação | Must | Given um Confirmado, When abre o detalhe, Then vê "Iniciar", "Cliente ausente" e não vê "Concluir"; Given um Confirmado 30 minutos antes do início, Then "Iniciar" e "Cliente ausente" estão indisponíveis com a explicação |
 | R10 | Na agenda da web, o administrador vê o status e aciona as transições permitidas | Must | Given um Agendado, When confirma na agenda, Then o status muda e a tela atualiza |
-| R11 | O barbeiro consulta o histórico de atendimentos por período e os clientes atendidos | Must | Given um período, When filtra, Then vê os atendimentos Concluídos e Cliente ausente dele |
+| R11 | O barbeiro consulta o histórico de atendimentos por período, com o nome dos clientes atendidos e sem outros dados pessoais | Must | Given um período, When filtra, Then vê os atendimentos Concluídos e Cliente ausente dele, com o nome do cliente; Given a resposta, When inspeciona, Then não há CPF, e-mail, telefone nem data de nascimento |
 | R12 | Estados vazio, carregando e erro; ao vivo pelo fluxo da 0013; dados isolados por barbearia | Should | Given a agenda aberta, When outra pessoa muda o status, Then a tela atualiza |
 
 ## 5. Fluxos e estados
@@ -66,7 +66,7 @@ Decisões compartilhadas: eventos de domínio no mesmo processo; auditoria dos a
 - **Vazio:** histórico sem atendimentos no período mostra estado vazio.
 - **Carregando:** botões de ação bloqueados durante o envio.
 - **Erro:** transição inválida (422), sem permissão (403), conflito de estado por mudança simultânea (409), sem rede.
-- **Sucesso parcial:** status e histórico na mesma transação; o evento é publicado só após o commit.
+- **Sucesso parcial:** status, histórico e evento gravados na mesma transação (tabela de eventos da 0011); o aviso ao vivo (SSE) sai só após o commit.
 - **Cancelamento/retry:** repetir uma transição já aplicada é idempotente e devolve o estado atual.
 
 ## 6. Acceptance Criteria
@@ -74,6 +74,9 @@ Decisões compartilhadas: eventos de domínio no mesmo processo; auditoria dos a
 - [ ] Given um Agendado, When o barbeiro confirma, inicia e conclui, Then o histórico mostra as três transições e o evento de conclusão foi publicado uma vez.
 - [ ] Given um Concluído, When alguém tenta alterar, Then é recusado.
 - [ ] Given um agendamento de outro profissional, When o barbeiro tenta alterar, Then recebe 403.
+- [ ] Given um cliente, When tenta alterar o status de qualquer agendamento, Then recebe 403.
+- [ ] Given dois tenants, When cada um altera status, Then não há acesso cruzado (isolamento).
+- [ ] Given um Cliente ausente, When a transição ocorre, Then o evento "status alterado" é publicado (insumo da Fase 3).
 - [ ] Given a mesma conclusão enviada duas vezes, When processa, Then um só evento sai.
 - [ ] Given o histórico do barbeiro, When filtra por período, Then lista só os atendimentos dele.
 - [ ] Given o E2E (Playwright, web e API), When roda, Then cobre as transições, a regra de permissão e o evento; o app tem testes de componente.
@@ -117,6 +120,7 @@ Decisões compartilhadas: eventos de domínio no mesmo processo; auditoria dos a
 | Decidido (2026-12-22): o barbeiro vê o histórico apenas dos seus atendimentos | privacidade | — | Bruno Lucildo |
 | Decidido (2026-12-22): o evento "atendimento concluído" é gravado em tabela na mesma transação e processado por job (garantia híbrida) | consistência da comissão | — | Bruno Lucildo |
 | Tratamento de agendamentos que passam do horário sem mudança de status | dados | Não (backlog: rotina de encerramento) | Bruno Lucildo |
+| Pergunta (default sugerido: sem tela própria; "clientes atendidos" são os nomes na lista de atendimentos do período): "consulta de clientes atendidos" do roteiro | R11 | Não | Bruno Lucildo |
 
 ## 12. Refinamento
 
@@ -125,3 +129,4 @@ Decisões compartilhadas: eventos de domínio no mesmo processo; auditoria dos a
 | 2026-12-22 | Criada em rascunho | `breakdown-specs` da Fase 2 |
 | 2026-12-22 | Decisões do quiz de 2026-12-22 aplicadas (premissas aceitas e garantia de entrega dos eventos) | Quiz da Fase 2 |
 | 2026-12-22 | Tolerância de 15 minutos antes do início para Em atendimento | Quiz das pendências não bloqueantes |
+| 2026-12-22 | R4: limite inclusivo e regra vale também para o administrador; R6: evento "status alterado" a cada transição (a 0024 já aponta a falta do evento de Cliente ausente; antes só havia o de conclusão); R7: sem dados pessoais; R9: ações fora da janela indisponíveis; R11: só o nome do cliente; critérios de 403 do cliente, isolamento e evento de Cliente ausente; pergunta sobre "clientes atendidos" | Auditoria do `refine-spec`: fronteira de tempo ambígua, evento de Cliente ausente ausente, dado pessoal no histórico |

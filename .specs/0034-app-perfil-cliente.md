@@ -18,7 +18,7 @@
   - dados pessoais e informações de contato;
   - edição do nome e do telefone;
   - **histórico de atendimentos** concluídos;
-  - acesso às **preferências de notificação** (0032) e ao acesso à **privacidade** (0035).
+  - atalho para as **preferências de notificação** (0032) e para a **privacidade** (0035).
 - Troca de barbearia e sair da conta, reunidos no perfil.
 
 ### Fora do escopo
@@ -52,12 +52,12 @@ Decisões compartilhadas: dados pessoais nunca em log; CPF mascarado; RLS; estad
 
 | ID | Requisito | Prioridade | Critério de aceite |
 | --- | --- | --- | --- |
-| R1 | O perfil mostra nome, e-mail, telefone, CPF mascarado e data de nascimento (se cadastrados) da barbearia selecionada | Must | Given um cliente com CPF, When abre o perfil, Then vê o CPF mascarado |
-| R2 | O cliente edita o próprio nome e telefone com validação; a alteração aparece para o administrador | Must | Given telefone válido, When salva, Then o administrador vê o novo valor; Given inválido, Then recebe 422 |
+| R1 | O perfil mostra nome, e-mail, telefone, CPF mascarado (mesma máscara da 0009) e data de nascimento (se cadastrados) da barbearia selecionada | Must | Given um cliente com CPF, When abre o perfil, Then vê o CPF mascarado |
+| R2 | O cliente edita o próprio nome e telefone, com as mesmas regras de validação do cadastro de clientes (0009); a alteração aparece para o administrador | Must | Given telefone válido, When salva, Then o administrador vê o novo valor; Given inválido, Then recebe 422 |
 | R3 | O cliente não edita e-mail, CPF nem data de nascimento nesta tela; a tela diz a quem pedir a correção | Must | Given o perfil, When tenta editar CPF, Then o campo é somente leitura com a orientação |
 | R4 | O histórico de atendimentos lista os atendimentos Concluídos do cliente na barbearia, do mais recente ao mais antigo, com paginação | Must | Given 25 concluídos, When rola, Then carrega por páginas |
 | R5 | Cada item do histórico mostra data, serviços, profissional e valor do momento da criação | Must | Given um item, When abre, Then os valores são os guardados no agendamento |
-| R6 | O perfil oferece atalhos para "Notificações" (0032) e "Privacidade e dados" (0035), além de trocar de barbearia e sair | Must | Given o perfil, When toca em "Notificações", Then abre a tela da 0032 |
+| R6 | O perfil oferece atalhos para "Preferências de notificação" (0032) e "Privacidade e dados" (0035, ver §11), além de trocar de barbearia e sair | Must | Given o perfil, When toca em "Preferências de notificação", Then abre a tela da 0032; Given o perfil, When toca em "Sair", Then os tokens são removidos e o app volta ao login |
 | R7 | O cliente só vê e edita os próprios dados; dados isolados por barbearia com RLS | Must | Given outro cliente, When chama a API de perfil com identificador alheio, Then recebe 403 ou 404 |
 | R8 | Alterações de dados pessoais geram registro de auditoria sem os valores alterados em log | Should | Given uma edição, When consulta a auditoria, Then há o registro sem os valores |
 | R9 | Estados vazio, carregando e erro; tema claro e escuro; acessibilidade AA | Should | Given nenhum atendimento, When abre o histórico, Then vê o estado vazio com a ação "Agendar" |
@@ -82,7 +82,7 @@ Decisões compartilhadas: dados pessoais nunca em log; CPF mascarado; RLS; estad
 
 ## 7. O que fazer
 
-1. Criar os endpoints do perfil (`/v1/perfil`) e do histórico de atendimentos do cliente, reaproveitando as listagens da 0011 e do cliente da 0009; atualizar `API.md`.
+1. Criar os endpoints do perfil (`/v1/perfil`) e do histórico de atendimentos do cliente, reaproveitando as listagens da 0011 e do cliente da 0009; são endpoints do próprio titular e não ampliam o acesso ao cadastro administrativo de clientes (0009, R8); atualizar `API.md`.
 2. Criar as telas de perfil, edição e histórico, e os atalhos.
 3. Garantir permissões, auditoria e máscara de CPF.
 4. Escrever testes de integração (permissões, RLS), de componente e executar o checklist manual.
@@ -115,9 +115,12 @@ Decisões compartilhadas: dados pessoais nunca em log; CPF mascarado; RLS; estad
 | Premissa: o cliente edita só nome e telefone; e-mail, CPF e nascimento só o administrador (e-mail e senha: backlog) | escopo | Não | Bruno Lucildo |
 | Premissa: o nome da conta global e o do cadastro de cliente da barbearia são atualizados juntos | consistência | Não | Bruno Lucildo |
 | Premissa: o histórico de atendimentos mostra só os Concluídos | listas | Não | Bruno Lucildo |
+| O destino "Privacidade e dados" é entregue pela 0035, que roda depois e depende desta. O que o atalho faz até lá? Sugestão: a 0034 deixa o item oculto e a 0035 o ativa | navegação do perfil | Não | Bruno Lucildo |
+| Ponto de entrada das preferências de notificação para o barbeiro (sem perfil do barbeiro): ver 0032, §11 | navegação | Não | Bruno Lucildo |
 
 ## 12. Refinamento
 
 | Data | O que mudou | Motivo |
 | --- | --- | --- |
 | 2026-12-22 | Criada em rascunho | `breakdown-specs` da Fase 4 |
+| 2026-12-22 | R1 e R2 com referência às regras da 0009 (máscara e validação); critério de "Sair" no R6; atalho renomeado "Preferências de notificação" (vocabulário da 0032); endpoints do titular não ampliam o acesso da 0009; perguntas abertas sobre o destino do atalho "Privacidade e dados" antes da 0035 e sobre o barbeiro | Validação indefinida; R6 sem critério para parte dos atalhos; dependência da 0035, que depende desta spec |

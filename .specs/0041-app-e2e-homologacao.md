@@ -64,7 +64,7 @@ Decisões compartilhadas: nenhum dado real de pessoas em testes; evidências sem
 
 - **Caminho feliz:** subir a API de teste → subir o emulador → rodar os fluxos → registrar o resultado.
 - **Vazio:** não se aplica.
-- **Carregando:** esperas explícitas por estado, não por tempo fixo.
+- **Carregando:** esperas explícitas por estado, não por tempo fixo, com tempo máximo por espera (valor no plano); estourado o limite, o teste falha com evidência.
 - **Erro:** teste instável (investigado, não repetido às cegas), emulador indisponível, dados residuais.
 - **Sucesso parcial:** fluxo que passa em um sistema e falha no outro vira achado de homologação.
 - **Cancelamento/retry:** repetição limitada só para infraestrutura, nunca para mascarar falha de comportamento.
@@ -114,7 +114,9 @@ Decisões compartilhadas: nenhum dado real de pessoas em testes; evidências sem
 | Pergunta/Premissa | Impacto | Bloqueante? | Quem decide |
 | --- | --- | --- | --- |
 | Decidido (2026-12-22): adotar ferramenta de E2E mobile só para 2 ou 3 fluxos críticos | regras de teste | — | Bruno Lucildo |
-| Ferramenta de E2E mobile e custo ou condições (a conferir) | viabilidade | Não (decidida no plano, com ADR) | Bruno Lucildo |
+| Ferramenta de E2E mobile e custo ou condições (a conferir) | viabilidade | Não (decidida no plano, com ADR; o ADR só passa a aceito com a aprovação explícita do responsável, `RULES.md` §5) | Bruno Lucildo |
+| O R7 não lista push, preferências de notificação, comunicados, confirmar e cancelar pelo administrador nem a exportação de dados, que são funções desta fase (0032, 0033, 0035, 0036, 0037). Incluí-los no roteiro? Sugestão: incluir | cobertura da homologação | Não | Bruno Lucildo |
+| Premissa: o roteiro de homologação e o relatório ficam em `.docs/` ou na pasta de QA definida no plano, sem dados pessoais | processo | Não | Bruno Lucildo |
 | Premissa: os fluxos críticos são login, agendar e contratar plano | escopo | Não | Bruno Lucildo |
 | Premissa: a homologação é executada manualmente pelo responsável, com o roteiro | processo | Não | Bruno Lucildo |
 
@@ -123,3 +125,4 @@ Decisões compartilhadas: nenhum dado real de pessoas em testes; evidências sem
 | Data | O que mudou | Motivo |
 | --- | --- | --- |
 | 2026-12-22 | Criada em rascunho | `breakdown-specs` da Fase 4 |
+| 2026-12-22 | Tempo máximo nas esperas dos testes; ADR da ferramenta condicionado à aprovação do responsável; perguntas sobre a cobertura do roteiro (R7) e o local do relatório. Divisão da spec (E2E e homologação) não feita, por mudar o mapa | Falha de espera sem limite; regra do ADR; lacuna do roteiro |

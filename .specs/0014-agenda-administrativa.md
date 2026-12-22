@@ -55,14 +55,15 @@ Decisões compartilhadas: o fuso é o da barbearia; auditoria dos agendamentos f
 | R3 | A agenda exibe jornada, intervalos, folgas, férias, ausências e bloqueios do profissional, diferenciando ocupado, livre e indisponível | Must | Given um bloqueio, When abre o dia, Then ele aparece como indisponível |
 | R4 | O administrador cria agendamento escolhendo cliente cadastrado (0009), serviços, profissional ou "qualquer" e um horário entre os disponíveis | Must | Given os campos válidos, When confirma, Then o agendamento é criado com status Agendado e aparece na agenda |
 | R5 | Conflito de horário recusado pelo servidor aparece com mensagem clara e a lista de horários é recarregada | Must | Given um horário ocupado por outra sessão, When confirma, Then vê "horário indisponível" e a lista atualizada |
-| R6 | O administrador edita serviços, profissional, horário e observações enquanto o atendimento não começou; itens novos usam os valores vigentes e itens mantidos conservam o valor original | Must | Given um item mantido e um novo, When salva, Then o primeiro mantém o preço original e o segundo usa o atual |
+| R6 | O administrador edita serviços, profissional, horário e observações de agendamentos Agendado ou Confirmado até o horário de início; itens novos usam os valores vigentes e itens mantidos conservam o valor original; o novo horário segue as regras de criação (jornada, exceções, conflito, nunca no passado) e a consulta de horários desconsidera o próprio agendamento (0012 R11) | Must | Given um item mantido e um novo, When salva, Then o primeiro mantém o preço original e o segundo usa o atual; Given um novo horário que se sobrepõe ao próprio horário atual e está livre, Then é aceito; Given um Em atendimento ou Concluído, When tenta editar, Then recebe 422 |
 | R7 | O administrador cancela um agendamento antes do atendimento, com motivo opcional, e o horário é liberado | Must | Given um Agendado, When cancela, Then o status vira Cancelado e o horário volta a ser oferecido |
 | R8 | O administrador troca o profissional de um agendamento escolhendo entre os livres que executam os serviços | Must | Given um profissional livre, When troca, Then o agendamento muda de profissional sem conflito |
-| R9 | Atalho para criar um bloqueio de período na agenda, usando a regra e os endpoints da 0008 | Should | Given a agenda do dia, When cria o bloqueio, Then ele aparece e remove os horários oferecidos |
+| R9 | Atalho para criar um bloqueio de período na agenda, usando a regra e os endpoints da 0008 | Should | Given a agenda do dia, When cria o bloqueio, Then ele aparece e remove os horários oferecidos; Given um bloqueio que cobre agendamentos existentes, When cria, Then a tela avisa quais são e os agendamentos permanecem inalterados |
 | R10 | O detalhe do cliente (0009) e o do profissional (0007) mostram histórico de agendamentos e atendimentos com paginação | Must | Given um cliente com agendamentos, When abre o detalhe, Then vê o histórico paginado e ordenado do mais recente |
 | R11 | A agenda se atualiza ao vivo pelo fluxo da 0013, com reconsulta ao reconectar | Must | Given duas sessões, When uma cria um agendamento, Then a outra o vê sem recarregar |
 | R12 | Somente administradores acessam as telas e os endpoints de criação, edição e cancelamento administrativos | Must | Given um barbeiro, When chama a edição, Then recebe 403 |
 | R13 | Estados vazio, carregando e erro em todas as telas; acessibilidade AA (foco visível, rótulos, teclado) | Should | Given um dia sem agendamentos, When abre, Then vê o estado vazio com ação de criar |
+| R14 | Edição e troca de profissional publicam o evento "agendamento alterado" (só identificadores, gravado na tabela de eventos da 0011 na mesma transação) e geram auditoria sem dados pessoais, como a criação e o cancelamento | Must | Given uma troca de profissional, When a transação confirma, Then há o evento e o registro de auditoria sem valores pessoais; Given a transação desfeita, Then nenhum evento existe |
 
 ## 5. Fluxos e estados
 
@@ -87,7 +88,7 @@ Decisões compartilhadas: o fuso é o da barbearia; auditoria dos agendamentos f
 
 1. Criar as telas de agenda (dia, semana e mês), filtros e o painel lateral de detalhe.
 2. Criar o formulário de agendamento com busca de cliente, serviços e escolha de horário pela consulta da 0012.
-3. Implementar edição, cancelamento e troca de profissional pelos endpoints do núcleo, estendendo a API quando preciso (edição e troca) e atualizando `API.md`.
+3. Implementar edição, cancelamento e troca de profissional pelos endpoints do núcleo, estendendo a API quando preciso (edição, troca, evento "agendamento alterado" e auditoria; e a contagem de agendamentos por dia do mês para a visão mensal) e atualizando `API.md`.
 4. Integrar o fluxo ao vivo da 0013 e o atalho de bloqueio da 0008.
 5. Acrescentar o histórico aos detalhes do cliente e do profissional.
 6. Escrever testes de integração e E2E.
@@ -121,6 +122,8 @@ Decisões compartilhadas: o fuso é o da barbearia; auditoria dos agendamentos f
 | Decidido (2026-12-22): o administrador edita agendamento Agendado ou Confirmado até o início do atendimento | regras de edição | — | Bruno Lucildo |
 | Decidido (2026-12-22): o administrador cria agendamento a qualquer data futura, nunca no passado | agenda | — | Bruno Lucildo |
 | Decidido (2026-12-22): a visão mensal mostra a contagem de agendamentos por dia e clicar abre o dia | design | — | Bruno Lucildo |
+| Pergunta (default sugerido): a agenda oculta agendamentos Cancelados por padrão e os mostra pelo filtro de status; a contagem do mês não os conta | grade e visão mensal | Não | Bruno Lucildo |
+| Premissa: bloqueio criado sobre agendamentos existentes não os cancela nem move; a tela só avisa quais são (o mesmo vale para folga, férias e ausência da 0008, que não tratam agendamentos) | integridade da agenda | Não | Bruno Lucildo |
 | Direção visual e tokens (A DEFINIR em `DESIGN.md`) | aparência | Não (design system neutro) | Bruno Lucildo |
 
 ## 12. Refinamento
@@ -130,3 +133,4 @@ Decisões compartilhadas: o fuso é o da barbearia; auditoria dos agendamentos f
 | 2026-12-22 | Criada em rascunho | `breakdown-specs` da Fase 2 |
 | 2026-12-22 | Decisões do quiz de 2026-12-22 aplicadas (premissas aceitas e garantia de entrega dos eventos) | Quiz da Fase 2 |
 | 2026-12-22 | Visão mensal decidida: contagem por dia | Quiz das pendências não bloqueantes |
+| 2026-12-22 | R6: **antes** "enquanto o atendimento não começou", **depois** Agendado ou Confirmado até o horário de início (decisão já registrada em §11) e uso do parâmetro da 0012 R11; R9: critério para bloqueio sobre agendamentos; **R14 novo (Must)**: evento "agendamento alterado" e auditoria da edição e da troca (previstos no mapa e em `SECURITY.md` §6, sem requisito); contagem mensal em §7; 2 premissas/perguntas novas | Auditoria do `refine-spec`: evento e auditoria sem requisito, edição colidindo com o próprio horário, bloqueio sobre agendamentos sem regra |

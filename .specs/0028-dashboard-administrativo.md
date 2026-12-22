@@ -35,7 +35,7 @@
 
 O dashboard foi adiado da Fase 2 porque metade dos indicadores depende de planos e pagamentos. Agora ele **reúne** números que as outras specs já calculam: não cria regra de negócio nova. Cada indicador reutiliza a mesma consulta da tela de origem, para que o número do dashboard e o da listagem nunca divirjam.
 
-Decisões compartilhadas: dinheiro em centavos; fuso da barbearia; SSE da 0013 para atualizar a agenda; somente administrador; estados vazio, carregando e erro.
+Decisões compartilhadas: dinheiro em centavos; fuso da barbearia; SSE da agenda (0013, usado pela 0014) para atualizar a agenda; somente administrador; estados vazio, carregando e erro.
 
 ## 3. Necessidade de negócio
 
@@ -51,12 +51,12 @@ Decisões compartilhadas: dinheiro em centavos; fuso da barbearia; SSE da 0013 p
 | ID | Requisito | Prioridade | Critério de aceite |
 | --- | --- | --- | --- |
 | R1 | Mostra os agendamentos do dia e os próximos (próximas horas) com atalho para a agenda do dia | Must | Given agendamentos hoje, When abre, Then a contagem e a lista curta batem com a agenda |
-| R2 | Mostra atendimentos concluídos, cancelamentos e clientes ausentes do dia e do mês | Must | Given um cancelamento hoje, When abre, Then a contagem de cancelamentos o inclui |
+| R2 | Mostra atendimentos concluídos, cancelamentos e "Cliente ausente" do dia e do mês (data do atendimento, fuso da barbearia) | Must | Given um cancelamento hoje, When abre, Then a contagem de cancelamentos o inclui |
 | R3 | Mostra clientes cadastrados e profissionais ativos, com atalho para as listagens | Must | Given um profissional desativado, When abre, Then ele não entra na contagem de ativos |
-| R4 | Mostra assinaturas ativas e inadimplentes, com atalho para as listagens | Must | Given uma assinatura suspensa por atraso, When abre, Then entra em inadimplentes |
+| R4 | Mostra assinaturas ativas e inadimplentes, com atalho para as listagens; "inadimplentes" usa a mesma definição e a mesma consulta da lista de inadimplentes da 0026 (clientes com cobrança Vencida) | Must | Given um cliente com cobrança Vencida, When abre, Then entra em inadimplentes e o total é o da lista da 0026; Given uma assinatura suspensa por atraso, Then o cliente dela está entre os inadimplentes |
 | R5 | Mostra faturamento mensal, receita recorrente mensal e valores pendentes de recebimento do mês atual | Must | Given pagamentos do mês, When abre, Then os valores coincidem com os da 0027 |
 | R6 | Cada indicador leva à listagem ou ao relatório correspondente já filtrado | Must | Given o indicador "vencidas", When clica, Then abre a lista de cobranças vencidas |
-| R7 | Os indicadores de agenda se atualizam ao vivo pelo fluxo da 0013 | Should | Given o dashboard aberto, When um agendamento é criado, Then a contagem do dia atualiza |
+| R7 | Os indicadores de agenda se atualizam ao vivo pelo fluxo SSE da agenda (herdado da 0014) | Should | Given o dashboard aberto, When um agendamento é criado, Then a contagem do dia atualiza |
 | R8 | Somente administradores acessam; dados isolados por barbearia | Must | Given um barbeiro, When abre o endereço do dashboard, Then recebe 403 |
 | R9 | Cada bloco carrega de forma independente e falha sem derrubar os demais; estados vazio, carregando e erro | Should | Given falha em um bloco, When abre, Then os outros aparecem e o bloco mostra "Tentar novamente" |
 | R10 | Responsivo e acessível (AA): valores com rótulo textual, não só cor | Should | Given leitor de tela, When navega, Then cada indicador tem nome e valor |
@@ -114,9 +114,11 @@ Decisões compartilhadas: dinheiro em centavos; fuso da barbearia; SSE da 0013 p
 | Premissa: "próximos agendamentos" são os das próximas 3 horas | experiência | Não | Bruno Lucildo |
 | Premissa: o mês do dashboard é o mês corrente, sem seletor de período | escopo | Não | Bruno Lucildo |
 | Direção visual e tokens (A DEFINIR em `DESIGN.md`) | aparência | Não | Bruno Lucildo |
+| Pergunta (diverge de `BUSINESS.md` §3: Inadimplência é vencida **além da tolerância**; R4 usa toda cobrança Vencida, como a 0026; ver 0025 §11): definição de inadimplente no dashboard | R4 | Não | Bruno Lucildo |
 
 ## 12. Refinamento
 
 | Data | O que mudou | Motivo |
 | --- | --- | --- |
 | 2026-12-22 | Criada em rascunho | `breakdown-specs` da Fase 3 |
+| 2026-12-22 | R4: critério de aceite alinhado à definição de inadimplente da 0026 (antes só "suspensa por atraso", que divergia da lista de destino); R2: base de data e vocabulário "Cliente ausente"; R7: fonte do ao vivo herdada da 0014 (a 0013 não vira dependência nova); pergunta sobre inadimplente | Contradição com a 0026 (número do dashboard divergiria da listagem), vocabulário e dependências só do mapa |

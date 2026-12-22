@@ -50,9 +50,9 @@ Decisões compartilhadas: eventos por tabela e job; fuso da barbearia; auditoria
 
 | ID | Requisito | Prioridade | Critério de aceite |
 | --- | --- | --- | --- |
-| R1 | Um job marca como Vencida a cobrança Pendente de assinatura cujo vencimento passou (fuso da barbearia) | Must | Given vencimento ontem, When o job roda, Then a cobrança fica Vencida |
+| R1 | Um job marca como Vencida a cobrança Pendente de assinatura cujo vencimento passou, isto é, a partir do dia seguinte ao dia de vencimento (fuso da barbearia) | Must | Given vencimento ontem, When o job roda, Then a cobrança fica Vencida |
 | R2 | O administrador configura a tolerância em dias inteiros (0 a 30) e se a suspensão automática está ligada | Must | Given tolerância 3, When consulta a configuração, Then o valor aparece; Given 45, Then recebe 422 |
-| R3 | Passada a tolerância sem pagamento, e com a suspensão ligada, a assinatura Ativa é suspensa por atraso, uma vez | Must | Given vencimento há 4 dias e tolerância 3, When o job roda duas vezes, Then há uma só suspensão |
+| R3 | Passada a tolerância sem pagamento, e com a suspensão ligada, a assinatura Ativa é suspensa por atraso, uma vez; a tolerância esgota quando os dias em atraso passam do valor configurado (tolerância 0: suspende no primeiro dia de atraso) | Must | Given vencimento há 4 dias e tolerância 3, When o job roda duas vezes, Then há uma só suspensão; Given vencimento há 3 dias e tolerância 3, When o job roda, Then a assinatura segue Ativa |
 | R4 | Pagamento de cobrança Vencida (gateway ou manual) reativa a assinatura suspensa por atraso e registra a regularização | Must | Given assinatura suspensa por atraso, When a cobrança é paga, Then a assinatura volta a Ativa |
 | R5 | Assinatura suspensa pelo administrador (manual) não é reativada pelo pagamento | Must | Given suspensão manual, When o pagamento chega, Then continua Suspensa |
 | R6 | O cliente recebe aviso no app para: vencimento próximo, pagamento pendente, cobrança vencida, suspensão e pagamento confirmado, sem duplicar o mesmo aviso | Must | Given cobrança vencida, When o job roda, Then uma só notificação "vencida" é criada |
@@ -117,9 +117,14 @@ Decisões compartilhadas: eventos por tabela e job; fuso da barbearia; auditoria
 | Premissa: tolerância padrão de 5 dias e suspensão automática ligada para barbearias novas | configuração | Não | Bruno Lucildo |
 | Premissa: aviso de vencimento próximo 3 dias antes | experiência | Não | Bruno Lucildo |
 | Premissa: assinatura suspensa por atraso permanece suspensa até regularizar ou o administrador cancelar; não há cancelamento automático | regra | Não | Bruno Lucildo |
+| Pergunta (sugestão: só reativa quando não restar cobrança Vencida da assinatura): pagamento de uma de várias cobranças Vencidas reativa a assinatura? | R4 | Não | Bruno Lucildo |
+| Pergunta (sugestão: "pendente" avisa quando a cobrança do ciclo é gerada, "vencimento próximo" 3 dias antes e "vencida" ao virar Vencida; o "pendente" que reaparece após o vencimento do R7 seria o próprio aviso "vencida"): quando exatamente cada aviso sai | R6 e R7 | Não | Bruno Lucildo |
+| Pergunta (sugestão: o job desta spec cancela a assinatura Pendente quando a primeira cobrança vira Vencida, conforme a premissa da 0023): quem executa o cancelamento automático da assinatura Pendente | 0023 e R3 (que só suspende Ativa) | Não | Bruno Lucildo |
+| Pergunta (diverge de `BUSINESS.md` §3, que define Inadimplência como vencida **além da tolerância**; esta spec e as 0026, 0027 e 0028 chamam de inadimplente a cobrança já Vencida): qual definição vale para listas, relatórios e dashboard | 0026, 0027 e 0028 | Não (sugestão: manter Vencida e destacar as além da tolerância) | Bruno Lucildo |
 
 ## 12. Refinamento
 
 | Data | O que mudou | Motivo |
 | --- | --- | --- |
 | 2026-12-22 | Criada em rascunho | `breakdown-specs` da Fase 3 |
+| 2026-12-22 | R1: momento exato do vencimento; R3: regra da fronteira da tolerância com critério extra; quatro perguntas não bloqueantes (reativação com várias Vencidas, momento dos avisos, cancelamento da Pendente, definição de inadimplente versus `BUSINESS.md`) | Bordas ambíguas, avisos sobrepostos e divergência de vocabulário com o `BUSINESS.md` |

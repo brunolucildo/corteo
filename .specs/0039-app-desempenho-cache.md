@@ -54,9 +54,9 @@ Decisões compartilhadas: nenhum dado pessoal em log; RLS e permissões no servi
 | R4 | As listas longas rolam sem travar e carregam por páginas | Must | Given uma lista de 100 itens, When rola, Then não há quedas perceptíveis conforme a meta |
 | R5 | Ao falhar a rede, as telas de leitura mostram o último dado carregado com a indicação "dados de HH:MM, sem conexão" | Must | Given a rede cortada, When abre "Próximos", Then vê o último dado com a indicação |
 | R6 | Ações de escrita sem rede são recusadas com mensagem clara, sem fila silenciosa | Must | Given sem rede, When tenta cancelar, Then vê a mensagem e nada é enviado |
-| R7 | O cache é isolado por conta e barbearia e é apagado ao sair da conta, ao trocar de conta e quando o titular é anonimizado | Must | Given logout, When abre outra conta, Then não há dado da anterior |
-| R8 | O cache tem validade máxima e nunca é usado como verdade quando há rede: com conexão, os dados são reconsultados | Must | Given conexão, When abre a tela, Then mostra o dado do servidor |
-| R9 | Nenhum dado de pagamento, senha ou token fica no cache de dados; credenciais seguem o armazenamento seguro da 0010 | Must | Given o cache, When inspeciona, Then não há senha, token nem dados de pagamento |
+| R7 | O cache é isolado por conta e barbearia e é apagado ao sair da conta, ao trocar de conta e quando o titular é anonimizado (no aparelho, ao detectar a sessão revogada pela anonimização) | Must | Given logout, When abre outra conta, Then não há dado da anterior; Given sessão revogada pela anonimização, When o app tenta renovar, Then o cache é apagado |
+| R8 | O cache tem validade máxima (premissa da seção 11) e nunca é usado como verdade quando há rede: com conexão, os dados são reconsultados | Must | Given conexão, When abre a tela, Then mostra o dado do servidor; Given cache mais antigo que a validade e sem rede, When abre a tela, Then não o exibe e mostra "sem conexão" |
+| R9 | Nenhum dado de pagamento (código Pix, linha digitável, dados do pagador), senha ou token fica no cache de dados; credenciais seguem o armazenamento seguro da 0010; valores e vencimentos exibidos em "meu plano" podem ser guardados | Must | Given o cache, When inspeciona, Then não há senha, token, código Pix, linha digitável nem dados do pagador |
 | R10 | Estados de "sem conexão", carregando e erro consistentes nas telas; acessibilidade AA preservada | Should | Given a perda de conexão, When a tela está aberta, Then um aviso discreto aparece e some ao reconectar |
 
 ## 5. Fluxos e estados
@@ -115,9 +115,11 @@ Decisões compartilhadas: nenhum dado pessoal em log; RLS e permissões no servi
 | Metas numéricas e aparelho de referência | critério de pronto | Não (definidos no plano, a partir da linha de base) | Bruno Lucildo |
 | Premissa: telas de leitura com cache são próximos agendamentos, agenda do barbeiro, meu plano, notificações, agenda e dashboard do administrador | escopo | Não | Bruno Lucildo |
 | Premissa: validade máxima do cache de 24 horas | privacidade | Não | Bruno Lucildo |
+| O cache guarda dados pessoais no aparelho (nomes de clientes na agenda do administrador, agendamentos): deve ficar em armazenamento criptografado da plataforma ou basta o isolamento do app? Sugestão: armazenamento criptografado para os dados da agenda do administrador e dos agendamentos | privacidade e `SECURITY.md` | Não (decidido no plano, com ADR) | Bruno Lucildo |
 
 ## 12. Refinamento
 
 | Data | O que mudou | Motivo |
 | --- | --- | --- |
 | 2026-12-22 | Criada em rascunho | `breakdown-specs` da Fase 4 |
+| 2026-12-22 | R7 com o gatilho da anonimização no aparelho; R8 com critério da validade vencida; R9 define "dados de pagamento" (sem conflito com o cache de "meu plano"); pergunta sobre criptografia do cache | Critérios ausentes; termo ambíguo; dado pessoal no aparelho |
