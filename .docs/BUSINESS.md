@@ -61,7 +61,7 @@
 | --- | --- | --- |
 | **Must (MVP)** | Fases 1 a 3 do `ROADMAP.md` com **app básico**: fundação, agendamentos, planos e financeiro (inclui estimativa de comissão) | decidido 2026-12-22 |
 | Should/Could | Fase 4: finalização dos apps, push completo, otimizações, testes de homologação; distribuição do app (A DEFINIR) | decidido 2026-12-22 |
-| Won't (por ora) | Fase 5: caixa, despesas, estoque e produtos, programa de fidelidade, múltiplas unidades, painéis avançados | contexto inicial; "gestão de comissões" saiu da Fase 5 |
+| Won't (por ora) | Fase 5: caixa, despesas, estoque e produtos, programa de fidelidade, múltiplas unidades (nível dentro da barbearia, decidido em 2026-12-22), painéis avançados; specs 0043 a 0054 | contexto inicial; "gestão de comissões" saiu da Fase 5 |
 | **Fora de escopo** | Marketplace de barbearias; folha de pagamento; emissão de nota fiscal; pagamento presencial (o app não processa) | decidido 2026-12-22 |
 
 > ⚠ A DEFINIR: o que exatamente é "app básico" no MVP (quais telas e se inclui push) — impacto: escopo das specs de mobile nas Fases 2 e 3 — dono: Bruno Lucildo
@@ -94,7 +94,7 @@
 - Todo consumo de benefício é registrado.
 - Cancelar uma assinatura **não apaga** o histórico.
 
-> ⚠ A DEFINIR: o que acontece com créditos não usados ao trocar de plano, e como "período de cobrança" se relaciona com "plano mensal" — impacto: modelo de assinatura — dono: Bruno Lucildo
+> **Decidido (2026-12-22, Fase 3):** o período de cobrança é **mensal**, com vencimento no mesmo dia da contratação; a **troca de plano vale no próximo ciclo** e os créditos não usados do plano anterior **não migram**; o cliente **cancela direto** (vale no fim do ciclo pago) e a **alteração é solicitada** e decidida pelo administrador; benefícios e descontos são **texto informativo**; o cliente escolhe **"usar plano"** ao agendar (crédito reservado, devolvido se cancelar; Cliente ausente consome); a **suspensão por atraso bloqueia só os créditos**, e o agendamento avulso continua.
 
 ### 6.4 Pagamentos e inadimplência
 
@@ -112,7 +112,9 @@
 - Para atendimentos feitos **por plano**, a mensalidade é **rateada entre os barbeiros pelo número de atendimentos concluídos no mês**, e cada barbeiro recebe o seu percentual sobre a sua parte.
 - Administrador e barbeiro veem a estimativa do mês. Ao virar o mês, o administrador pode marcá-lo como **"pago"** (fechamento mensal).
 
-> ⚠ A DEFINIR: planos sem limite de usos e meses sem assinantes (efeito no rateio); arredondamento; o que ocorre com atendimentos concluídos após o fechamento — impacto: cálculo do módulo `financeiro` — dono: Bruno Lucildo
+> **Decidido (2026-12-22, Fase 3):** o rateio usa as **mensalidades confirmadas no mês**; sem atendimento por plano no mês, **não há nada a ratear**; o arredondamento é **half-up em cada parte** (a soma pode diferir em centavos); atendimento concluído **após o fechamento** entra como **ajuste no mês aberto seguinte**. Planos sem limite de usos entram no rateio como os demais.
+>
+> ⚠ A DEFINIR (premissas da spec 0030, não bloqueantes): pool único de mensalidades por barbearia e percentual base no rateio — impacto: cálculo — dono: Bruno Lucildo
 
 ## 7. Métricas de sucesso
 
@@ -137,5 +139,5 @@ Ver as marcas `A DEFINIR` acima e a seção "Decisões e premissas". Pendências
 | Critério de sucesso do portfolio | A DEFINIR | R1 | definição de pronto | Bruno Lucildo |
 | Significado de "app básico" | A DEFINIR | R8 | escopo mobile | Bruno Lucildo |
 | Cancelamento até 2 horas antes; reagendamento aprovado pelo administrador; status inicial Agendado; "qualquer profissional" por menor carga; intervalo de início por serviço | decidido | quiz da Fase 2, 2026-12-22 | fluxo de agenda | — |
-| Detalhes de créditos de plano e de rateio de comissão | A DEFINIR | contexto §5.3 e R2 | cálculo financeiro | Bruno Lucildo |
+| Créditos de plano, troca de plano, rateio, arredondamento e ajuste pós-fechamento | decidido (pool e percentual base do rateio: premissas em validação) | quiz da Fase 3, 2026-12-22 | cálculo financeiro | Bruno Lucildo (só as premissas) |
 | Registro manual de pagamento vale para mensalidades; app não processa serviço avulso | decidido | confirmação G4, 2026-12-22 | escopo de `pagamentos` | — |
