@@ -1,6 +1,6 @@
 # Plano — Cadastro de serviços e categorias
 
-- **Status:** rascunho
+- **Status:** pronto para implementar
 - **Slug:** servicos-cadastro
 - **Spec:** `.specs/0006-servicos-cadastro.md`
 - **Data:** 2026-12-22
@@ -63,15 +63,49 @@ Nenhuma externa. Contrato público do módulo (consulta de serviço ativo por id
 6. Telas web com cliente gerado.
 7. Testes de integração (incluindo isolamento) e E2E.
 
+## Reconciliação com o Advisor (2026-12-22)
+Sem pendência bloqueante. **Prevalece** sobre as demais seções (inclusive caminhos e "down" de migration).
+
+### Premissas não confirmadas (citar no PR)
+P1 não administrador recebe 404 para serviço inativo por id. P2 serviço ativo exige categoria ativa, inclusive ao reativar. P3 nome de categoria único entre ativas, sem diferenciar maiúsculas. P4 preço zero aceito. P5 tetos no domínio: nome 120, descrição 500, preço 10.000.000 centavos, duração e adicional 1.440. P6 edição concorrente: vale a última gravação; PATCH só dos campos enviados. P7 busca ignora maiúsculas, não acentos. P8 catálogo não é auditado (não-objetivo). P9 R9 atendido com valores vigentes e `atualizadoEm`. Sem contrato público nem eventos nesta spec: `modules/servicos/index.ts` exporta só `ServicosModule`.
+
+### Código real
+- Paginação já existe em `apps/api/src/shared/paginacao.ts`; novo `shared/listagem.ts` acrescenta busca, estado e ordenação.
+- Testes ao lado do código (`*.spec.ts`, `*.app.spec.ts`, `*.integration.spec.ts`); E2E em `e2e/api/servicos.spec.ts` e `e2e/web/servicos.spec.ts`; web em `app/(area)/area/` e `componentes/`. Reversão manual em `apps/api/drizzle/REVERSAO.md`. Cliente à mão: `packages/cliente-api/src/index.ts`.
+- Mover (sem mudar comportamento): `identidade-acesso/infrastructure/erro-postgres.ts` → `src/infrastructure/`; `objeto` e `texto` de `presentation/requisicao.ts` → `src/shared/corpo-requisicao.ts`. Registrar `ServicosModule` em `app.module.ts`.
+- Teste do parser de dinheiro: `vitest` (já usado na API) como devDependency da web, com script `test`.
+
+### Modelo e migration 0009
+- `categoria_servico(id, tenant_id, nome, ativa, criado_em, atualizado_em)`; `servico(id, tenant_id, categoria_id, nome, descricao null, preco_centavos, duracao_minutos, tempo_adicional_minutos, ativo, criado_em, atualizado_em)`. `colunaTenantId()`, `indicePorTenant()`, datas do `Relogio` sem default.
+- Únicos `(tenant_id, id)` nas duas; parciais `servico_nome_ativo_unique` `(tenant_id, lower(nome)) WHERE ativo` e `categoria_servico_nome_ativa_unique` `WHERE ativa`; FK composta `(tenant_id, categoria_id)` e índice. CHECK: preço >= 0, duração > 0, adicional >= 0, nome não vazio.
+- Gerar com `drizzle-kit generate` e completar o SQL como na 0008; `when` do journal **maior que 1797994253271**. Por tabela: `REVOKE ALL FROM PUBLIC`, `habilitar_isolamento_por_barbearia`, `REVOKE UPDATE, DELETE` e `GRANT UPDATE` só nas colunas editáveis (serviço: categoria_id, nome, descricao, preco_centavos, duracao_minutos, tempo_adicional_minutos, ativo, atualizado_em; categoria: nome, ativa, atualizado_em). Nenhuma política extra. REVERSAO: `servico` antes de `categoria_servico`.
+
+### Domínio, concorrência, erros
+- Casos de uso um por fluxo; visibilidade por papel na `application` (recebe `vinculo.papel`); `presentation` não importa `domain`. Nome: NFC, trim, espaços colapsados, sem controles; descrição aceita quebra de linha, vazia vira null; recusar NUL também em `busca`. Números só inteiros do JSON; devolver todos os erros de campo. PATCH sem mudança: 200 sem mexer em `atualizado_em`.
+- Desativar categoria: `FOR NO KEY UPDATE` na categoria, depois contar serviços ativos. Criar/reativar/trocar categoria: `FOR SHARE` na categoria e conferir `ativa`. Alterar serviço: trava serviço, depois categoria. Serviço inativo pode manter categoria inativa; categoria nova precisa ser ativa. `23505` traduzido com `violaRestricaoUnica` **fora** do `comBarbearia`. Filtro explícito por `tenant_id` além da RLS.
+- 400 por campo: inválido, ou `categoriaId` malformado/inexistente/alheia/inativa ao criar ou trocar (mesma mensagem). 404 único: id malformado, inexistente, alheio ou inativo para não administrador. 409 (`ConflitoDeCampoException`): nome (`nome`), categoria com serviços ativos (`ativa`), reativar com categoria inativa (`categoriaId`).
+
+### API e listagem
+- `GET/POST /v1/servicos`, `GET/PATCH /v1/servicos/{id}`, idem `/v1/categorias-servico`; sem DELETE. Leitura: três papéis; escrita: administrador. Uma marcação por método; `no-store`; 201 nasce ativo.
+- DTO serviço: `id, nome, descricao, categoria {id,nome}, precoCentavos, duracaoMinutos, tempoAdicionalMinutos, ativo, criadoEm, atualizadoEm`; categoria: `id, nome, ativa, criadoEm, atualizadoEm`. Entrada `categoriaId`; no PATCH `null` só em `descricao`; corpo sem campo é 400.
+- Lista: `?pagina&tamanho&busca&estado=ativos|inativos|todos&ordenar=campo|-campo` (+`categoriaId` em serviços). `estado` padrão `ativos`; outro valor para não administrador: 403. Ordenação em lista permitida (serviço: nome, precoCentavos, duracaoMinutos, atualizadoEm; categoria: nome, atualizadoEm), padrão nome, desempate por id; nome com `COLLATE "pt-BR-x-icu"`. Busca até 120, `strpos(lower(nome), lower($1)) > 0`; parâmetro repetido 400.
+
+### Web
+`/area/servicos`, `/novo`, `/[id]`, `/area/categorias`; menu só para administrador, "Acesso restrito" para os demais. Seguir `lista-acessos.tsx` e extrair guarda de administrador e paginação (manter `barbearias.spec.ts` verde). Filtros e página na URL. `componentes/dinheiro.ts` faz parse por texto (aceita `45`, `45,9`, `45,90`, `1.234,56`; recusa `45,999`, `-1`, `abc`). Edição envia só o alterado; seletor com categorias ativas (tamanho 100) + a atual; confirmação ao cancelar e `beforeunload`; vazios distintos; não exibir `atualizadoEm`.
+
+### ADRs e documentos
+0027 (dinheiro em centavos) e 0028 (convenção de listagem), `proposto`. Atualizar API, DATA, DESIGN §9, TESTING, DEVELOPMENT §0.1, SECURITY §2.3, AGENTS, `.adrs/README.md`, REVERSAO.
+
 ## Fatias de implementação
 | # | Fatia | Requisitos | Testes | Status |
 | - | ----- | ---------- | ------ | ------ |
-| 1 | Caminho mais fino: criar categoria e serviço (domínio, persistência, endpoint, RLS) e listar ativos como cliente | R1, R3 (criar), R6, R7 | Unitário: validações; integração: criar e listar; isolamento A×B; E2E API: admin cria, cliente lista, cliente cria → 403 | pendente |
-| 2 | Edição, unicidade de nome entre ativos e valores vigentes + data de alteração | R1, R2, R9 | Unitário/integração: nome duplicado entre ativos recusado e permitido com inativo; `atualizado_em` muda ao editar preço | pendente |
-| 3 | Ativar/desativar sem exclusão; categoria com serviços ativos recusa desativação | R3, R4 | Integração: desativado some dos ativos e é legível por id; recusa com mensagem; nenhuma rota `DELETE` | pendente |
-| 4 | Listagem com busca, filtros, ordenação e paginação (convenção em `API.md`) | R5 | Integração: 30 serviços, filtro por categoria + busca; limites (tamanho 101 → 400/limitado conforme convenção) | pendente |
-| 5 | Telas web de categorias e serviços | R8 | E2E Playwright web: criar, editar, desativar, filtrar; vazio orienta criar categoria; aviso de alterações não salvas | pendente |
-| 6 | Documentação e ADR | R5, R7 | Revisão de `API.md`; teste de isolamento do módulo rodado nos gates | pendente |
+| 1 | Mover utilitários; migration 0009; criar categoria e serviço; listar ativos paginado e consultar por id | R1, R3, R6, R7, R9 | Unit.: nome, preço, duração, decimal, texto. App: 401/400/403/404. Integração: catálogo, vazamento, FK composta, sem DELETE nem UPDATE de tenant_id. E2E API: admin cria, cliente lista, cliente cria 403, A×B | pendente |
+| 2 | Editar; unicidade entre ativos | R1, R2, R3, R9 | Integração: duplicado com caixa/acento 409, nome de inativo liberado, A×B, criações simultâneas, `atualizadoEm`. E2E API | pendente |
+| 3 | Ativar/desativar; regras categoria–serviço | R3, R4 | Unit.; integração: recusas 409 e corridas. E2E API: inativo some para o cliente; DELETE 404 | pendente |
+| 4 | Busca, filtros, ordenação | R5 | Unit. listagem; integração: 30 serviços, `%`/`_`, ordem ICU, empate, 101 → 400, 403 | pendente |
+| 5 | Web: categorias e base compartilhada | R3, R8 | E2E web, inclusive regressão de Acessos | pendente |
+| 6 | Web: serviços | R1, R2, R5, R8 | Unit. dinheiro; E2E web | pendente |
+| 7 | ADRs, documentos, REVERSAO exercitada, revisão | R5, R7 | Suíte completa, verificar:contrato | pendente |
 
 ## Arquivos previstos
 - `apps/api/src/modules/servicos/{domain,application,infrastructure,presentation}/` — módulo de referência
@@ -100,8 +134,4 @@ Nenhuma externa. Contrato público do módulo (consulta de serviço ativo por id
 ## Perguntas abertas
 | Pergunta | Impacto | Bloqueante? | Quem decide |
 | -------- | ------- | ----------- | ----------- |
-| Validação do plano pelo Advisor e "pronto para implementar" | libera código | Sim (sair de rascunho) | Responsável/Advisor |
-| Gate de QA.md com comando A DEFINIR até a 0001 | gates | Sim até a 0001 concluir | Bruno Lucildo |
-| Granularidade mínima de horário (duração em múltiplos de 5/15 min) | agenda (Fase 2) | Não (minutos inteiros sem granularidade) | Bruno Lucildo |
-| Confirmar R9 (valores vigentes + data de alteração) | contrato com a Fase 2 | Não | Bruno Lucildo |
-| Unicidade de nome de categoria entre ativas | cadastro | Não (premissa) | Bruno Lucildo |
+| Confirmar as premissas P1 a P9 | regras do catálogo | Não (registrar no PR) | Bruno Lucildo |
