@@ -1,6 +1,6 @@
 # Plano — Vínculos, papéis e permissões
 
-- **Status:** rascunho
+- **Status:** implementado (aguarda PR e revisão)
 - **Slug:** identidade-vinculos-papeis
 - **Spec:** `.specs/0005-identidade-vinculos-papeis.md`
 - **Data:** 2026-12-22
@@ -70,16 +70,57 @@ Sem sistemas externos. Eventos no mesmo processo (ADR 0003): na Fase 1 o evento 
 6. Telas web: escolha de barbearia e "Acessos"; cliente gerado regenerado.
 7. Testes de integração e E2E de API (isolamento com requisições reais) e web; atualizar docs e registrar ADRs.
 
+## Reconciliação com o Advisor (2026-12-22)
+Parecer: sem pendência bloqueante (RULES §8). O que segue **prevalece** sobre as seções anteriores em caso de conflito.
+
+### Premissas (reversíveis, a citar no PR)
+- Cliente desativado que digita o código não é reativado: `409` com o mesmo texto para vínculo ativo ou inativo ("Esta conta já tem vínculo com esta barbearia. Se não consegue acessar, fale com o administrador.").
+- Barbearia inativa: `403` idêntico ao de "sem vínculo"; CLI recusa; R13 omite.
+- CLI ou `CriarVinculoBarbeiro` sobre conta que já tem vínculo: recusa tipada (CLI saída 3); troca de papel só em "Acessos". Conta que já é cliente não vira o 1º administrador pela CLI. (A 0007 terá de decidir o caso "barbeiro que antes era cliente".)
+- Administrador pode alterar a si mesmo, sujeito a R8.
+- Lista de acessos expõe só nome, papel, estado e data (sem e-mail); `Cache-Control: no-store`.
+- Limite da entrada por código com chave `contaId` (várias contas no mesmo IP não são limitadas em conjunto).
+- R13 e a matriz da Fase 1 seguem como estão. Mudança de papel para cliente também emite o evento.
+
+### Ajustes ao código real
+- Não existe `src/compartilhado/`: guardas, decorators e portas em `apps/api/src/shared/autenticacao/`; implementações em `apps/api/src/infrastructure/`. Módulo plano por camada (sem subpastas `vinculo|auditoria`). Esquema em `src/infrastructure/esquema/{vinculo,auditoria}.ts`, exportado no `index.ts`.
+- Marcar `GET conta`, `GET sessoes` e `DELETE sessoes/:id` com `@SemBarbearia()` na fatia 1.
+- CORS (`shared/configurar-app.ts`): permitir `X-Barbearia` e `PATCH`, com teste.
+- Migration: `drizzle/meta` não tem snapshot da 0007; o `generate` vai reemitir `redefinicao_senha` (remover do SQL novo). O `when` das novas entradas deve ser maior que `1797980000000`, senão o migrator pula sem erro. Reversão vai em `apps/api/drizzle/REVERSAO.md`.
+- Não abrir transação em guarda ou interceptor: a guarda só valida e põe `{ vinculoId, barbeariaId, papel }` na requisição. Cabeçalho ausente ou não UUID → `400` (antes de chegar ao executor).
+- Sem rota de teste no E2E: usar `GET /v1/acessos`.
+- Testes de integração/app ficam ao lado do código (`*.integration.spec.ts`, `*.app.spec.ts`); `apps/api/test/` só helpers. Web em `app/(area)/area/{barbearias,acessos}/`, componentes em `apps/web/componentes/`.
+- `packages/cliente-api/src/index.ts` não é todo gerado: criar o erro `proibido` para 403 e tratar em `apps/web/sessao/mensagens.ts`.
+- `CriarVinculoBarbeiro` e o registro de auditoria recebem `tx: TransacaoBanco`. Auditoria tem `detalhes jsonb` nulo, só chaves permitidas (papel anterior/novo), nunca valor pessoal.
+- Paginação em acessos e auditoria: `?pagina=1&tamanho=20` (máx. 100) → `{ itens, pagina, tamanho, total }`.
+- Evento: porta mínima `PublicadorEventos` em `src/shared/`, sem dependência nova; publica após o commit, aguarda o consumidor; falha registrada só com nome do evento e tipo do erro, sem derrubar a requisição.
+
+### Decisões técnicas
+**Leitura antes do tenant:** política RLS adicional `FOR SELECT` por `conta_id` (não `SECURITY DEFINER`, que criaria caminho privilegiado na API e dependeria de `BYPASSRLS`).
+- Executor ganha `comConta(contaId, trabalho)` (mesma validação de UUID); **toda** transação define `app.tenant_id` e `app.conta_id`, a não usada vazia (políticas permissivas somam por OR). Implementar também em `ExecutorTransacionalIndisponivel`.
+- `vinculo`: `id`, `tenant_id` FK barbearia, `conta_id` FK conta, `papel` com CHECK, `ativo`, `criado_em`, `atualizado_em`; únicos `(tenant_id, conta_id)` e `(tenant_id, id)`; índice em `conta_id`; `REVOKE ALL FROM PUBLIC`; `habilitar_isolamento_por_barbearia`; depois `REVOKE UPDATE, DELETE` e `GRANT UPDATE (papel, ativo, atualizado_em)` para `corteo_app`; política `leitura_dos_proprios_vinculos` (`PERMISSIVE FOR SELECT TO corteo_app USING (conta_id = nullif(current_setting('app.conta_id', true), '')::uuid)`). Usar `colunaTenantId()`, `indicePorTenant()` e `Relogio`.
+- `auditoria`: `id`, `tenant_id`, `grupo`, `acao`, `ator_tipo` (`conta`|`cli`), `ator_conta_id` (FK, nulo), `alvo_tipo`, `alvo_id`, `detalhes`, `ocorrida_em`; `CHECK ((ator_tipo = 'conta') = (ator_conta_id IS NOT NULL))`; índice `(tenant_id, ocorrida_em DESC, id)`; só inserção e leitura para `corteo_app`; sem CHECK restringindo `grupo`.
+- `apps/api/test/verificar-catalogo.ts`: exceção explícita só para o par (`vinculo`, `leitura_dos_proprios_vinculos`), exigindo permissiva, comando `r`, só `corteo_app`, `USING` com `app.conta_id`, sem `WITH CHECK`; provar que a mesma política em outra tabela ou `FOR ALL` é acusada.
+- **Resolvedor:** porta `ResolvedorVinculo` em `shared/autenticacao` (molde de `VerificadorAcesso`), implementada em `identidade-acesso/application`; usa `comConta`, filtra `conta_id` e `tenant_id`, exige vínculo e barbearia ativos, sem cache. O join com `barbearia` é exceção de leitura à premissa da 0002 (registrar no ADR 0025).
+- **Guardas:** segundo `APP_GUARD`, depois de `GuardaAutenticacao`; marcações `@Publica()`, `@SemBarbearia()`, `@Papeis(...)` (atalho para os três); rota sem marcação exige vínculo e nega 403. Teste de app enumera handlers (`ModulesContainer`/`MetadataScanner`) exigindo exatamente uma marcação, provado com controller fictício. `403` idêntico para sem vínculo, inativo, barbearia inexistente ou inativa. `Papel` em `shared/autenticacao` (`presentation` não importa `domain`).
+- **Entrada por código:** reutilizar `ConsultarBarbeariaPorCodigo` (`BarbeariaModule`), traduzindo para um único `404`; `ON CONFLICT DO NOTHING RETURNING` → sem linha `409`; vínculo e auditoria na mesma transação. Limite: `REGRA_LIMITE_ENTRADA_CODIGO` (`entrada_codigo`, 5/15 min/15 min) em `domain/limites.ts`; `reservar` antes; `zerar` só quando o vínculo for criado.
+- **CLI:** `vinculo:criar-administrador --email --codigo`, molde de `src/cli/criar-barbearia.ts`; repositório `infrastructure/repositorio-vinculo-admin.ts`; uma transação, `tenant_id` explícito, ator `cli`; saídas 0–3 como hoje e 4 = conta ou barbearia não encontrada (mensagens distintas); imprime o id da barbearia, nunca o e-mail.
+- **Último administrador:** `SELECT ... WHERE tenant_id=$1 AND (id=$2 OR (papel='administrador' AND ativo)) ORDER BY id FOR NO KEY UPDATE`; domínio puro decide pelo estado final; alvo ausente 404, último administrador 409; reconfirmar que o ator ainda é administrador ativo; sem mudança real, sem UPDATE e sem auditoria.
+- **Rotas:** `GET/POST /v1/vinculos` (`@SemBarbearia`), `GET /v1/acessos`, `PATCH /v1/acessos/{id}`, `GET /v1/acessos/auditoria` (só grupo `acesso`), estas três para administrador.
+- **E2E:** criar barbearia e administrador pelas CLIs de `apps/api/dist/cli/` com `DATABASE_ADMIN_URL`. Web guarda só o id da barbearia escolhida e revalida com `GET /v1/vinculos`.
+- **ADRs:** 0025 (vínculos, leitura por conta, cabeçalho e guardas) e 0026 (auditoria), ambos `proposto`.
+- **Risco:** testes de RLS, corrida e catálogo ficam em `test:integration`, fora do gate de merge.
+
 ## Fatias de implementação
 | # | Fatia | Requisitos | Testes | Status |
 | - | ----- | ---------- | ------ | ------ |
-| 1 | Caminho mais fino: CLI vincula administrador, e uma rota protegida de teste responde 200 com `X-Barbearia` válido e 403/400 nos demais casos, com RLS efetiva | R1, R2, R3, R4, R6 | Unitário: regra de vínculo único; integração: 400/403 e RLS; E2E API (Playwright): barbearia do cabeçalho vale na RLS | pendente |
-| 2 | Guarda de papel por padrão e teste de rota sem papel | R4 | Integração: cliente em rota de administrador → 403; rota nova sem marcação falha em teste | pendente |
-| 3 | Consulta dos próprios vínculos (sem barbearia) | R13, R2 | Integração/E2E API: 2 ativos + 1 inativo → 2 com nome e papel | pendente |
-| 4 | Entrada por código com resposta única e limite | R5 | Unitário; integração: código inválido = inativo; bloqueio após 5 falhas; E2E API | pendente |
-| 5 | Gestão de acessos: listar, ativar/desativar, mudar papel; último administrador; efeito imediato | R7, R8 | Unitário (TDD) de R8; integração: desativado → 403 imediato sem esperar o token; idempotência | pendente |
-| 6 | Auditoria de acesso e consulta restrita; serviço interno de barbeiro; evento de cliente | R9, R10, R12 | Integração: registro em toda mudança, sem PII; cliente lê auditoria → 403; evento publicado | pendente |
-| 7 | Telas web: escolha de barbearia e "Acessos" | R11 | E2E Playwright web: duas barbearias → escolher; administrador ativa/desativa | pendente |
+| 1 | Base: migrations, `comConta`, registro de auditoria, CLI de administrador, guardas por padrão, marcação das rotas atuais, CORS e `GET /v1/acessos` | R1, R2, R3, R4, R6, R9 (criação) | Unitário: papéis e guarda. App: enumeração de rotas, 400/403, CORS. Integração: catálogo, política por conta (2 contas × 2 barbearias, sem vazar em `comBarbearia`), auditoria sem UPDATE/DELETE, CLI atômica e códigos de saída. E2E API: A × B pelo cabeçalho | concluída (lint, format, typecheck, build; 288 unit, 166 integração, 78 E2E) |
+| 2 | Consulta dos próprios vínculos | R13 | Integração: 2 ativos + 1 inativo; barbearia inativa omitida. E2E API | concluída (290 unit, 172 integração, 80 E2E) |
+| 3 | Entrada por código, limite e evento de cliente | R5, R9, R10 (evento) | Unitário: 409 não zera o limite. Integração: malformado = inexistente = inativa; entradas simultâneas criam um vínculo; evento só após commit. E2E API: 404, 409, 429; cliente em rota de administrador → 403 | concluída (296 unit, 180 integração, 87 E2E) |
+| 4 | Alterar acesso: ativar, desativar, papel | R7, R8, R9 | Unitário (TDD): R8. Integração: corrida entre dois administradores, vínculo de outra barbearia → 404, idempotência sem auditoria. E2E API: desativado → 403 com o mesmo token | concluída (321 unit, 186 integração, 88 E2E) |
+| 5 | Consulta da auditoria e `CriarVinculoBarbeiro(tx, ...)` | R10, R12 | Integração: rollback junto com a transação de quem chama; recusa se já houver vínculo; registro sem dado pessoal. E2E API: cliente → 403 | concluída (326 unit, 194 integração, 89 E2E) |
+| 6 | Web: entrada por código, escolha da barbearia, "Acessos" | R11 | E2E web: sem vínculo → código; duas barbearias → escolher; administrador desativa/ativa; mensagem do último administrador | concluída (326 unit, 194 integração, 98 E2E) |
+| 7 | Documentos, ADRs 0025 e 0026, gates e suítes fora do gate | todos | Gates 1 a 3, `pnpm test`, `test:integration`, `deps:verificar`, `verificar:contrato` | concluída (gates 1 a 3 e suítes fora do gate verdes: 326 unit, 194 integração, 100 E2E) |
 
 ## Arquivos previstos
 - `apps/api/src/modules/identidade-acesso/{domain,application,infrastructure,presentation}/vinculo|auditoria/` — domínio e casos de uso
@@ -101,17 +142,20 @@ Sem sistemas externos. Eventos no mesmo processo (ADR 0003): na Fase 1 o evento 
 - Reverter: migrations com `down` para `vinculo` e `auditoria`; CLI removível; sem dados de negócio dependentes ainda.
 
 ## Critério de pronto
-- [ ] Critérios de aceite R1–R13 e os 8 da spec verificados com evidência.
-- [ ] Gates 1–3 de `QA.md` passando; teste de isolamento E2E com requisições reais.
-- [ ] `API.md`, `SECURITY.md` e `DATA.md` atualizados (cabeçalho, auditoria, matriz).
-- [ ] ADRs escritos (propostos; aceitos pelo responsável).
-- [ ] Auditoria sem PII; logs sem dados pessoais.
+- [x] Critérios de aceite R1–R13 e os 8 da spec verificados com evidência.
+- [x] Gates 1–3 de `QA.md` passando; teste de isolamento E2E com requisições reais.
+- [x] `API.md`, `SECURITY.md` e `DATA.md` atualizados (cabeçalho, auditoria, matriz).
+- [x] ADRs escritos (propostos; aceite do responsável pendente).
+- [x] Auditoria sem PII; logs sem dados pessoais.
+
+## Desvios e pendências ao fim
+- `ConsultarVinculosAtivos` não é exportado pelo módulo (sem consumidor); exportar quando a 0007 ou a 0009 precisar.
+- O evento `VinculoDeClienteCriado` não garante vínculo ativo (mudança de papel de um inativo também o emite); a 0009 precisa considerar isso.
+- Falha ao zerar o limite após o commit devolve erro com o vínculo já criado (a web se recupera pelo 409).
+- O verificador de catálogo confere só que o `USING` cita `app.conta_id`, não a expressão inteira.
 
 ## Perguntas abertas
 | Pergunta | Impacto | Bloqueante? | Quem decide |
 | -------- | ------- | ----------- | ----------- |
-| Validação do plano pelo Advisor e "pronto para implementar" | libera código | Sim (sair de rascunho) | Responsável/Advisor |
-| Gate de QA.md com comando A DEFINIR até a 0001 | gates | Sim até a 0001 concluir | Bruno Lucildo |
-| Confirmar formalmente R13 e a matriz de permissões (spec: "a confirmar") | contrato com a 0010 e telas | Não (seguir como Must e matriz como está) | Bruno Lucildo |
+| Confirmar R13, a matriz de permissões e as premissas da reconciliação | contrato com 0007/0010 e telas | Não (registrar no PR) | Bruno Lucildo |
 | Retenção e campos adicionais da auditoria | LGPD | Não (campos mínimos como premissa) | Bruno Lucildo |
-| Mecanismo de leitura de vínculos antes de haver tenant (política por conta vs. função) | segurança | Não (decidir na fatia 1, ADR) | Advisor |

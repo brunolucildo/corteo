@@ -1,0 +1,69 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1797970159340,
+      "tag": "0000_extensao_btree_gist",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797971800636,
+      "tag": "0001_tabela_barbearia",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797971805236,
+      "tag": "0002_funcao_isolamento_por_barbearia",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797974304537,
+      "tag": "0003_tabelas_conta_consentimento",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797974309896,
+      "tag": "0004_tabela_sessao",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797974318312,
+      "tag": "0005_tabela_sessao_refresh",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797975165291,
+      "tag": "0006_tabela_limite_tentativa",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797980000000,
+      "tag": "0007_tabela_redefinicao_senha",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797994253271,
+      "tag": "0008_tabelas_vinculo_auditoria",
+      "breakpoints": true
+    }
+  ]
+}

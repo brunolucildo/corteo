@@ -3,7 +3,7 @@
 > Spec executável. Preencha todas as seções; `TODO` é lacuna, não requisito.
 > Use `create-spec` para criar, `refine-spec` para auditar e `implement-me` para executar.
 
-- **Status:** rascunho
+- **Status:** pronta
 - **Slug:** identidade-vinculos-papeis
 - **Data:** 2026-12-22
 - **Atualizado em:** 2026-12-22
@@ -146,3 +146,4 @@ ADR 0005: conta global; o papel vive no vínculo. Decisão compartilhada do épi
 | 2026-12-22 | Criada em rascunho; CLI de administrador movida da 0002 para cá | `breakdown-specs` da Fase 1; o administrador depende de conta e vínculo |
 | 2026-12-22 | Adicionados a matriz de permissões da Fase 1 e R13 (consulta dos próprios vínculos, necessária ao R11 e à 0010 R6, **a confirmar**); R2 explicita as rotas sem barbearia | Auditoria do `refine-spec` |
 | 2026-12-22 | Decisões do responsável aplicadas (quiz de 2026-12-22); perguntas respondidas marcadas como decididas | Quiz de decisões da Fase 1 |
+| 2026-12-22 | Promovida a pronta; premissas de implementação registradas no plano | Validação do plano pelo Advisor |

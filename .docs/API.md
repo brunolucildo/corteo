@@ -2,7 +2,7 @@
 
 > **Público:** agentes de código e pessoas que vão atuar no projeto.
 > **Fonte de verdade:** este arquivo (alvo); depois, o OpenAPI gerado pela API.
-> **Status:** alvo (projeto novo: nada implementado)
+> **Status:** alvo; implementado até aqui: `GET /v1/saude`, `problem+json`, correlação, CORS e geração do OpenAPI (spec 0001), autenticação e sessões (specs 0003 e 0004) e vínculos, acessos e auditoria de acesso (spec 0005)
 > **Última revisão aprovada por:** Bruno Lucildo em 2026-12-22
 
 ## 1. Estilo e contrato
@@ -11,20 +11,80 @@
 - **OpenAPI gerado** a partir do NestJS e **cliente tipado gerado** para web e mobile (ADR 0011).
 - Identificadores de rotas em **português sem acento** (R7A3), p. ex. `/agendamentos`.
 
-> ⚠ A DEFINIR: ferramenta de geração do cliente tipado — impacto: monorepo e CI — dono: Bruno Lucildo
+**Implementado (premissa não confirmada, ADR 0016):** `@nestjs/swagger` gera o OpenAPI (`pnpm cliente:gerar` produz `apps/api/openapi.json`, **não versionado**) e `openapi-typescript` mais `openapi-fetch` geram o cliente em `packages/cliente-api` (`src/gerado/`, também não versionado). `typecheck`, `build` e `test:e2e` regeneram o cliente. `pnpm verificar:contrato` prova que mudar o contrato quebra a compilação da web. A documentação interativa da API não é exposta nesta spec.
+
+## 1.1 Rotas existentes
+
+| Método e caminho | Resposta | Observação |
+| --- | --- | --- |
+| `GET /v1/saude` | `200` `{ estado: "ok", componentes: { api: "ok", banco: "ok" } }` | `operationId: obterSaude`; sem autenticação |
+| `GET /v1/saude` com banco fora | `503` `application/problem+json` com `componentes: { api: "ok", banco: "indisponivel" }` | a API sobe sem banco e consulta com timeout curto (2 s) |
+| `POST /v1/autenticacao/redefinicao-senha` | `202` fixo `{ mensagem }` (exista ou não a conta); `400` e-mail ausente/malformado; `429` com `Retry-After` (3/h por conta, 10/h por origem); `503` | `operationId: solicitarRedefinicaoSenha`; pública; `no-store` |
+| `POST /v1/autenticacao/redefinicao-senha/confirmar` | `204`; `400` com `erros: [{campo, mensagem}]` (`token` inválido, expirado ou usado: sempre o mesmo `400`; `senha` fora da política); `503` | `operationId: confirmarRedefinicaoSenha`; pública; `no-store`; encerra todas as sessões |
+| `POST /v1/autenticacao/cadastro` | `201` `{ id, nome, email }`; `400` com `erros: [{campo, mensagem}]`; `409` e-mail já cadastrado (campo `email`); `429`; `503` | `operationId: cadastrarConta`; público; exige `termosVersao` e `privacidadeVersao` vigentes |
+| `POST /v1/autenticacao/entrar` | `200` `{ tokenAcesso, tipoToken, expiraEm, expiraEmSegundos }` (e `tokenRenovacao` no modo `corpo`); `400`; `401` mensagem única; `403` modo cookie sem `Origin`/cabeçalho próprio; `429`; `503` | público; modo web (padrão): refresh em cookie `corteo_refresh` (HttpOnly, Secure, SameSite=Strict, Path `/v1/autenticacao`), exige `Origin` = `WEB_ORIGEM` e `X-Corteo-Requisicao: web`; `modo: "corpo"` devolve `tokenRenovacao` no corpo (clientes não-web) |
+| `POST /v1/autenticacao/renovar` | `200` como o login; `401` refresh inválido, expirado ou reutilizado (reuso encerra a sessão); `403` como no login | público; cookie (com `Origin` e cabeçalho próprio) ou `tokenRenovacao` no corpo |
+| `GET /v1/autenticacao/conta` | `200` `{ id, nome, email }`; `401` | exige `Authorization: Bearer` |
+| `POST /v1/autenticacao/sair` | `204`; idempotente (refresh ausente, inválido ou já encerrado também dá `204`); `403` no modo cookie sem `Origin`/cabeçalho próprio | `operationId: sair`; público (funciona com o acesso expirado); encerra a sessão do refresh e limpa o cookie |
+| `GET /v1/autenticacao/sessoes` | `200` `{ itens: [{ id, agente, criadaEm, atual }] }`; `401` | `operationId: listarSessoes`; só as sessões ativas da própria conta; `agente` é rótulo grosso (ex.: "Chrome em Windows"), sem IP nem `User-Agent` |
+| `DELETE /v1/autenticacao/sessoes/{id}` | `204`; `401`; `404` se a sessão não existe, tem id inválido **ou é de outra conta** | `operationId: encerrarSessao`; o acesso da sessão encerrada deixa de valer na hora |
+
+### Rotas de vínculos e acessos (spec 0005, ADRs 0025 e 0026 `proposto`)
+
+Todas exigem `Authorization: Bearer` e respondem `Cache-Control: no-store` em caso de sucesso. "Administrador" significa também `X-Barbearia` (§2.1).
+
+| Método e caminho | Acesso | Resposta | Observação |
+| --- | --- | --- | --- |
+| `GET /v1/vinculos` | qualquer conta, sem `X-Barbearia` | `200` `{ itens: [{ barbeariaId, barbeariaNome, papel }] }`; `401` | `operationId: listarVinculos`; só vínculos ativos em barbearias ativas, por nome; sem paginação |
+| `POST /v1/vinculos` `{ codigo }` | qualquer conta, sem `X-Barbearia` | `201` `{ barbeariaId, barbeariaNome, papel: "cliente" }`; `400` sem código (`erros`, campo `codigo`); `404` código malformado, inexistente ou de barbearia inativa (indistintos); `409` a conta já tem vínculo, ativo ou não (nada muda); `429` com `Retry-After` | `operationId: entrarPorCodigo`; limite de 5 tentativas sem vínculo criado em 15 min **por conta**, com bloqueio de 15 min; `404` e `409` contam, só o vínculo criado zera |
+| `GET /v1/acessos` | administrador | `200` `{ itens: [{ id, nome, papel, ativo, criadoEm }], pagina, tamanho, total }`; `400`; `401`; `403` | `operationId: listarAcessos`; ativos e inativos, do mais antigo ao mais novo; sem e-mail |
+| `PATCH /v1/acessos/{id}` `{ ativo?, papel? }` | administrador | `200` com o acesso atual (também sem mudança); `400` sem nenhum campo ou com tipo inválido; `403` (inclusive se quem altera deixou de ser administrador); `404` id inexistente, de outra barbearia ou malformado; `409` último administrador ativo | `operationId: alterarAcesso`; desativar vale já na próxima requisição e não encerra sessões |
+| `GET /v1/acessos/auditoria` | administrador | `200` `{ itens: [{ id, acao, atorTipo, atorContaId, alvoTipo, alvoId, detalhes, ocorridaEm }], pagina, tamanho, total }`; `400`; `401`; `403` | `operationId: listarAuditoriaDeAcesso`; só o grupo `acesso`, do mais novo ao mais antigo; `atorContaId` é nulo quando o ator é a CLI |
+
+**Paginação** (`acessos` e `acessos/auditoria`): `?pagina=1&tamanho=20` (padrão), `tamanho` máximo 100; valor inválido é `400` com `erros` por campo, sem ajuste silencioso.
+
+### Erros das rotas de autenticação (spec 0003)
+
+| Status | Quando | Corpo e cabeçalhos |
+| --- | --- | --- |
+| `400` | campo ausente, tipo errado, formato ou senha fora da regra, aceite ausente ou desatualizado, JSON malformado | `problem+json` com `erros: [{ campo, mensagem }]` (todos de uma vez); JSON malformado tem detalhe neutro, sem ecoar o corpo |
+| `401` | login com e-mail ou senha errados (mensagem única); refresh inválido, expirado ou reutilizado; acesso ausente, adulterado, expirado ou de sessão encerrada | `problem+json`; no reuso a sessão é encerrada e o cookie é limpo |
+| `403` | modo cookie sem `Origin` igual a `WEB_ORIGEM` ou sem `X-Corteo-Requisicao: web` | `problem+json`; nenhum efeito (senha não verificada, refresh não girado) |
+| `404` | sessão inexistente, id inválido ou de outra conta | `problem+json` idêntico nos três casos |
+| `409` | e-mail já cadastrado (comparação sem diferenciar caixa) | `problem+json` com `erros: [{ campo: "email", … }]` |
+| `429` | limite de tentativas excedido | `problem+json` com `Retry-After` (segundos), igual para conta existente ou não |
+| `503` | banco indisponível ou com timeout | `problem+json` neutro |
+
+Todos os erros têm `correlationId` e nenhum eco de e-mail, senha ou token.
+
+A guarda global nega por padrão; rotas abertas usam `@Publica()`. Respostas com token levam `Cache-Control: no-store`. CORS: origem `WEB_ORIGEM`, com credenciais, métodos `GET`, `HEAD`, `POST`, `PATCH`, `DELETE`; cabeçalhos permitidos `Content-Type`, `Authorization`, `X-Correlation-Id`, `X-Corteo-Requisicao` e `X-Barbearia`; expõe `X-Correlation-Id` e `Retry-After` (a web mostra o tempo do bloqueio). **Limite de tentativas (R8):** login com 5 falhas em 15 min por e-mail + IP, e cadastro com 5 respostas `409` em 15 min por IP, bloqueiam por 15 min com `429` `application/problem+json` e cabeçalho `Retry-After` (segundos), idêntico para conta existente ou não. A origem é o IP da requisição; `TRUST_PROXY` fica **desligado** por padrão (o `X-Forwarded-For` é forjável) e só deve ser ligado atrás de proxy conhecido (inteiro = nº de proxies confiáveis). Premissas não confirmadas (ADRs 0021 a 0023, `proposto`): refresh de 30 dias absoluto; limite por e-mail + IP; limite do cadastro 5/15 min por origem; renovação simultânea com o mesmo refresh encerra a sessão. As respostas 400, 409 e 429 ainda não têm schema `Problema` no OpenAPI (o contrato gerado só descreve os sucessos); dívida registrada.
+
+O prefixo global `v1` é aplicado a todas as rotas; a rota sem prefixo (`/saude`) devolve 404.
+
+## 1.2 Erros, correlação e CORS (premissa não confirmada, ADR 0017)
+
+- **Erro:** `application/problem+json` com `type` (`about:blank`), `title`, `status`, `detail`, `instance` (sem query string) e `correlationId`; no 503, também `componentes`. Erros 5xx não expõem mensagem nem stack.
+- **Correlação:** `X-Correlation-Id` aceito se casar `^[A-Za-z0-9._-]{8,64}$`, senão a API gera um UUID; sempre devolvido no cabeçalho da resposta e no `correlationId`.
+- **CORS:** apenas a origem da variável `WEB_ORIGEM` (métodos e cabeçalhos em §1.1, com credenciais desde a spec 0003); sem a variável, nenhum cabeçalho CORS é enviado.
+- **Erro por campo:** `erros: [{ campo, mensagem }]` nas respostas `400` e `409` (spec 0003).
 
 ## 2. Autenticação
 
-Autenticação própria: token de acesso curto e refresh com rotação, com sessões em tabela (ADR 0006). Papel e barbearia vêm do vínculo da conta (ADR 0005).
+Autenticação própria: token de acesso curto (JWT, 15 min) e refresh com rotação (30 dias absolutos), com sessões em tabela (ADR 0006; detalhe nos ADRs 0021 a 0023). Cliente web: refresh em cookie e `Origin` mais `X-Corteo-Requisicao`; clientes não-web: `modo: "corpo"`. Papel e barbearia vêm do vínculo da conta (ADR 0005), implementado na spec 0005.
 
 > **Decidido (2026-12-22):** a requisição informa a barbearia no cabeçalho `X-Barbearia`, validado contra os vínculos ativos da conta; o token identifica a conta, não a barbearia.
+
+### 2.1 Barbearia da requisição e papéis (spec 0005, ADR 0025 `proposto`)
+
+- Toda rota tem **exatamente uma** marcação: `@Publica()` (sem token), `@SemBarbearia()` (token, sem cabeçalho: conta, sessões e vínculos) ou `@Papeis(...)` (token, `X-Barbearia` e vínculo ativo com um dos papéis). Rota sem marcação nega.
+- `401` sem token; `400` se `X-Barbearia` falta ou não é UUID; `403` idêntico para sem vínculo, vínculo inativo, papel insuficiente, barbearia inexistente ou inativa.
 
 ## 3. Itens ainda não decididos
 
 > **Decidido (2026-12-22):** versionamento por prefixo `/v1`.
 > **Decidido (2026-12-22):** erro no formato `application/problem+json` (RFC 9457).
 > **Decidido em parte (2026-12-22):** paginação por página e tamanho (padrão 20, máximo 100). ⚠ A DEFINIR: filtros e ordenação — definidos na spec 0006 — dono: Bruno Lucildo
-> **Decidido em parte (2026-12-22):** login e pedidos sensíveis: 5 falhas em 15 minutos por conta e origem, com bloqueio de 15 minutos. ⚠ A DEFINIR: limites das demais rotas — dono: Bruno Lucildo
+> **Decidido em parte (2026-12-22):** login e pedidos sensíveis: 5 falhas em 15 minutos por conta e origem, com bloqueio de 15 minutos (login e cadastro implementados na spec 0003; "conta e origem" = e-mail + IP, premissa do ADR 0022). ⚠ A DEFINIR: limites das demais rotas — dono: Bruno Lucildo
 
 ## 4. Idempotência e webhooks
 
@@ -45,9 +105,15 @@ Autenticação própria: token de acesso curto e refresh com rotação, com sess
 | Item | Estado | Origem | Impacto | Dono (se pendente) |
 | --- | --- | --- | --- | --- |
 | REST, OpenAPI gerado, cliente tipado gerado | decidido | contexto §6 e R4c, 2026-12-22 | contratos | — |
+| Ferramentas do contrato: `@nestjs/swagger`, `openapi-typescript`, `openapi-fetch`; arquivos gerados não versionados | premissa não confirmada (ADR 0016 e 0018) | spec 0001 | monorepo e CI | Bruno Lucildo |
+| Detalhes do `problem+json` (`about:blank`, `correlationId`, `componentes` no 503), `X-Correlation-Id` e CORS por `WEB_ORIGEM` | premissa não confirmada (ADR 0017) | spec 0001 | contratos | Bruno Lucildo |
 | Rotas em português sem acento | decidido | R7A3, 2026-12-22 | nomes | — |
 | SSE para tempo real | decidido | R5A, 2026-12-22 | agenda | — |
 | Identificação da barbearia na requisição: cabeçalho `X-Barbearia` | decidido | quiz da Fase 1, 2026-12-22 | rotas e RLS | — |
 | Versionamento `/v1`, erro `problem+json`, paginação por página e tamanho, rate limit de login | decidido | quiz da Fase 1, 2026-12-22 | contratos | — |
+| Rotas de redefinição de senha (`202`/`204`, token em `400` campo `token`, limites 3/h por conta e 10/h por origem) | premissa não confirmada (ADR 0024) | spec 0004 | web | Bruno Lucildo |
+| Rotas de vínculos, acessos e auditoria, `400`/`403` por `X-Barbearia`, `409` sem reativar, limite da entrada por código por conta | premissa não confirmada (ADRs 0025 e 0026) | spec 0005 | web e mobile | Bruno Lucildo |
+| Rotas de autenticação, erros 400/401/403/404/409/429/503, modo cookie e modo `corpo`, CORS com credenciais | premissa não confirmada (ADRs 0021 a 0023) | spec 0003 | web e mobile | Bruno Lucildo |
+| Schema `Problema` no OpenAPI para respostas de erro | A DEFINIR (dívida) | spec 0003 | cliente gerado | Bruno Lucildo |
 | Autenticidade do webhook e idempotência | A DEFINIR | contexto §5.4 | financeiro | Bruno Lucildo |
 | SSE no React Native e em várias instâncias | A DEFINIR | R5A | mobile e escala | Bruno Lucildo |

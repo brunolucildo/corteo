@@ -1,0 +1,13 @@
+// Esquema Drizzle. Tabelas de negócio entram a partir da spec 0006; use `./tenant.ts` nelas.
+// Tabelas com tenant_id e RLS: vinculo e auditoria (spec 0005).
+// Tabelas GLOBAIS (sem tenant_id, fora da RLS, ADR 0005): barbearia, conta, consentimento, sessao, sessao_refresh, limite_tentativa, redefinicao_senha.
+export { barbearia } from './barbearia.js';
+export { conta } from './conta.js';
+export { consentimento } from './consentimento.js';
+export { sessao } from './sessao.js';
+export { sessaoRefresh } from './sessao-refresh.js';
+export { limiteTentativa } from './limite-tentativa.js';
+export { redefinicaoSenha } from './redefinicao-senha.js';
+export { vinculo } from './vinculo.js';
+export { auditoria } from './auditoria.js';
+export { colunaTenantId, indicePorTenant } from './tenant.js';

@@ -2,7 +2,7 @@
 
 > **Público:** agentes de código e pessoas que vão atuar no projeto.
 > **Fonte de verdade:** este arquivo (alvo); depois, o schema em `apps/api`.
-> **Status:** alvo (projeto novo: nada implementado)
+> **Status:** alvo; núcleo de barbearia e isolamento por tenant (spec 0002), tabelas de identidade (specs 0003 e 0004), vínculo e auditoria (spec 0005) implementados
 > **Última revisão aprovada por:** Bruno Lucildo em 2026-12-22
 
 ## 1. Princípios aprovados
@@ -14,7 +14,7 @@
 - Histórico financeiro, de assinaturas e de consumo **não é apagado** (`BUSINESS.md` 6.3). Pedido de exclusão do titular **anonimiza** dados pessoais e mantém registros (ADR 0014).
 - Conflito de agenda impedido por **restrição de exclusão** por profissional (ADR 0009).
 - Tabelas e colunas em **português sem acento** e `snake_case`; `tenant_id` mantém o nome já documentado (decidido em 2026-12-22).
-- A barbearia da requisição chega ao banco por **configuração local à transação**, lida pelas políticas RLS; dois papéis de banco: **aplicação** (sem `BYPASSRLS`) e **administrativo** (migrations e jobs). Detalhe e ADR na spec 0002 (decidido em 2026-12-22).
+- A barbearia da requisição chega ao banco por **configuração local à transação**, lida pelas políticas RLS; dois papéis de banco: **aplicação** (sem `BYPASSRLS`) e **administrativo** (migrations e jobs). Detalhe no ADR 0020 (`proposto`) e na seção 6 (decidido em 2026-12-22).
 
 ## 2. Entidades candidatas
 
@@ -22,8 +22,8 @@
 
 | Módulo | Entidades candidatas |
 | --- | --- |
-| `identidade-acesso` | usuário (conta global), vínculo com barbearia e papel, sessão, redefinição de senha, consentimento, registro de auditoria |
-| Núcleo | barbearia (tenant), com fuso, código ou link de entrada e identidade visual (logo e cores) |
+| `identidade-acesso` | usuário (conta global), vínculo com barbearia e papel, sessão, redefinição de senha, consentimento, registro de auditoria; **implementados** conta, consentimento, sessão, refresh da sessão, redefinição de senha e limite de tentativas (§7), vínculo e auditoria (§8) |
+| Núcleo | barbearia (tenant), com fuso, código ou link de entrada e identidade visual (logo e cores); **implementado** nome, código, fuso e estado (seção 6), sem identidade visual ainda |
 | `clientes` | cliente (por barbearia) |
 | `profissionais` | profissional, jornada, intervalo, folga/férias/ausência, bloqueio, serviços executados, percentual de comissão |
 | `servicos` | serviço, categoria, exceção de percentual de comissão por serviço |
@@ -42,24 +42,105 @@
 | CPF | sim | A DEFINIR (possível exigência do gateway, a conferir) |
 | Data de nascimento | sim | A DEFINIR |
 
+**Conta (spec 0003):** a tabela `conta` guarda nome, e-mail (normalizado) e o hash da senha. O cadastro **não** coleta telefone, CPF nem data de nascimento. A `sessao` guarda só um **rótulo grosso do agente** (ex.: "Chrome em Windows", até 40 caracteres), **sem IP e sem origem**; o `User-Agent` bruto não é gravado. O limite de tentativas guarda só um HMAC (sem e-mail nem IP em claro). Detalhes em §7 e `COMPLIANCE.md`.
+
 > ⚠ A DEFINIR: finalidade e base legal de cada dado pessoal; minimização — impacto: `COMPLIANCE.md` e schema — dono: Bruno Lucildo
 
 ## 4. Retenção
 
-> ⚠ A DEFINIR: prazos de retenção por tipo de dado (agendamentos, financeiro, sessões, auditoria, logs) — impacto: jobs de limpeza e LGPD — dono: Bruno Lucildo (validar com parecer jurídico)
+> ⚠ A DEFINIR: prazos de retenção por tipo de dado (agendamentos, financeiro, sessões, refresh de sessão, tentativas de login, consentimento, auditoria, logs) — impacto: jobs de limpeza e LGPD — dono: Bruno Lucildo (validar com parecer jurídico). Hoje `sessao`, `sessao_refresh` e `limite_tentativa` **não são apagadas** (a aplicação não tem `DELETE` nas duas primeiras; `limite_tentativa` só apaga o contador no sucesso).
 
 ## 5. Lacunas
 
 > **Decidido (2026-12-22):** dinheiro em **inteiro de centavos**, BRL.
 > ⚠ A DEFINIR: regra de arredondamento (comissão e rateio) — impacto: cálculos de comissão e cobrança — dono: Bruno Lucildo (decidir na spec da Fase 3)
 > ⚠ A DEFINIR: índices críticos e volumes esperados — impacto: desempenho da busca de disponibilidade — dono: Bruno Lucildo
-> ⚠ A DEFINIR: quem aplica as migrations e como (local e demonstração) — impacto: operação — dono: Bruno Lucildo
+> **Parcialmente decidido:** local e CI aplicam as migrations por `pnpm db:migrate` com o papel administrativo (ADR 0019 e 0020).
+> ⚠ A DEFINIR: aplicação das migrations e provisionamento dos papéis na demonstração — impacto: operação — dono: Bruno Lucildo
 > ⚠ A DEFINIR: estratégia de backup e restauração (depende da hospedagem) — impacto: continuidade — dono: Bruno Lucildo
+
+## 6. Barbearia, isolamento por tenant e papéis de banco (spec 0002, implementado)
+
+Premissas não confirmadas até a aceitação do ADR 0020. Código em `apps/api` (esquema em `src/infrastructure/esquema/`, migrations em `drizzle/`).
+
+### 6.1 Tabela `barbearia` (núcleo, fora da RLS)
+
+`id` (uuid), `nome` (não vazio), `codigo_entrada` (`varchar(8)`, único, `CHECK` de formato: dígitos 2-9 e letras A-Z sem I, L e O), `fuso_horario` (IANA, validado no domínio), `ativa`, `criada_em` e `atualizada_em` (UTC). Sem dado pessoal. Barbearia não é apagada (só `ativa = false`). O papel da aplicação só tem `SELECT`; a escrita é da CLI `barbearia:criar` (papel administrativo). A consulta por código (contrato interno de R8) devolve `{ id, nome, fusoHorario }` só para barbearia ativa; inativa e inexistente são indistinguíveis.
+
+### 6.2 Convenção das tabelas de negócio
+
+- `tenant_id uuid not null references barbearia(id)` e índice em `tenant_id`, pelo helper Drizzle `colunaTenantId()` e `indicePorTenant(nomeTabela, coluna)` (`src/infrastructure/esquema/tenant.ts`).
+- RLS habilitada e forçada, com a política `isolamento_por_barbearia` (`FOR ALL TO corteo_app`, `USING` e `WITH CHECK` por `tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid`): sem barbearia definida, zero linhas.
+- **Como usar:** na migration da tabela (SQL escrito à mão após o `CREATE TABLE`), chame `SELECT habilitar_isolamento_por_barbearia('nome_da_tabela');`. A função valida a coluna, aplica `ENABLE` e `FORCE`, cria a política e concede `SELECT, INSERT, UPDATE, DELETE` a `corteo_app` (nunca `TRUNCATE`, `REFERENCES` nem `TRIGGER`). Rodar como `corteo_admin` (dono da tabela). Reversão: `apps/api/drizzle/REVERSAO.md`.
+- O teste de catálogo (`apps/api/test/verificar-catalogo.ts`) falha se uma tabela de `public` com `tenant_id` não tiver `ENABLE`, `FORCE` e política, ou se uma tabela sem `tenant_id` não estiver na lista explícita `TABELAS_SEM_TENANT` (`barbearia` e as tabelas globais da §7). A única política extra aceita é a de leitura própria de `vinculo` (§8.1).
+
+### 6.3 Papéis de banco
+
+| Papel | Atributos | Uso |
+| --- | --- | --- |
+| `corteo_app` | `LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEROLE NOCREATEDB NOREPLICATION`; só DML | API e E2E (`DATABASE_URL`), sempre pelo `ExecutorTransacional` |
+| `corteo_admin` | `LOGIN NOSUPERUSER BYPASSRLS`; `CONNECT`, `CREATE` no banco; `USAGE`, `CREATE` em `public` | migrations e CLI (`DATABASE_ADMIN_URL`); nunca na API |
+| superusuário `POSTGRES_*` | do contêiner | só Compose e `pnpm db:papeis` |
+
+Os papéis são criados por `pnpm db:papeis`, não por migration. Ordem: `pnpm db:up` → `pnpm db:papeis` → `pnpm db:migrate`.
+
+### 6.4 Regras para as tabelas de negócio (specs 0003 a 0009)
+
+1. **FK não respeita a RLS** (a verificação da chave estrangeira ignora as políticas): entre tabelas de negócio, use **FK composta** `(tenant_id, id)`, com `UNIQUE (tenant_id, id)` na tabela referenciada, para impedir referência a linha de outra barbearia.
+2. **Unicidade inclui `tenant_id`** (ex.: `UNIQUE (tenant_id, campo)`); uma unicidade global vazaria a existência de valores de outras barbearias.
+3. **Views** com `security_invoker = true`, para que a RLS valha para quem consulta; view sem isso roda com o dono e ignora a política.
+4. **A RLS não protege contra SQL injection:** a injeção roda com o tenant da transação e pode ler e alterar dados dele. Use sempre parâmetros; identificadores dinâmicos só por `sql.identifier` e nunca de entrada externa.
+5. A RLS também não protege contra o papel administrativo (`BYPASSRLS`): jobs e CLI que o usem devem filtrar por `tenant_id` explicitamente.
+6. Todo acesso da aplicação passa por `ExecutorTransacional` (`comBarbearia`, `comConta` ou `semBarbearia`); a transação define `app.tenant_id` e `app.conta_id` (a não usada, vazia), nada fica em sessão.
+
+## 7. Tabelas de identidade (spec 0003, implementado)
+
+Premissas não confirmadas até a aceitação dos ADRs 0021, 0022 e 0024. **Todas globais** (sem `tenant_id`, fora da RLS, ADR 0005); cada uma está em `TABELAS_SEM_TENANT` (`test/verificar-catalogo.ts`), com `REVOKE ALL … FROM PUBLIC` e privilégio mínimo a `corteo_app`; acesso por `ExecutorTransacional.semBarbearia` (exceção: a lista de acessos lê o nome em `conta` dentro de `comBarbearia`). Migrations `0003` a `0007`; reversão em `apps/api/drizzle/REVERSAO.md`.
+
+| Tabela | Colunas principais | Privilégios de `corteo_app` | Observações |
+| --- | --- | --- | --- |
+| `conta` | `id`, `nome` (1 a 120), `email` (único, 3 a 254, `CHECK` de e-mail normalizado), `senha_hash` (PHC Argon2id), `criada_em` | `SELECT`, `INSERT`, `UPDATE (senha_hash)` | só a redefinição de senha altera `senha_hash` (spec 0004); `email` e `nome` nunca mudam; nunca apagada |
+| `redefinicao_senha` | `id`, `conta_id` (FK, índice), `token_hash` (único, `CHECK` SHA-256 hexadecimal), `criada_em`, `expira_em` (criação + 1 h), `usado_em`, `invalidada_em`; índice único parcial em `conta_id` onde `usado_em` e `invalidada_em` são nulos | `SELECT`, `INSERT`, `UPDATE (usado_em, invalidada_em)` | global, sem RLS; só o hash do token; sem `DELETE` (premissa não confirmada, retenção A DEFINIR); migration `0007` (ADR 0024) |
+| `consentimento` | `id`, `conta_id` (FK), `documento` (`termos` ou `privacidade`), `versao`, `aceito_em`; único por (`conta_id`, `documento`, `versao`) | `SELECT`, `INSERT` | um registro por documento no cadastro; texto e versão provisórios (`2026-12-22-provisorio`) |
+| `sessao` | `id`, `conta_id` (FK), `agente` (rótulo grosso, 1 a 40), `criada_em`, `expira_em` (30 dias, absoluto), `encerrada_em` | `SELECT`, `INSERT`, `UPDATE (encerrada_em)` | sem IP nem origem; toda consulta filtra por `conta_id` |
+| `sessao_refresh` | `hash` (PK, SHA-256 hexadecimal do token), `sessao_id` (FK), `emitido_em`, `usado_em` | `SELECT`, `INSERT`, `UPDATE (usado_em)` | sem coluna de família: a sessão é a família; rotação sob `SELECT … FOR UPDATE` da sessão |
+| `limite_tentativa` | `chave` (PK, HMAC-SHA256 hexadecimal), `escopo`, `falhas`, `janela_inicio`, `bloqueado_ate` | `SELECT`, `INSERT`, `DELETE`, `UPDATE (falhas, janela_inicio, bloqueado_ate)` | `chave` e `escopo` nunca mudam; sem e-mail nem IP em claro |
+
+Tempos vêm do `Relogio` injetado, nunca do `now()` do banco, para regra de negócio.
+
+## 8. Vínculo e auditoria (spec 0005, implementado)
+
+Premissas não confirmadas até a aceitação dos ADRs 0025 e 0026. Migration `0008`; reversão em `apps/api/drizzle/REVERSAO.md`. As duas tabelas têm `tenant_id` (FK `barbearia`), RLS habilitada e forçada e `REVOKE ALL … FROM PUBLIC`.
+
+### 8.1 `vinculo`
+
+| Item | Valor |
+| --- | --- |
+| Colunas | `id`, `tenant_id`, `conta_id` (FK `conta`), `papel` (`cliente`, `barbeiro`, `administrador`; `CHECK`), `ativo`, `criado_em`, `atualizado_em` |
+| Unicidade e índices | únicos `(tenant_id, conta_id)` e `(tenant_id, id)`; índices em `conta_id` e em `tenant_id` |
+| Privilégios de `corteo_app` | `SELECT`, `INSERT`, `UPDATE (papel, ativo, atualizado_em)`; sem `DELETE` |
+| Políticas | `isolamento_por_barbearia` e `leitura_dos_proprios_vinculos` (`FOR SELECT`, `conta_id = app.conta_id`) |
+
+`comConta(contaId)` serve só para ler os próprios vínculos (validar `X-Barbearia` e `GET /v1/vinculos`). Essas leituras fazem `JOIN` com `barbearia` para recusar ou omitir a inativa (exceção de leitura ao núcleo, ADR 0025).
+
+### 8.2 `auditoria`
+
+| Item | Valor |
+| --- | --- |
+| Colunas | `id`, `tenant_id`, `grupo`, `acao`, `ator_tipo` (`conta` ou `cli`), `ator_conta_id` (FK, nulo para `cli`), `alvo_tipo`, `alvo_id`, `detalhes` (`jsonb` nulo: só `papelAnterior` e `papelNovo`), `ocorrida_em` |
+| Restrições e índice | `CHECK ((ator_tipo = 'conta') = (ator_conta_id IS NOT NULL))`; índice `(tenant_id, ocorrida_em DESC, id)` |
+| Privilégios de `corteo_app` | `SELECT`, `INSERT` |
+
+Sem dado pessoal. Nada é apagado (retenção A DEFINIR).
 
 ## Decisões e premissas
 
 | Item | Estado | Origem | Impacto | Dono (se pendente) |
 | --- | --- | --- | --- | --- |
+| Tabelas `conta`, `consentimento`, `sessao`, `sessao_refresh` e `limite_tentativa`: globais, sem RLS, grants por coluna; `sessao` com rótulo do agente e sem origem; refresh só como SHA-256 | premissa não confirmada (ADRs 0021 e 0022) | spec 0003 | identidade | Bruno Lucildo |
+| `redefinicao_senha` global, sem `DELETE` para `corteo_app` e `UPDATE (senha_hash)` em `conta` | premissa não confirmada (ADR 0024) | spec 0004 | recuperação de senha | Bruno Lucildo |
+| `vinculo` com política extra de leitura por conta, `auditoria` só de inserção e leitura | premissa não confirmada (ADRs 0025 e 0026) | spec 0005 | autorização e LGPD | Bruno Lucildo |
+| Retenção de `redefinicao_senha`, `sessao`, `sessao_refresh`, `limite_tentativa` e `consentimento` | A DEFINIR | spec 0003 | LGPD e jobs | Bruno Lucildo |
 | PostgreSQL | decidido (confirmado) | confirmação 2026-12-22 | todo o projeto | — |
 | Drizzle | decidido | R3, 2026-12-22 | acesso a dados | — |
 | Banco único com `tenant_id` e RLS | sugestão aprovada | R4, 2026-12-22 | segurança | — |
@@ -73,3 +154,6 @@
 | Arredondamento do dinheiro | A DEFINIR | R2 | financeiro | Bruno Lucildo |
 | Índices e volumes | A DEFINIR | — | desempenho | Bruno Lucildo |
 | Backup | A DEFINIR | contexto §7 | continuidade | Bruno Lucildo |
+| Tabela `barbearia` fora da RLS, código de 8 caracteres sem ambíguos, só `SELECT` para a aplicação | premissa não confirmada (ADR 0020) | spec 0002 | núcleo | Bruno Lucildo |
+| Configuração `app.tenant_id`, papéis `corteo_app` e `corteo_admin`, função `habilitar_isolamento_por_barbearia` | premissa não confirmada (ADR 0020) | spec 0002 | RLS e migrations | Bruno Lucildo |
+| Hospedagem permite papel com `BYPASSRLS` | A DEFINIR (pendência não bloqueante do ADR 0020) | spec 0002 | operação | Bruno Lucildo |

@@ -1,0 +1,43 @@
+{
+  "name": "corteo",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.18.0",
+  "engines": {
+    "node": ">=24.7"
+  },
+  "scripts": {
+    "prepare": "node scripts/preparar-husky.mjs",
+    "lint": "node scripts/executar-em-workspaces.mjs lint && eslint e2e scripts playwright.config.ts",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "node scripts/cliente-gerar.mjs && node scripts/executar-em-workspaces.mjs typecheck && tsc -p e2e/tsconfig.json",
+    "build": "node scripts/cliente-gerar.mjs && node scripts/executar-em-workspaces.mjs build",
+    "test": "node scripts/executar-em-workspaces.mjs test",
+    "test:integration": "node scripts/executar-em-workspaces.mjs test:integration",
+    "db:papeis": "node scripts/executar-em-workspaces.mjs db:papeis",
+    "db:migrate": "node scripts/executar-em-workspaces.mjs db:migrate",
+    "db:up": "docker compose up -d --wait",
+    "db:down": "docker compose down",
+    "cliente:gerar": "node scripts/cliente-gerar.mjs",
+    "verificar:contrato": "node scripts/verificar-contrato.mjs",
+    "test:e2e": "node scripts/executar-e2e.mjs",
+    "test:all": "node scripts/testar-tudo.mjs",
+    "deps:verificar": "depcruise apps/api/src --config .dependency-cruiser.cjs",
+    "deps:verificar:prova": "node scripts/deps-verificar-prova.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^24.19.5",
+    "dependency-cruiser": "^18.9.1",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.1",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.7.1",
+    "prettier": "^3.10.3",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.77.0"
+  }
+}

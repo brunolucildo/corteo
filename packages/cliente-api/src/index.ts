@@ -1,0 +1,372 @@
+import createClient from 'openapi-fetch';
+import type { components, paths } from './gerado/api';
+
+export type { components, paths };
+export type RespostaSaude = components['schemas']['RespostaSaudeDto'];
+export type ProblemaSaude = components['schemas']['ProblemaSaudeDto'];
+export type ContaCadastrada = components['schemas']['ContaCadastradaDto'];
+export type ContaAtual = components['schemas']['ContaAtualDto'];
+export type Sessao = components['schemas']['SessaoDto'];
+export type DadosCadastro = components['schemas']['CadastroDto'];
+export type RespostaSolicitacaoRedefinicao =
+  components['schemas']['SolicitacaoRedefinicaoRespostaDto'];
+export type Vinculo = components['schemas']['VinculoDto'];
+export type Papel = Vinculo['papel'];
+export type Acesso = components['schemas']['AcessoDto'];
+export type PaginaAcessos = components['schemas']['AcessosDto'];
+export type MudancaAcesso = components['schemas']['AlterarAcessoDto'];
+
+/** Resultado de consultar a saúde, já separado por estado (sem lançar exceção). */
+export type ResultadoSaude =
+  | { tipo: 'ok'; dados: RespostaSaude }
+  | { tipo: 'banco_indisponivel'; problema: ProblemaSaude }
+  | { tipo: 'api_indisponivel' };
+
+export interface ErroCampo {
+  campo: string;
+  mensagem: string;
+}
+
+/** Falhas da API já classificadas; as telas decidem a mensagem, nunca repassam o texto bruto. */
+export type ErroApi =
+  | { tipo: 'validacao'; erros: ErroCampo[] }
+  | { tipo: 'conflito'; erros: ErroCampo[] }
+  | { tipo: 'credenciais_invalidas' }
+  | { tipo: 'bloqueado'; segundos: number | null }
+  | { tipo: 'nao_autenticado' }
+  | { tipo: 'proibido' }
+  | { tipo: 'nao_encontrado' }
+  | { tipo: 'indisponivel' };
+
+/** `ativa`: acesso renovado; `anonima`: sem sessão (refresh ausente, expirado ou reutilizado); `indisponivel`: falha de rede/servidor. */
+export type SituacaoRenovacao = 'ativa' | 'anonima' | 'indisponivel';
+
+export type Resultado<T> = { ok: true; dados: T } | { ok: false; erro: ErroApi };
+
+/** Cabeçalho próprio exigido pela API nas rotas em modo cookie (defesa contra CSRF; ADR 0023). */
+export const CABECALHO_REQUISICAO = 'X-Corteo-Requisicao';
+export const VALOR_CABECALHO_REQUISICAO = 'web';
+const NOME_TRAVA_RENOVACAO = 'corteo-renovacao-sessao';
+
+interface RespostaOpenApi<D> {
+  data?: D;
+  error?: unknown;
+  response: Response;
+}
+
+function ehObjeto(valor: unknown): valor is Record<string, unknown> {
+  return typeof valor === 'object' && valor !== null;
+}
+
+function lerErrosCampo(corpo: unknown): ErroCampo[] {
+  if (!ehObjeto(corpo) || !Array.isArray(corpo['erros'])) return [];
+  const saida: ErroCampo[] = [];
+  for (const item of corpo['erros']) {
+    if (
+      ehObjeto(item) &&
+      typeof item['campo'] === 'string' &&
+      typeof item['mensagem'] === 'string'
+    ) {
+      saida.push({ campo: item['campo'], mensagem: item['mensagem'] });
+    }
+  }
+  return saida;
+}
+
+function lerRetryAfter(resposta: Response): number | null {
+  const bruto = resposta.headers.get('Retry-After');
+  const segundos = bruto === null ? Number.NaN : Number(bruto);
+  return Number.isFinite(segundos) && segundos >= 0 ? Math.ceil(segundos) : null;
+}
+
+/** Converte uma resposta de erro HTTP em `ErroApi`. */
+function classificarErro(resposta: Response, corpo: unknown): ErroApi {
+  switch (resposta.status) {
+    case 400:
+      return { tipo: 'validacao', erros: lerErrosCampo(corpo) };
+    case 401:
+      return { tipo: 'credenciais_invalidas' };
+    case 403:
+      return { tipo: 'proibido' };
+    case 404:
+      return { tipo: 'nao_encontrado' };
+    case 409:
+      return { tipo: 'conflito', erros: lerErrosCampo(corpo) };
+    case 429:
+      return { tipo: 'bloqueado', segundos: lerRetryAfter(resposta) };
+    default:
+      return { tipo: 'indisponivel' };
+  }
+}
+
+/** Executa `fn` com exclusão entre abas (`navigator.locks`); sem a API, executa direto. */
+async function comTrava<T>(nome: string, fn: () => Promise<T>): Promise<T> {
+  const travas = typeof navigator === 'undefined' ? undefined : navigator.locks;
+  if (!travas) return fn();
+  return travas.request(nome, fn);
+}
+
+/**
+ * Cliente tipado da API. O tipo vem do OpenAPI gerado (`pnpm cliente:gerar`, não versionado):
+ * mudar o contrato na API quebra a compilação de quem usa estas funções.
+ *
+ * O token de acesso vive só na memória desta instância (nunca em `localStorage`, `sessionStorage`
+ * ou cookie): recarregar a página o perde e `restaurarSessao` o recupera pelo cookie de refresh.
+ */
+export function criarClienteApi(baseUrl: string) {
+  // Saúde: sem credenciais nem cabeçalho próprio (não dispara pré-verificação de CORS).
+  const clienteSaude = createClient<paths>({ baseUrl });
+  // Autenticação: cookie de refresh (credentials) e cabeçalho próprio em toda chamada.
+  const cliente = createClient<paths>({
+    baseUrl,
+    credentials: 'include',
+    headers: { [CABECALHO_REQUISICAO]: VALOR_CABECALHO_REQUISICAO },
+  });
+
+  let tokenAcesso: string | null = null;
+  let renovacaoEmAndamento: Promise<SituacaoRenovacao> | null = null;
+  const ouvintesPerda = new Set<() => void>();
+
+  async function obterSaude(): Promise<ResultadoSaude> {
+    try {
+      const { data, error, response } = await clienteSaude.GET('/v1/saude');
+      if (data) return { tipo: 'ok', dados: data };
+      if (response.status === 503 && error) return { tipo: 'banco_indisponivel', problema: error };
+      return { tipo: 'api_indisponivel' };
+    } catch {
+      // Falha de rede (API fora, CORS): sem resposta HTTP.
+      return { tipo: 'api_indisponivel' };
+    }
+  }
+
+  function interpretar<D>(retorno: RespostaOpenApi<D>): Resultado<D> {
+    if (retorno.data !== undefined) return { ok: true, dados: retorno.data };
+    return { ok: false, erro: classificarErro(retorno.response, retorno.error) };
+  }
+
+  /** Chamada sem corpo de sucesso (204): `data` vem vazio. */
+  function interpretarSemCorpo(retorno: RespostaOpenApi<unknown>): Resultado<null> {
+    if (retorno.response.ok) return { ok: true, dados: null };
+    return { ok: false, erro: classificarErro(retorno.response, retorno.error) };
+  }
+
+  async function protegerRede<T>(fn: () => Promise<Resultado<T>>): Promise<Resultado<T>> {
+    try {
+      return await fn();
+    } catch {
+      return { ok: false, erro: { tipo: 'indisponivel' } };
+    }
+  }
+
+  function perderSessao(): void {
+    tokenAcesso = null;
+    for (const ouvinte of ouvintesPerda) ouvinte();
+  }
+
+  /** Renova o acesso pelo cookie. Uma única chamada por vez: promessa compartilhada + trava entre abas. */
+  function renovar(): Promise<SituacaoRenovacao> {
+    renovacaoEmAndamento ??= comTrava(
+      NOME_TRAVA_RENOVACAO,
+      async (): Promise<SituacaoRenovacao> => {
+        try {
+          const retorno = await cliente.POST('/v1/autenticacao/renovar', { body: {} });
+          if (retorno.data) {
+            tokenAcesso = retorno.data.tokenAcesso;
+            return 'ativa';
+          }
+          tokenAcesso = null;
+          return retorno.response.status === 401 ? 'anonima' : 'indisponivel';
+        } catch {
+          return 'indisponivel';
+        }
+      },
+    ).finally(() => {
+      renovacaoEmAndamento = null;
+    });
+    return renovacaoEmAndamento;
+  }
+
+  /** Chamada autenticada: renova antes se não há acesso e tenta de novo uma vez ao receber 401. */
+  async function comAcesso<D>(
+    chamar: (cabecalhos: Record<string, string>) => Promise<RespostaOpenApi<D>>,
+    semCorpo = false,
+  ): Promise<Resultado<D>> {
+    const executar = async (): Promise<RespostaOpenApi<D>> =>
+      chamar({ Authorization: `Bearer ${tokenAcesso ?? ''}` });
+    const interpretarResposta = (r: RespostaOpenApi<D>): Resultado<D> =>
+      semCorpo ? (interpretarSemCorpo(r) as Resultado<D>) : interpretar(r);
+
+    const aposRenovar = async (): Promise<ErroApi | null> => {
+      const situacao = await renovar();
+      if (situacao === 'ativa') return null;
+      if (situacao === 'anonima') {
+        perderSessao();
+        return { tipo: 'nao_autenticado' };
+      }
+      return { tipo: 'indisponivel' };
+    };
+
+    return protegerRede(async () => {
+      if (tokenAcesso === null) {
+        const erro = await aposRenovar();
+        if (erro) return { ok: false, erro };
+      }
+      let retorno = await executar();
+      if (retorno.response.status === 401) {
+        const erro = await aposRenovar();
+        if (erro) return { ok: false, erro };
+        retorno = await executar();
+        if (retorno.response.status === 401) {
+          perderSessao();
+          return { ok: false, erro: { tipo: 'nao_autenticado' } };
+        }
+      }
+      return interpretarResposta(retorno);
+    });
+  }
+
+  return {
+    obterSaude,
+
+    cadastrarConta(dados: DadosCadastro): Promise<Resultado<ContaCadastrada>> {
+      return protegerRede(async () =>
+        interpretar(await cliente.POST('/v1/autenticacao/cadastro', { body: dados })),
+      );
+    },
+
+    /**
+     * Pede o link de redefinição de senha. A API responde sempre igual (202), exista ou não a conta:
+     * a tela mostra a mesma mensagem. `validacao` (e-mail malformado) e `bloqueado` (429) são os erros.
+     */
+    solicitarRedefinicaoSenha(email: string): Promise<Resultado<RespostaSolicitacaoRedefinicao>> {
+      return protegerRede(async () =>
+        interpretar(await cliente.POST('/v1/autenticacao/redefinicao-senha', { body: { email } })),
+      );
+    },
+
+    /**
+     * Define a nova senha com o token do link (lido do fragmento da URL; vai só no corpo do POST).
+     * Token inválido, expirado ou usado volta como `validacao` com `campo: 'token'`; senha fora da
+     * política, com `campo: 'senha'`. Sucesso: todas as sessões da conta foram encerradas.
+     */
+    redefinirSenha(token: string, senha: string): Promise<Resultado<null>> {
+      return protegerRede(async () =>
+        interpretarSemCorpo(
+          await cliente.POST('/v1/autenticacao/redefinicao-senha/confirmar', {
+            body: { token, senha },
+          }),
+        ),
+      );
+    },
+
+    /** Entra com e-mail e senha; o refresh fica no cookie HttpOnly e o acesso, só na memória. */
+    entrar(email: string, senha: string): Promise<Resultado<null>> {
+      return protegerRede(async () => {
+        const retorno = await cliente.POST('/v1/autenticacao/entrar', {
+          body: { email, senha, modo: 'cookie' },
+        });
+        if (retorno.data) {
+          tokenAcesso = retorno.data.tokenAcesso;
+          return { ok: true, dados: null };
+        }
+        return { ok: false, erro: classificarErro(retorno.response, retorno.error) };
+      });
+    },
+
+    /**
+     * Recupera o acesso pelo cookie (ao carregar/recarregar a página). `anonima` quando não há sessão.
+     * Reentrante: chamadas simultâneas (e de outras abas) viram uma só renovação por vez.
+     */
+    async restaurarSessao(): Promise<SituacaoRenovacao> {
+      if (tokenAcesso !== null) return 'ativa';
+      return renovar();
+    },
+
+    /**
+     * Encerra a sessão no servidor (idempotente). Só esquece o acesso local se o servidor confirmou:
+     * erro de rede ou resposta não 2xx volta como erro, para a interface não anunciar uma saída que
+     * não aconteceu.
+     */
+    async sair(): Promise<Resultado<null>> {
+      const resultado = await protegerRede(async () =>
+        interpretarSemCorpo(await cliente.POST('/v1/autenticacao/sair', { body: {} })),
+      );
+      if (resultado.ok) tokenAcesso = null;
+      return resultado;
+    },
+
+    obterConta(): Promise<Resultado<ContaAtual>> {
+      return comAcesso((cabecalhos) =>
+        cliente.GET('/v1/autenticacao/conta', { headers: cabecalhos }),
+      );
+    },
+
+    async listarSessoes(): Promise<Resultado<Sessao[]>> {
+      const resultado = await comAcesso((cabecalhos) =>
+        cliente.GET('/v1/autenticacao/sessoes', { headers: cabecalhos }),
+      );
+      return resultado.ok ? { ok: true, dados: resultado.dados.itens } : resultado;
+    },
+
+    async encerrarSessao(id: string): Promise<Resultado<null>> {
+      const resultado = await comAcesso(
+        (cabecalhos) =>
+          cliente.DELETE('/v1/autenticacao/sessoes/{id}', {
+            params: { path: { id } },
+            headers: cabecalhos,
+          }),
+        true,
+      );
+      return resultado.ok ? { ok: true, dados: null } : resultado;
+    },
+
+    /** Vínculos ativos da própria conta (barbearia e papel). */
+    async listarVinculos(): Promise<Resultado<Vinculo[]>> {
+      const resultado = await comAcesso((cabecalhos) =>
+        cliente.GET('/v1/vinculos', { headers: cabecalhos }),
+      );
+      return resultado.ok ? { ok: true, dados: resultado.dados.itens } : resultado;
+    },
+
+    /** Entra numa barbearia como cliente. `nao_encontrado`: código inválido; `conflito`: já há vínculo. */
+    entrarPorCodigo(codigo: string): Promise<Resultado<Vinculo>> {
+      return comAcesso((cabecalhos) =>
+        cliente.POST('/v1/vinculos', { body: { codigo }, headers: cabecalhos }),
+      );
+    },
+
+    listarAcessos(barbeariaId: string, pagina: number): Promise<Resultado<PaginaAcessos>> {
+      return comAcesso((cabecalhos) =>
+        cliente.GET('/v1/acessos', {
+          params: { header: { 'X-Barbearia': barbeariaId }, query: { pagina } },
+          headers: cabecalhos,
+        }),
+      );
+    },
+
+    /** `conflito`: seria o último administrador ativo. */
+    alterarAcesso(
+      barbeariaId: string,
+      id: string,
+      mudanca: MudancaAcesso,
+    ): Promise<Resultado<Acesso>> {
+      return comAcesso((cabecalhos) =>
+        cliente.PATCH('/v1/acessos/{id}', {
+          params: { header: { 'X-Barbearia': barbeariaId }, path: { id } },
+          body: mudanca,
+          headers: cabecalhos,
+        }),
+      );
+    },
+
+    /** Avisa quando a sessão se perde (refresh recusado): a interface volta ao login. */
+    aoPerderSessao(ouvinte: () => void): () => void {
+      ouvintesPerda.add(ouvinte);
+      return () => {
+        ouvintesPerda.delete(ouvinte);
+      };
+    },
+  };
+}
+
+export type ClienteApi = ReturnType<typeof criarClienteApi>;

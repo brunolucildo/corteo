@@ -2,7 +2,7 @@
 
 > **Público:** agentes de código e pessoas que vão atuar no projeto.
 > **Fonte de verdade:** este arquivo (alvo); depois, os testes do repositório.
-> **Status:** alvo (projeto novo: nada implementado)
+> **Status:** alvo; executor e convenções do esqueleto implementados (spec 0001) como premissa não confirmada (ADR 0016)
 > **Última revisão aprovada por:** Bruno Lucildo em 2026-12-22
 
 ## 1. Princípio
@@ -29,18 +29,69 @@ Quanto mais alto o teste, mais componentes reais. Banco, RLS e restrição de ex
 
 ## 4. Como o ambiente de teste é montado
 
-- Fakes versus reais: banco **real**. Gateway (Mercado Pago), e-mail (Resend), Supabase Storage e Expo Push: **A DEFINIR** (fake, sandbox ou dublê).
-- Relógio e fuso: regras de agenda dependem de data e hora; o relógio deve ser injetável nos testes (a definir na spec do esqueleto).
-- Dados: nunca dados reais de pessoas (`RULES.md`).
+- Fakes versus reais: banco **real**. Gateway (Mercado Pago), Supabase Storage e Expo Push: **A DEFINIR** (fake, sandbox ou dublê). **E-mail (decidido, spec 0004, ADR 0024):** adaptador de captura em arquivo (`EMAIL_CAPTURA_DIR`, ignorado pelo Git) nos testes e E2E, lido por `e2e/api/auxiliar-email.ts`; o adaptador Resend é testado só com `fetch` simulado (`resend-enviador-email.spec.ts`); nenhum envio real em teste automático e o envio real **não foi testado**.
+- Dados: nunca dados reais de pessoas (`RULES.md`); os testes usam valores sentinela fictícios.
 
-> ⚠ A DEFINIR: executor de testes (unitário, integração e componente) — impacto: scripts e CI — dono: Bruno Lucildo
-> ⚠ A DEFINIR: como subir o contêiner do banco nos testes e como rodar as migrations — impacto: tempo e confiabilidade da suíte — dono: Bruno Lucildo
+### 4.1 Executor e convenções (implementado)
+
+- **Executor:** Vitest 5 com `unplugin-swc` (para os metadados de decorators do NestJS), em `apps/api` (`vitest.config.ts` e `vitest.integration.config.ts`). A web e o mobile ainda não têm testes de componente.
+- **Nomes:** `*.spec.ts` roda sem Docker (`pnpm test`), inclusive os testes de app com `@nestjs/testing` e `supertest` (`*.app.spec.ts`). `*.integration.spec.ts` **exige Docker** e só roda em `pnpm test:integration`. Os arquivos ficam ao lado do código testado.
+- **Banco nos testes de integração:** `testcontainers` / `@testcontainers/postgresql` sobem um contêiner **próprio** `postgres:18-alpine` por arquivo e o derrubam ao final; o banco do `docker-compose.yml` não é usado (ADR 0019). Todo arquivo usa o helper único `subirAmbienteBanco()` de `apps/api/test/ambiente-banco.ts` (§4.3); nenhum teste cria contêiner ou papéis por conta própria. Timeouts: 60 s por teste e 120 s por hook; arquivos em série.
+- **E2E:** Playwright (chromium) em `e2e/api` e `e2e/web`, configuração em `playwright.config.ts`. Portas fixas em `e2e/portas.ts` (API 3100, API com banco fora 3101, porta sem servidor 3102, web 3200). Pré-requisito: `pnpm db:up` e migrations aplicadas; `pnpm test:e2e` faz o build antes (a URL da API é embutida no build da web).
+- **Contrato:** `pnpm verificar:contrato` altera o OpenAPI, regenera o cliente e exige que o typecheck da web falhe; depois restaura e exige que passe. Responde ao item da seção 6.
+
+### 4.2 Relógio injetável (porta `Relogio`) — implementado na spec 0003
+
+As regras de agenda dependem de data e hora; nenhum código de negócio deve chamar `Date.now()` ou `new Date()` diretamente. Contrato implementado na spec 0003 (premissa não confirmada):
+
+- Porta `Relogio` em `apps/api/src/shared/relogio.ts`, com um único método `agora(): Date` (instante UTC); o domínio recebe `agora: Date` por parâmetro.
+- Implementação de produção `RelogioSistema` em `apps/api/src/infrastructure/relogio-sistema.ts`, injetada pelo NestJS.
+- Implementação de teste `RelogioFixo` (instante fixo, com `definir` e `avancarMs`) em `apps/api/test/relogio-fixo.ts`, usada nos testes unitários, de app e de integração (ex.: expiração do bloqueio de 15 min e da sessão de 30 dias).
+- `iat`/`exp` do JWT, expirações de sessão e janela do limite usam o relógio, nunca o `now()` do banco.
+- O fuso da barbearia é aplicado por quem consome o instante, nunca pelo relógio (datas em UTC, `ARCHITECTURE.md` §6).
+
+### 4.2.1 Dublês, helpers e testes de identidade (spec 0003, implementado)
+
+- **Dublês em `apps/api/test/`:** `RelogioFixo`, `RepositorioContaMemoria` e `RepositorioSessaoMemoria` (`repositorios-memoria.ts`), `LimiteMemoria` (`limite-memoria.ts`), `TokenAcessoFalso` e `GeradorRefreshFalso` (`identidade-dubles.ts`). Servem aos testes de app (`*.app.spec.ts`, sem Docker); a integração usa PostgreSQL real.
+- **Testes de app:** `src/modules/identidade-acesso/autenticacao.app.spec.ts` cobre cadastro, login, guarda, renovação, sair e sessões, limite, CORS e vazamento em logs (e-mail, senha, token, cookie, IP e agente bruto ausentes do stdout nos fluxos de cadastro, login, renovação, sair, listar e encerrar sessões, e limite).
+- **Integração** (`identidade.integration.spec.ts`, `limite-requisicoes.integration.spec.ts`): privilégios por coluna e catálogo das tabelas globais; cadastros simultâneos; Argon2 fora da transação; R5 (razão entre medianas ≤ 1,5 em 20 amostras); duas renovações simultâneas (uma passa, a outra é reuso); efeito antes do `401`; **isolamento de contas** (toda consulta de sessão filtra por `conta_id`, duas contas); 40 reservas paralelas deixam passar exatamente 5; chave só HMAC; expiração do bloqueio com `RelogioFixo`; banco indisponível (503). Rodam no job `complementar`, fora do gate.
+- **E2E de API** (`e2e/api/autenticacao.spec.ts`, `sessoes.spec.ts`, `limite.spec.ts`; Playwright): cadastro, login (modo cookie e `corpo`), renovação, reuso encerra a sessão, renovação sem `Origin` válido recusada, sair, sessões, sessão alheia 404, bloqueio 429 e login com banco fora (503). Helpers em `e2e/api/auxiliar-autenticacao.ts` (`emailUnico`, `ipUnico`, `CSRF`, `entrar`, `renovar`, `sair`, `criarSessao`): e-mail e IP fictícios únicos por teste, e o `Set-Cookie` é lido e reenviado à mão (o `Secure` não é desligado). O E2E liga `TRUST_PROXY=1` e escolhe a origem por `X-Forwarded-For`.
+- **E2E de web** (`e2e/web/autenticacao.spec.ts`, `auxiliar-web.ts`): cadastro, entrar, área, recarregar, sair, erros por campo, bloqueio 429 com o tempo, duas abas, sessões e estado de erro.
+- **Segredos nos testes:** valores fictícios em `ci.yml` e no `env` do `playwright.config.ts`.
+
+### 4.3 Ambiente de banco, isolamento e catálogo (spec 0002, implementado)
+
+- **Helper de ambiente** (`apps/api/test/ambiente-banco.ts`, `subirAmbienteBanco(opcoes?)`): sobe o contêiner; provisiona os papéis com a mesma função do `pnpm db:papeis` (`provisionarPapeis`), com senhas aleatórias; aplica as migrations como `corteo_admin` (`migrar: false` pula isto; `preparar` roda como superusuário antes dos papéis); devolve `urlSuper`, `urlApp` (`corteo_app`), `urlAdmin` (`corteo_admin`), `poolAdmin` e `parar()`. A conexão da aplicação é sempre a do papel `corteo_app`; o superusuário só prepara cenário.
+- **Verificação de isolamento** (`apps/api/test/verificar-isolamento.ts`): `medirVazamento(executor, barbeariaId, tabela)` conta linhas de outras barbearias visíveis no escopo de uma barbearia e linhas visíveis sem barbearia; `houveVazamento` é verdadeiro se qualquer contagem for maior que zero. É a base da **prova de sensibilidade**: o teste desabilita a RLS e exige que a verificação detecte o vazamento (se a RLS for removida, a prova falha).
+- **Verificação de catálogo** (`apps/api/test/verificar-catalogo.ts`, `auditarCatalogo`): toda tabela de `public` com `tenant_id` precisa de `ENABLE`, `FORCE` e ao menos uma política; tabelas sem `tenant_id` só podem estar em `TABELAS_SEM_TENANT` (`barbearia` e as tabelas globais de identidade). Só a política padrão é aceita, salvo `leitura_dos_proprios_vinculos` em `vinculo` (permissiva, só `SELECT`, só `corteo_app`, por `app.conta_id`). Tabela de negócio nova sem RLS quebra o teste.
+- **Catálogo dos testes de integração do isolamento** (todos com PostgreSQL real, `*.integration.spec.ts`):
+
+| Arquivo | O que prova |
+| --- | --- |
+| `src/infrastructure/papeis-banco.integration.spec.ts` | atributos dos papéis; `corteo_app` não assume `corteo_admin`; transferência do schema `drizzle`; `barbearia` só leitura e `CHECK` do código; função `habilitar_isolamento_por_barbearia` (efeito, recusas, não executável pela aplicação); idempotência e troca de senha |
+| `src/infrastructure/executor-transacional.integration.spec.ts` | leitura isolada por barbearia; "sem tenant" em conexão nova e reutilizada; configuração não vaza após falha; UUID inválido recusado; falha fechada com `BYPASSRLS`/superusuário; prova de sensibilidade; sonda de saúde; `SET row_security = off` não abre a leitura |
+| `src/infrastructure/isolamento-escrita.integration.spec.ts` | `INSERT`, `UPDATE` (inclusive troca de `tenant_id`) e `DELETE` cruzados; tentativas de contornar a RLS (`SET ROLE corteo_admin`, `TRUNCATE`, `GRANT`, `SET row_security = off`); catálogo |
+| `src/infrastructure/executor-concorrencia.integration.spec.ts` | pool de 2 conexões com ~50 transações intercaladas de dois tenants, incluindo rollback; configuração não persiste após commit nem rollback; falha de rollback descarta a conexão |
+| `src/nucleo/barbearia/infrastructure/barbearia.integration.spec.ts` | criação e consulta por código; duplicidade; inativa e inexistente indistinguíveis; aplicação só lê; `CHECK` do código |
+| `src/cli/criar-barbearia.integration.spec.ts` | CLI: criação, duplicidade sem efeito colateral, entrada inválida sem tocar o banco, sem `DATABASE_ADMIN_URL`, banco indisponível sem vazar URL ou senha, `--ajuda` |
+
+- **Convenção para tabelas de negócio novas:** a spec que cria a tabela chama `habilitar_isolamento_por_barbearia` na migration, e a verificação de catálogo e um teste de leitura/escrita cruzada com dois tenants entram na mesma spec.
+- **Gate:** esses testes rodam em `pnpm test:integration`, no job `complementar` do CI, **fora do gate de merge** (risco em `QA.md` §3).
+
+### 4.4 Vínculos, guardas e auditoria (spec 0005, implementado)
+
+- **Marcação de rotas** (`apps/api/test/verificar-marcacoes.ts`, usado por `src/shared/autenticacao/marcacoes.app.spec.ts`): toda rota tem exatamente uma marcação entre `@Publica()`, `@SemBarbearia()` e `@Papeis(...)`, somando handler e classe; controllers fictícios provam que a falta e o excesso são acusados.
+- **Sem Docker:** testes de domínio (último administrador), de casos de uso e de app (`src/modules/identidade-acesso/*.app.spec.ts`), guarda, paginação e publicador de eventos.
+- **Integração:** `catalogo-vinculo` (exceção de política), `vinculo-isolamento` (leitura por conta e privilégios), `criar-administrador` (CLI), `leitura-vinculos-proprios`, `entrada-por-codigo` (simultâneas, evento, limite), `alteracao-acesso` (corrida entre administradores) e `vinculo-barbeiro-auditoria`.
+- **E2E:** `e2e/api/{acessos,vinculos,entrada-codigo,alteracao-acessos,auditoria-acessos}.spec.ts` e `e2e/web/barbearias.spec.ts`. A preparação (`e2e/web/auxiliar-barbearias.ts` e os specs de API) cria barbearia e administrador pelas CLIs compiladas de `apps/api/dist/cli/`, com `DATABASE_ADMIN_URL` no ambiente.
+
+> ⚠ A DEFINIR: dublês de Mercado Pago, Supabase Storage e Expo Push (fake, sandbox ou dublê) — impacto: specs de integração — dono: Bruno Lucildo
 
 ## 5. Testes que o projeto exige por decisão
 
 Aprovados pelo responsável em 2026-12-22 (G4 do bloco 2):
 
-- **Isolamento entre tenants:** provar que uma barbearia não lê nem escreve dados de outra (ADR 0004).
+- **Isolamento entre tenants:** provar que uma barbearia não lê nem escreve dados de outra (ADR 0004). Implementado na spec 0002 (§4.3).
 - **Conflito de agenda:** provar que dois agendamentos simultâneos no mesmo horário não coexistem (ADR 0009).
 - **Idempotência de pagamento:** o mesmo evento do gateway não é processado duas vezes (`BUSINESS.md` 6.4).
 
@@ -48,7 +99,7 @@ Esses testes são obrigatórios na suíte, mas **não** são gate de merge (`QA.
 
 ## 6. Testes de contrato
 
-> ⚠ A DEFINIR: como verificar que o cliente gerado e o OpenAPI continuam coerentes com a API — impacto: web e mobile — dono: Bruno Lucildo
+O OpenAPI é gerado do código (`@nestjs/swagger`) e o cliente tipado é gerado dele (`openapi-typescript` e `openapi-fetch`); a coerência é provada por `pnpm verificar:contrato` (§4.1) e pelo teste `openapi.app.spec.ts`, que confere os códigos 200 e 503 de `/v1/saude`. Quando houver o app mobile, repetir a prova para ele.
 
 ## 7. Como escrever um teste novo
 
@@ -68,4 +119,11 @@ Esses testes são obrigatórios na suíte, mas **não** são gate de merge (`QA.
 | Cobertura numérica em `domain` e `application` | decidido (valor A DEFINIR) | R5A | gate | Bruno Lucildo |
 | Sem exclusões de teste | decidido | R5A | cobertura | — |
 | Testes obrigatórios de isolamento, de agenda e de idempotência | decidido | G4 do bloco 2, 2026-12-22 | qualidade | — |
-| Executor de testes e dublês de integrações | A DEFINIR | R5A | scripts | Bruno Lucildo |
+| Executor Vitest + unplugin-swc, testcontainers, convenção `*.integration.spec.ts`, Playwright com portas fixas | premissa não confirmada (ADR 0016 e 0019) | spec 0001 | scripts | Bruno Lucildo |
+| Helper único de ambiente de banco, prova de sensibilidade, verificação de catálogo e catálogo de testes de isolamento | premissa não confirmada (ADR 0020) | spec 0002 | testes de integração | Bruno Lucildo |
+| Porta `Relogio` (`agora()`, `RelogioSistema`, `RelogioFixo`), implementada na spec 0003 | premissa não confirmada | plano da spec 0001 | testes de agenda | Bruno Lucildo |
+| Dublês em memória de conta, sessão e limite; helpers de E2E de autenticação; E2E de API e de web da 0003 | premissa não confirmada (ADRs 0021 a 0023) | spec 0003 | testes de identidade | Bruno Lucildo |
+| Verificação do contrato (`verificar:contrato`) | premissa não confirmada (ADR 0018) | spec 0001 | web e mobile | Bruno Lucildo |
+| Dublê de e-mail: captura em arquivo e `fetch` simulado para o Resend | premissa não confirmada (ADR 0024) | spec 0004 | testes de recuperação | Bruno Lucildo |
+| Verificação de marcação de rotas, exceção de catálogo e E2E preparado pelas CLIs | premissa não confirmada (ADR 0025) | spec 0005 | testes de autorização | Bruno Lucildo |
+| Dublês de integrações (gateway, arquivos, push) | A DEFINIR | R5A | specs de integração | Bruno Lucildo |

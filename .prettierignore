@@ -1,0 +1,16 @@
+node_modules
+dist
+coverage
+pnpm-lock.yaml
+.next
+playwright-report
+test-results
+.claude
+.docs
+.adrs
+.plans
+.specs
+*.md
+apps/api/openapi.json
+packages/cliente-api/src/gerado
+next-env.d.ts

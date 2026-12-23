@@ -1,0 +1,47 @@
+{
+  "name": "@corteo/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node --env-file-if-exists=../../.env dist/main.js",
+    "openapi:gerar": "tsc -p tsconfig.build.json && node dist/openapi/gerar-openapi.js ./openapi.json",
+    "lint": "eslint .",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "test:integration": "vitest run --config vitest.integration.config.ts",
+    "barbearia:criar": "tsc -p tsconfig.build.json && node --env-file-if-exists=../../.env dist/cli/criar-barbearia.js",
+    "vinculo:criar-administrador": "tsc -p tsconfig.build.json && node --env-file-if-exists=../../.env dist/cli/criar-administrador.js",
+    "db:papeis": "node --env-file-if-exists=../../.env scripts/db-papeis.ts",
+    "db:migrate": "node --env-file-if-exists=../../.env node_modules/drizzle-kit/bin.cjs migrate"
+  },
+  "dependencies": {
+    "@nestjs/common": "^12.7.6",
+    "@nestjs/core": "^12.7.6",
+    "@nestjs/platform-express": "^12.7.6",
+    "@nestjs/swagger": "^12.2.0",
+    "drizzle-orm": "^0.45.4",
+    "jose": "^6.3.1",
+    "pg": "^8.23.1",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2"
+  },
+  "devDependencies": {
+    "@nestjs/testing": "^12.7.6",
+    "@swc/core": "^1.16.32",
+    "@testcontainers/postgresql": "^12.2.3",
+    "@types/express": "^5.0.6",
+    "@types/node": "^24.0.0",
+    "@types/pg": "^8.23.1",
+    "@types/supertest": "^7.2.1",
+    "drizzle-kit": "^0.31.11",
+    "supertest": "^7.3.2",
+    "testcontainers": "^12.2.3",
+    "unplugin-swc": "^2.0.0",
+    "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=24.7"
+  }
+}

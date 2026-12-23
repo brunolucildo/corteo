@@ -2,7 +2,7 @@
 
 > **Público:** agentes de código e pessoas que vão atuar no projeto.
 > **Fonte de verdade:** este arquivo (alvo); depois, a configuração no repositório.
-> **Status:** alvo (projeto novo: nada implementado)
+> **Status:** logger, correlação e saúde implementados (spec 0001); captura de erros, traces e métricas não
 > **Última revisão aprovada por:** Bruno Lucildo em 2026-12-22
 
 ## 1. Aprovado (R5B, 2026-12-22)
@@ -18,13 +18,21 @@
 - Dados pessoais: e-mail, telefone, CPF e data de nascimento.
 - Payload completo de webhooks do gateway.
 
-## 3. Itens ainda não decididos
+## 3. Implementado no esqueleto (premissa não confirmada, ADR 0016 e 0017)
 
-> ⚠ A DEFINIR: ferramenta de captura de erros e biblioteca de log — impacto: dependências e custo — dono: Bruno Lucildo
-> ⚠ A DEFINIR: convenções de nome de campos e níveis de log — impacto: consistência — dono: Bruno Lucildo
+- **Logger JSON próprio** (`apps/api/src/shared/logger-json.ts`): uma linha por evento em stdout, com `timestamp` (ISO 8601 UTC), `nivel` (`info`, `warn` ou `error`) e `mensagem`, mais campos escalares (`string`, `number` ou `boolean`). Não aceita objetos, de propósito, para que dado pessoal não entre por acidente.
+- **Evento `requisicao`**, um por resposta: `metodo`, `caminho` (**sem query string**), `status`, `duracaoMs` e `correlationId`.
+- **Evento `erro_nao_tratado`**, para respostas 5xx: `status`, `tipoErro` (só o nome da classe, nunca mensagem ou stack) e `correlationId`.
+- **Correlação:** o cabeçalho `X-Correlation-Id` recebido é aceito se casar `^[A-Za-z0-9._-]{8,64}$`; senão a API gera um UUID. O id volta no cabeçalho da resposta, no `correlationId` do `problem+json` e em todo log da requisição.
+- **Health check:** `GET /v1/saude` (200 com API e banco; 503 `problem+json` com `componentes` quando o banco cai).
+- **Teste de vazamento:** `apps/api/src/shared/observabilidade.app.spec.ts` envia e-mail, telefone, CPF, senha e token fictícios na query, no corpo e nos cabeçalhos e falha se algum aparecer no log ou na resposta; o teste de integração de saúde prova que a string de conexão não vaza no 503. Todo campo de log novo deve ser escalar e passar por esse tipo de teste.
+
+## 4. Itens ainda não decididos
+
+> ⚠ A DEFINIR: ferramenta de captura de erros — impacto: dependências e custo — dono: Bruno Lucildo
+> ⚠ A DEFINIR: convenções formais de campos e níveis além dos acima (ex.: nível `debug`, redação automática) — impacto: consistência — dono: Bruno Lucildo
 > ⚠ A DEFINIR: observabilidade do app mobile e do web (erros no cliente) — impacto: depuração — dono: Bruno Lucildo
 > ⚠ A DEFINIR: alertas, dashboards e onde consultar logs no ambiente de demonstração — impacto: operação — dono: Bruno Lucildo
-> ⚠ A DEFINIR: como testar que dados proibidos não vazam para logs — impacto: LGPD — dono: Bruno Lucildo
 
 ## Decisões e premissas
 
@@ -32,4 +40,5 @@
 | --- | --- | --- | --- | --- |
 | Logs estruturados, id de correlação, health checks, captura de erros | sugestão aprovada | R5B, 2026-12-22 | API | — |
 | Lista "nunca logar" | decidido | R5B, 2026-12-22 | LGPD | — |
-| Ferramentas, convenções, alertas, cliente | A DEFINIR | R5B | operação | Bruno Lucildo |
+| Logger JSON próprio, campos, correlação por `X-Correlation-Id` e teste de vazamento | premissa não confirmada (ADR 0016 e 0017) | spec 0001 | API | Bruno Lucildo |
+| Captura de erros, alertas, observabilidade de cliente | A DEFINIR | R5B | operação | Bruno Lucildo |
