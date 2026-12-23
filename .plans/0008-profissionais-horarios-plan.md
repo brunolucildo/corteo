@@ -1,6 +1,6 @@
 # Plano — Horários dos profissionais
 
-- **Status:** rascunho
+- **Status:** pronto para implementar
 - **Slug:** profissionais-horarios
 - **Spec:** `.specs/0008-profissionais-horarios.md`
 - **Data:** 2026-12-22
@@ -67,16 +67,54 @@ Contratos internos: `profissionais` (existência e escopo do profissional), barb
 5. Telas web (jornada, intervalos, exceções, semana).
 6. Testes de integração e E2E; atualizar `DATA.md`, `API.md`.
 
+## Reconciliação com o Advisor (2026-12-23)
+Sem pendência bloqueante. **Prevalece** sobre as demais seções (inclusive rotas, caminhos, "down" e fatias antigas).
+
+### Premissas não confirmadas (citar no PR)
+- P1 jornada **não é versionada**: alterar um dia substitui o anterior, e data passada usa a jornada atual; exceções passadas seguem listáveis e nada expira.
+- P2 remover exceção é DELETE físico, com confirmação. P3 ausência tem `tipo` (`ferias`|`ausencia`); `motivo` obrigatório em `ausencia`, opcional em `ferias`.
+- P4 `motivo` 1 a 200, só o administrador lê, nunca em log/erro/disponibilidade; web orienta "Não informe dados de saúde".
+- P5 minutos inteiros; `fim` aceita 24:00; nada cruza meia-noite. P6 faixas adjacentes permitidas; intervalo cabe na união das contíguas e não sobrepõe outro intervalo.
+- P7 bloqueios e ausências podem se sobrepor, ficar fora da jornada e no passado; folga repetida 409. P8 sem auditoria. P9 admin configura também inativo; demais: inativo 404.
+- P10 horário de verão: hora local vira o primeiro instante em que o relógio local é >= ela (inexistente avança; repetida usa a primeira; janela vazia some). P11 tetos: 10 faixas e 10 intervalos por dia; datas 2000-01-01 a 2100-12-31.
+
+### Ajustes
+- Sem `PUT` (CORS) e sem rota `/intervalos`: faixas e intervalos do dia vão juntos no `PATCH jornada/{diaSemana}`. Web em `app/(area)/area/profissionais/[id]/horarios/`; testes ao lado do código; E2E `e2e/{api,web}/profissionais-horarios.spec.ts`. Nada novo exportado por `profissionais/index.ts`. Sem biblioteca de datas (só `Intl`). Reversão em `REVERSAO.md`.
+
+### Modelo (migration `0011_tabelas_horarios`, journal idx 11, `when` > 1798033504627)
+Todas: `id, tenant_id, profissional_id, criado_em`; FK composta `(tenant_id, profissional_id)` para `profissional`; índice tenant; REVOKE ALL PUBLIC; `habilitar_isolamento_por_barbearia`. Minutos em `integer`; `date` com `mode:'string'`; sem tabelas em `TABELAS_SEM_TENANT`; sem restrição de exclusão.
+- `jornada_faixa` e `jornada_intervalo`: `dia_semana` 0 (domingo)-6, `inicio_minuto`, `fim_minuto`; CHECK 0 <= inicio < fim <= 1440; índice (tenant, profissional, dia); sem UPDATE.
+- `folga(data, atualizado_em)`: unique `folga_data_unique (tenant_id, profissional_id, data)`; UPDATE só (data, atualizado_em).
+- `ausencia(tipo, data_inicio, data_fim, motivo null, atualizado_em)`: CHECK tipo, inicio <= fim, ferias ou motivo; índice (tenant, profissional, data_fim); UPDATE só editáveis.
+- `bloqueio(data, inicio_minuto, fim_minuto, motivo null, atualizado_em)`: CHECK minutos; índice (tenant, profissional, data); UPDATE só editáveis.
+
+### Fuso, domínio, concorrência
+- Núcleo: porta `FusoDaBarbearia` + `ConsultarFusoDaBarbearia.executar(tx, barbeariaId)` exportado por `BarbeariaModule` (porta separada de `LeituraBarbearia`); nunca segunda conexão dentro de `comBarbearia`. `src/shared/fuso.ts` puro: `primeiroInstante(data, minuto, fuso)` e `dataLocal(instante, fuso)`; "hoje" do `Relogio` + fuso.
+- `profissionais/domain/horarios/`: `calcularDisponibilidadeConfigurada(regras, data, fuso)`: folga/ausência zera; senão une faixas contíguas, subtrai intervalos e bloqueios, converte em instantes; intervalos `[início, fim)`; validação devolve todos os erros.
+- Toda escrita trava o profissional (`RepositorioProfissional.travar`) antes de validar; PATCH valida o estado resultante; jornada apaga e insere o dia na mesma transação (sem mudança, não grava); `23505` da folga lança erro de domínio. ADR deve registrar que a 0011 trava o profissional.
+
+### API (`/v1/profissionais/{id}/…`, `HorariosController`, `no-store`)
+- `GET jornada` (admin): `{dias:[{diaSemana, faixas:[{inicio,fim}], intervalos:[]}]}`, sempre 7. `PATCH jornada/{diaSemana} {faixas?, intervalos?}` (admin), substitui a lista enviada, `[]` limpa.
+- `GET folgas|ausencias|bloqueios` (admin), paginado, `periodo`=`atuais` (padrão, fim >= hoje, crescente)|`passados`|`todos` (decrescentes). `POST` (201 com o objeto), `PATCH`/`DELETE` `…/{regraId}` (200/204), admin.
+- `GET disponibilidade-configurada?data=&dias=` (três papéis): `{fuso, dias:[{data, janelas:[{inicio,fim,inicioEm,fimEm}]}]}`; `inicio/fim` HH:MM local, `*Em` ISO UTC; `data` padrão hoje; `dias` 1 a 7; sem motivo nem causa.
+- Erros: 400 por campo (`faixas, intervalos, data, dataInicio, dataFim, inicio, fim, tipo, motivo, periodo, dias`; PATCH sem campo; dia fora de 0-6); 403; 404 único (profissional/regra inexistente, alheio, de outro profissional); 409 em `data`.
+
+### Web
+Link "Horários" na lista e na edição; guarda, carga, paginação e aviso de saída existentes; um cartão por dia com salvar próprio, `input type="time"`; `00:00` no fim vira `24:00`; três seções de exceções com remover confirmado e filtro de período; visão da semana (primeira carga sem `data`, navega de 7 em 7, mostra o fuso, recarrega após gravar); vazio "Sem horário configurado"; datas formatadas sem fuso do navegador.
+
+### Documentos
+ADR 0030 (`proposto`); API, DATA §11, DESIGN §9, COMPLIANCE §3.2, SECURITY, AGENTS, REVERSAO.
+
 ## Fatias de implementação
 | # | Fatia | Requisitos | Testes | Status |
 | - | ----- | ---------- | ------ | ------ |
-| 1 | Caminho mais fino: jornada de um dia (CRUD mínimo) + disponibilidade devolvendo a faixa, com RLS e guarda | R1 (parcial), R6, R8, R9 | Unitário da função pura; integração: configurar e consultar; E2E API: admin configura, cliente consulta, cliente cria → 403; isolamento A×B | pendente |
-| 2 | Validação da jornada (sobreposição, faixa invertida) e intervalos dentro da jornada | R1, R2 | Unitário (TDD) e integração: casos 09–12/11–14 e intervalo fora | pendente |
-| 3 | Combinação completa com folgas, férias/ausências, bloqueios e divisão de janelas | R3, R4, R5, R6 | Unitário: matriz de combinações dos critérios (09–18 menos 12–13; bloqueio no meio divide; folga e férias zeram) | pendente |
-| 4 | Fuso IANA e horário de verão | R11 | Unitário: datas de transição em fuso com DST; integração: fuso da barbearia lido do núcleo | pendente |
-| 5 | Edição e remoção com recálculo; passadas legíveis | R7 | Integração: regra removida ignorada em data futura; regra passada consultável | pendente |
-| 6 | Telas web: jornada, exceções e visão semanal | R10 | E2E Playwright web: configurar jornada, criar bloqueio, conferir semana; vazio orienta configurar | pendente |
-| 7 | Documentação e ADR | — | Revisão de `API.md`/`DATA.md` e do ADR | pendente |
+| 1 | Migration 0011, fuso, GET/PATCH jornada (faixas), disponibilidade | R1, R6, R8, R9 | Unit.; catálogo, grants, FK, A×B; app; E2E API | pendente |
+| 2 | Intervalos no PATCH do dia | R2 | Fora da jornada, sobreposto, contíguas; PATCH simultâneos | pendente |
+| 3 | Folgas, ausências, bloqueios: criar, listar, combinar | R3-R6 | Matriz; folga em 2027-01-10 (domingo) com jornada de domingo; 409; 403 | pendente |
+| 4 | Fuso e horário de verão | R11 | America/New_York, America/Santiago, America/Sao_Paulo; "hoje" perto da meia-noite UTC | pendente |
+| 5 | Editar/remover exceções; periodo | R7 | Removida ignorada; PATCH parcial; alheia 404 | pendente |
+| 6 | Web | R10 | E2E web, inclusive navegador em outro fuso | pendente |
+| 7 | ADR 0030, documentos, REVERSAO, revisão | todos | Suíte completa | pendente |
 
 ## Arquivos previstos
 - `apps/api/src/modules/profissionais/{domain,application,infrastructure,presentation}/horarios/` — domínio puro em `domain`
@@ -103,8 +141,4 @@ Contratos internos: `profissionais` (existência e escopo do profissional), barb
 ## Perguntas abertas
 | Pergunta | Impacto | Bloqueante? | Quem decide |
 | -------- | ------- | ----------- | ----------- |
-| Validação do plano pelo Advisor e "pronto para implementar" | libera código | Sim (sair de rascunho) | Responsável/Advisor |
-| Gate de QA.md com comando A DEFINIR até a 0001 | gates | Sim até a 0001 concluir | Bruno Lucildo |
-| Granularidade mínima de horário | agenda (Fase 2) | Não (minutos inteiros) | Bruno Lucildo |
-| Biblioteca de datas/fuso | dependência | Não (justificar) | Bruno Lucildo |
-| Horário da barbearia como limite global da jornada | modelo | Não (fora do escopo) | Bruno Lucildo |
+| Confirmar P1 a P11 (em especial P1: jornada não versionada) | histórico de horários | Não (registrar no PR) | Bruno Lucildo |
