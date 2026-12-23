@@ -126,7 +126,7 @@ As regras de agenda dependem de data e hora; nenhum código de negócio deve cha
 - **Unitário:** fim e leitura do pedido, matriz de cancelamento (limites exatos), contenção em janelas (inclusive horário de verão), erro de exclusão, casos de uso e filtros da listagem.
 - **App (`agendamentos.app.spec.ts`, sem Docker):** `400`/`403`/`404`/`409`/`422`, chaves da resposta por papel, CORS com `Idempotency-Key` e sentinelas de texto livre em erro e log (inclusive no `500`).
 - **Integração (`agendamentos-persistencia` e `agendamentos-regras`; apoio em `apps/api/test/agendamentos-integracao.ts`):** restrição sozinha com SQL direto, criações e cancelamentos simultâneos, idempotência, grants, RLS, FKs entre barbearias, evento e auditoria no commit e no rollback.
-- **E2E (`e2e/api/agendamentos.spec.ts`):** criar, conflito, cancelar e permissões; **escrito, ainda não executado**.
+- **E2E (`e2e/api/agendamentos.spec.ts`):** criar, conflito, cancelar e permissões; executado com a suíte completa (193 testes).
 
 > ⚠ A DEFINIR: dublês de Mercado Pago, Supabase Storage e Expo Push (fake, sandbox ou dublê) — impacto: specs de integração — dono: Bruno Lucildo
 
