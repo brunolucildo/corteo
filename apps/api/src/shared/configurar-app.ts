@@ -17,7 +17,7 @@ export function configurarApp(app: INestApplication): void {
   app.use(criarMiddlewareLogRequisicao(logger));
   app.useGlobalFilters(new FiltroProblema(logger));
   app.setGlobalPrefix(PREFIXO_GLOBAL);
-  const origemWeb = process.env['WEB_ORIGEM'];
+  const origemWeb = process.env['WEB_ORIGEM']?.trim();
   // CORS só para a origem da web configurada (com credenciais, por causa do cookie de refresh);
   // sem variável, nenhum cabeçalho CORS é enviado.
   if (origemWeb) {

@@ -1,7 +1,9 @@
 import { and, desc, eq, gt, isNull, sql } from 'drizzle-orm';
+import { conta } from '../../../infrastructure/esquema/conta.js';
 import { sessao } from '../../../infrastructure/esquema/sessao.js';
 import { sessaoRefresh } from '../../../infrastructure/esquema/sessao-refresh.js';
 import { ExecutorTransacional } from '../../../shared/executor-transacional.js';
+import { SenhaAlteradaError } from '../domain/erros.js';
 import { RepositorioSessao, type ResultadoRotacao } from '../domain/repositorios.js';
 import { decidirRenovacao, type NovaSessao, type Sessao } from '../domain/sessao.js';
 
@@ -23,8 +25,21 @@ export class RepositorioSessaoPostgres extends RepositorioSessao {
     super();
   }
 
-  abrir(nova: NovaSessao, refreshHash: string, agora: Date): Promise<{ id: string }> {
+  abrir(
+    nova: NovaSessao,
+    refreshHash: string,
+    agora: Date,
+    senhaHashVerificado: string,
+  ): Promise<{ id: string }> {
     return this.executor.semBarbearia(async (tx) => {
+      // Trava a conta em modo compartilhado: uma redefinição em curso (`FOR NO KEY UPDATE`) termina
+      // antes; relida a linha, se a senha mudou a sessão NÃO é criada (corrida login × redefinição).
+      const [dono] = await tx
+        .select({ senhaHash: conta.senhaHash })
+        .from(conta)
+        .where(eq(conta.id, nova.contaId))
+        .for('share');
+      if (!dono || dono.senhaHash !== senhaHashVerificado) throw new SenhaAlteradaError();
       const [linha] = await tx.insert(sessao).values(nova).returning({ id: sessao.id });
       if (!linha) throw new Error('insercao_sem_retorno');
       await tx

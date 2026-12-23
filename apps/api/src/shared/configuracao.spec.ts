@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { lerTrustProxy, validarSegredos } from './configuracao.js';
+import { lerTrustProxy, validarConfiguracaoEmail, validarSegredos } from './configuracao.js';
 
 const ok = 'x'.repeat(32);
 
@@ -74,5 +74,84 @@ describe('lerTrustProxy', () => {
     for (const valor of ['0', '-1', 'sim', 'loopback', '1.5', '1000']) {
       expect(() => lerTrustProxy({ TRUST_PROXY: valor })).toThrow(/TRUST_PROXY/);
     }
+  });
+});
+
+function sem(env: Record<string, string>, chave: string): Record<string, string> {
+  return Object.fromEntries(Object.entries(env).filter(([nome]) => nome !== chave));
+}
+
+describe('validarConfiguracaoEmail (spec 0004)', () => {
+  const captura = {
+    EMAIL_ADAPTADOR: 'captura',
+    EMAIL_CAPTURA_DIR: '.email-captura',
+    WEB_ORIGEM: 'http://localhost:3001',
+  };
+  const resend = {
+    EMAIL_ADAPTADOR: 'resend',
+    RESEND_API_KEY: 'chave-ficticia',
+    EMAIL_REMETENTE: 'Corteo <nao-responda@exemplo.invalid>',
+    WEB_ORIGEM: 'https://corteo.exemplo.invalid',
+  };
+
+  it('aceita captura em desenvolvimento e resend completo', () => {
+    expect(() => validarConfiguracaoEmail(captura)).not.toThrow();
+    expect(() => validarConfiguracaoEmail({ ...resend, NODE_ENV: 'production' })).not.toThrow();
+  });
+
+  it('recusa EMAIL_ADAPTADOR ausente, vazio ou inválido', () => {
+    const semAdaptador = sem(captura, 'EMAIL_ADAPTADOR');
+    expect(() => validarConfiguracaoEmail(semAdaptador)).toThrow(/EMAIL_ADAPTADOR não definida/);
+    expect(() => validarConfiguracaoEmail({ ...captura, EMAIL_ADAPTADOR: ' ' })).toThrow(
+      /EMAIL_ADAPTADOR não definida/,
+    );
+    expect(() => validarConfiguracaoEmail({ ...captura, EMAIL_ADAPTADOR: 'smtp' })).toThrow(
+      /EMAIL_ADAPTADOR inválida/,
+    );
+  });
+
+  it('recusa captura em produção e captura sem diretório', () => {
+    expect(() => validarConfiguracaoEmail({ ...captura, NODE_ENV: 'production' })).toThrow(
+      /captura não é permitida em produção/,
+    );
+    expect(() => validarConfiguracaoEmail({ ...captura, EMAIL_CAPTURA_DIR: '' })).toThrow(
+      /EMAIL_CAPTURA_DIR não definida/,
+    );
+  });
+
+  it('resend exige chave e remetente (placeholder <...> conta como ausente), sem citar valores', () => {
+    expect(() => validarConfiguracaoEmail({ ...resend, RESEND_API_KEY: undefined })).toThrow(
+      /RESEND_API_KEY não definida/,
+    );
+    try {
+      validarConfiguracaoEmail({ ...resend, EMAIL_REMETENTE: '<defina-o-remetente>' });
+      expect.unreachable();
+    } catch (erro) {
+      expect((erro as Error).message).toMatch(/EMAIL_REMETENTE não definida/);
+      expect((erro as Error).message).not.toContain('chave-ficticia');
+    }
+  });
+
+  it('WEB_ORIGEM é obrigatória e precisa ser uma origem http(s) sem caminho; https em produção', () => {
+    const semOrigem = sem(captura, 'WEB_ORIGEM');
+    expect(() => validarConfiguracaoEmail(semOrigem)).toThrow(/WEB_ORIGEM não definida/);
+    for (const invalida of [
+      'localhost:3001',
+      'ftp://x.invalid',
+      'http://x.invalid/caminho',
+      'http://x.invalid/',
+    ]) {
+      expect(
+        () => validarConfiguracaoEmail({ ...captura, WEB_ORIGEM: invalida }),
+        invalida,
+      ).toThrow(/WEB_ORIGEM deve ser uma origem/);
+    }
+    expect(() =>
+      validarConfiguracaoEmail({
+        ...resend,
+        NODE_ENV: 'production',
+        WEB_ORIGEM: 'http://x.invalid',
+      }),
+    ).toThrow(/https em produção/);
   });
 });

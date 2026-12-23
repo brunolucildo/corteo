@@ -94,6 +94,7 @@ Nenhum custo previsto (só planos gratuitos). Contas de desenvolvedor das lojas,
 | Pipeline de CI (`gate` e `complementar`) | premissa não confirmada (ADR 0016) | spec 0001 | merge | Bruno Lucildo |
 | Release e rollback | A DEFINIR | R7A1 | operação | Bruno Lucildo |
 | Lista de variáveis de ambiente (`.env.example`) e Compose com PostgreSQL 18 | premissa não confirmada (ADR 0016 e 0019) | spec 0001 | onboarding | Bruno Lucildo |
+| `EMAIL_ADAPTADOR` (obrigatória), `EMAIL_CAPTURA_DIR`, `WEB_ORIGEM` (obrigatória), `RESEND_API_KEY` e `EMAIL_REMETENTE` (só com `resend`); `captura` proibida em produção; `.env` antigo precisa das novas | premissa não confirmada (ADR 0024) | spec 0004 | operação | Bruno Lucildo |
 | `JWT_SEGREDO`, `LIMITE_SEGREDO` e `TRUST_PROXY` (variáveis e valores fictícios de CI); onde guardá-los por ambiente segue A DEFINIR | premissa não confirmada (ADRs 0021 e 0022) | spec 0003 | operação e segurança | Bruno Lucildo |
 | `DATABASE_URL` (papel de aplicação) e `DATABASE_ADMIN_URL` (administrativo), `db:papeis` no CI e na demonstração | premissa não confirmada (ADR 0020) | spec 0002 | operação | Bruno Lucildo |
 | Hospedagem permite papel com `BYPASSRLS` | A DEFINIR (pendência não bloqueante do ADR 0020) | spec 0002 | hospedagem | Bruno Lucildo |

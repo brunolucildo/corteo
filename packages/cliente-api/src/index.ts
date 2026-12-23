@@ -8,6 +8,8 @@ export type ContaCadastrada = components['schemas']['ContaCadastradaDto'];
 export type ContaAtual = components['schemas']['ContaAtualDto'];
 export type Sessao = components['schemas']['SessaoDto'];
 export type DadosCadastro = components['schemas']['CadastroDto'];
+export type RespostaSolicitacaoRedefinicao =
+  components['schemas']['SolicitacaoRedefinicaoRespostaDto'];
 
 /** Resultado de consultar a saúde, já separado por estado (sem lançar exceção). */
 export type ResultadoSaude =
@@ -221,6 +223,31 @@ export function criarClienteApi(baseUrl: string) {
     cadastrarConta(dados: DadosCadastro): Promise<Resultado<ContaCadastrada>> {
       return protegerRede(async () =>
         interpretar(await cliente.POST('/v1/autenticacao/cadastro', { body: dados })),
+      );
+    },
+
+    /**
+     * Pede o link de redefinição de senha. A API responde sempre igual (202), exista ou não a conta:
+     * a tela mostra a mesma mensagem. `validacao` (e-mail malformado) e `bloqueado` (429) são os erros.
+     */
+    solicitarRedefinicaoSenha(email: string): Promise<Resultado<RespostaSolicitacaoRedefinicao>> {
+      return protegerRede(async () =>
+        interpretar(await cliente.POST('/v1/autenticacao/redefinicao-senha', { body: { email } })),
+      );
+    },
+
+    /**
+     * Define a nova senha com o token do link (lido do fragmento da URL; vai só no corpo do POST).
+     * Token inválido, expirado ou usado volta como `validacao` com `campo: 'token'`; senha fora da
+     * política, com `campo: 'senha'`. Sucesso: todas as sessões da conta foram encerradas.
+     */
+    redefinirSenha(token: string, senha: string): Promise<Resultado<null>> {
+      return protegerRede(async () =>
+        interpretarSemCorpo(
+          await cliente.POST('/v1/autenticacao/redefinicao-senha/confirmar', {
+            body: { token, senha },
+          }),
+        ),
       );
     },
 

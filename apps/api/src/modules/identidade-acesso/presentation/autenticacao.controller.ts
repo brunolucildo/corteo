@@ -71,26 +71,7 @@ import {
   opcoesLimpezaCookie,
   VALOR_CABECALHO_CSRF,
 } from './cookie-refresh.js';
-
-function objeto(corpo: unknown): Record<string, unknown> {
-  return typeof corpo === 'object' && corpo !== null && !Array.isArray(corpo)
-    ? (corpo as Record<string, unknown>)
-    : {};
-}
-
-function texto(valor: unknown): string | undefined {
-  return typeof valor === 'string' ? valor : undefined;
-}
-
-function cabecalho(req: Request, nome: string): string | undefined {
-  const valor = req.headers[nome];
-  return typeof valor === 'string' ? valor : undefined;
-}
-
-/** IP da requisição (respeita `trust proxy`); `::ffff:` do IPv4 mapeado é removido para unificar a chave. */
-function origemDe(req: Request): string {
-  return (req.ip ?? '').replace(/^::ffff:/i, '');
-}
+import { cabecalho, objeto, origemDe, texto } from './requisicao.js';
 
 @ApiTags('autenticacao')
 @Controller('autenticacao')

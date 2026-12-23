@@ -11,6 +11,7 @@ export const TABELAS_SEM_TENANT = [
   'sessao',
   'sessao_refresh',
   'limite_tentativa',
+  'redefinicao_senha',
 ] as const;
 
 export interface ProblemaCatalogo {

@@ -2,8 +2,8 @@ import { sql } from 'drizzle-orm';
 import { check, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 
 /**
- * Identidade global (ADR 0005, spec 0003): SEM `tenant_id` e fora da RLS. A aplicação só lê e insere
- * (nunca altera nem apaga). `email` é normalizado (minúsculas) e é dado pessoal; `senha_hash` é PHC
+ * Identidade global (ADR 0005, spec 0003): SEM `tenant_id` e fora da RLS. A aplicação lê e insere; só
+ * altera `senha_hash` (redefinição, spec 0004, privilégio por coluna) e nunca apaga. `email` é normalizado (minúsculas) e é dado pessoal; `senha_hash` é PHC
  * Argon2id. O horário de criação vem do `Relogio`, sem default do banco.
  */
 export const conta = pgTable(

@@ -14,8 +14,14 @@ async function cenario() {
   const relogio = new RelogioFixo();
   const abrir = async (conta: string, agente: string, hash: string) => {
     relogio.avancarMs(1000);
-    return (await sessoes.abrir(abrirSessao(conta, agente, relogio.agora()), hash, relogio.agora()))
-      .id;
+    return (
+      await sessoes.abrir(
+        abrirSessao(conta, agente, relogio.agora()),
+        hash,
+        relogio.agora(),
+        'hash-senha',
+      )
+    ).id;
   };
   const a1 = await abrir(CONTA_A, 'Chrome em Windows', 'h1');
   const a2 = await abrir(CONTA_A, 'Safari em iOS', 'h2');

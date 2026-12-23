@@ -14,6 +14,9 @@ dist/
 .expo/
 coverage/
 
+# E-mails capturados pelo adaptador de captura (dev e E2E; nada é enviado de verdade)
+.email-captura/
+
 # Artefatos do E2E com Playwright
 playwright-report/
 test-results/

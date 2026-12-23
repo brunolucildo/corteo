@@ -27,3 +27,4 @@ O modelo está em `.docs/RULES.md`, seção 5. Crie ADR quando a decisão mudar 
 | 0021 | Autenticação: Argon2id, JWT de acesso, sessões e refresh em tabela | proposto |
 | 0022 | Limite de requisições em tabela, com chave por HMAC e reserva atômica | proposto |
 | 0023 | Token na web e proteção contra CSRF | proposto |
+| 0024 | E-mail transacional e redefinição de senha | proposto |

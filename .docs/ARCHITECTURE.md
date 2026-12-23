@@ -119,6 +119,7 @@ Aprovada como **gate-alvo**. Ferramenta escolhida na spec 0001: **dependency-cru
 - `src/modules/identidade-acesso/{domain,application,infrastructure,presentation}`: domínio (e-mail, nome, senha, cadastro, consentimento, sessão, agente, limites; recebe `agora: Date`), casos de uso (cadastrar, entrar, renovar, sair, listar e encerrar sessões, autenticar acesso, obter conta) sobre portas (`HashSenha`, `TokenAcesso`, `GeradorRefresh`, repositórios), repositórios Postgres e Argon2/`jose` em `infrastructure`, controlador e DTOs em `presentation`. Contrato público em `index.ts`.
 - **Guarda global** em `src/shared/autenticacao/` (`GuardaAutenticacao`, decorators `@Publica()` e `@ContaAutenticada()`, porta `VerificadorAcesso`): nega por padrão; abertas só saúde, cadastro, entrar, renovar e sair. A guarda confere a sessão por PK a cada requisição.
 - Portas e lógica puras em `src/shared/` (`Relogio`, `LimiteRequisicoes`, `ExecutorTransacional`, `configuracao.ts`); implementações em `src/infrastructure/` (`RelogioSistema`, `LimiteRequisicoesPostgres`, esquema Drizzle das cinco tabelas de identidade, todas globais). Segredos validados em `main.ts`, não no `AppModule`.
+- **Recuperação de senha (spec 0004, ADR 0024 `proposto`):** porta `EnviadorEmail` em `application/portas.ts`; adaptadores `CapturaArquivoEnviadorEmail` (dev/testes) e `ResendEnviadorEmail` (HTTP direto, sem SDK), escolhidos por `EMAIL_ADAPTADOR`; o pedido responde `202` fixo e o trabalho roda depois da resposta em `TrabalhoSegundoPlano` (em processo; risco aceito: queda perde o envio); tabela global `redefinicao_senha`.
 - Tabelas de identidade acessadas só por `ExecutorTransacional.semBarbearia`; a RLS não se aplica (conta global, ADR 0005); o isolamento entre contas é por filtro `conta_id` e teste com duas contas.
 
 ## 7. Fronteiras e contratos
@@ -163,8 +164,9 @@ Mercado Pago (gateway), Resend (e-mail), Supabase Storage (arquivos), Expo Notif
 | 0021 | Autenticação: Argon2id, JWT de acesso, sessões e refresh em tabela | proposto |
 | 0022 | Limite de requisições em tabela, com chave por HMAC e reserva atômica | proposto |
 | 0023 | Token na web e proteção contra CSRF | proposto |
+| 0024 | E-mail transacional e redefinição de senha | proposto |
 
-Os ADRs 0001 a 0015 foram aceitos no G4 do bloco 1 (2026-12-22). Os ADRs 0016 a 0023 estão `propostos`: só viram `aceito` com a decisão explícita do responsável.
+Os ADRs 0001 a 0015 foram aceitos no G4 do bloco 1 (2026-12-22). Os ADRs 0016 a 0024 estão `propostos`: só viram `aceito` com a decisão explícita do responsável.
 
 ## 11. Dívidas e lacunas conhecidas
 

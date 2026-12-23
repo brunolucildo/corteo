@@ -2,6 +2,7 @@ import { Relogio } from '../../../shared/relogio.js';
 import { LimiteExcedidoError, LimiteRequisicoes } from '../../../shared/limite-requisicoes.js';
 import { rotuloAgente } from '../domain/agente.js';
 import { normalizarEmail } from '../domain/email.js';
+import { SenhaAlteradaError } from '../domain/erros.js';
 import { partesLimiteLogin, REGRA_LIMITE_LOGIN } from '../domain/limites.js';
 import { RepositorioConta, RepositorioSessao } from '../domain/repositorios.js';
 import { TAMANHO_MAXIMO_SENHA } from '../domain/senha.js';
@@ -60,12 +61,20 @@ export class Entrar {
     const confere = await this.hash.verificar(senhaLonga ? '' : senha, hashAlvo);
     if (!conta || !confere || senhaLonga) throw new CredenciaisInvalidasError();
 
-    // Sucesso zera o contador do par e-mail+origem.
-    await this.limite.zerar(REGRA_LIMITE_LOGIN, partes);
     const agora = this.relogio.agora();
     const refresh = this.refresh.gerar();
     const nova = abrirSessao(conta.id, rotuloAgente(entrada.agente), agora);
-    const { id: sessaoId } = await this.sessoes.abrir(nova, refresh.hash, agora);
+    // A senha pode ter sido redefinida entre a verificação acima e a abertura da sessão: o repositório
+    // confere o hash sob trava e, se mudou, recusamos com o mesmo 401 neutro (spec 0004).
+    let sessaoId: string;
+    try {
+      ({ id: sessaoId } = await this.sessoes.abrir(nova, refresh.hash, agora, conta.senhaHash));
+    } catch (erro) {
+      if (erro instanceof SenhaAlteradaError) throw new CredenciaisInvalidasError();
+      throw erro;
+    }
+    // Sucesso (sessão aberta) zera o contador do par e-mail+origem.
+    await this.limite.zerar(REGRA_LIMITE_LOGIN, partes);
     const acesso = await this.tokens.emitir({ contaId: conta.id, sessaoId }, agora);
     return {
       tokenAcesso: acesso.token,

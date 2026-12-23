@@ -50,6 +50,13 @@
       "when": 1797975165291,
       "tag": "0006_tabela_limite_tentativa",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797980000000,
+      "tag": "0007_tabela_redefinicao_senha",
+      "breakpoints": true
     }
   ]
 }

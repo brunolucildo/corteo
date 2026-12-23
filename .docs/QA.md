@@ -13,9 +13,9 @@ Medido em 2026-12-22 (Windows 11, Node 24.20.0): esqueleto da spec 0001, atualiz
 
 | Suíte | Comando | Resultado |
 | --- | --- | --- |
-| Unitário e de app (sem Docker) | `pnpm test` | 183 testes (só `apps/api`; a web ainda não tem testes de componente), todos passando (spec 0003) |
-| Integração (exige Docker) | `pnpm test:integration` | 104 testes, todos passando (spec 0003) |
-| E2E Playwright (chromium) | `pnpm test:e2e` | 56 testes (API e web), todos passando (spec 0003) |
+| Unitário e de app (sem Docker) | `pnpm test` | 247 testes (só `apps/api`; a web ainda não tem testes de componente), todos passando (spec 0004) |
+| Integração (exige Docker) | `pnpm test:integration` | 129 testes, todos passando (spec 0004) |
+| E2E Playwright (chromium) | `pnpm test:e2e` | 75 testes (API e web), todos passando (spec 0004) |
 
 Cobertura e tempo de CI não foram medidos. `QUALITY.md` não existe e deve nascer quando houver a primeira medição de cobertura.
 
