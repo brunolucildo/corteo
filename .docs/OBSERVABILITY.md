@@ -15,7 +15,7 @@
 ## 2. O que nunca é logado
 
 - Senhas e tokens (acesso, refresh, redefinição de senha).
-- Dados pessoais: e-mail, telefone, CPF e data de nascimento.
+- Dados pessoais: nome, e-mail, telefone, CPF e data de nascimento.
 - Payload completo de webhooks do gateway.
 
 ## 3. Implementado no esqueleto (premissa não confirmada, ADR 0016 e 0017)
@@ -26,6 +26,8 @@
 - **Correlação:** o cabeçalho `X-Correlation-Id` recebido é aceito se casar `^[A-Za-z0-9._-]{8,64}$`; senão a API gera um UUID. O id volta no cabeçalho da resposta, no `correlationId` do `problem+json` e em todo log da requisição.
 - **Health check:** `GET /v1/saude` (200 com API e banco; 503 `problem+json` com `componentes` quando o banco cai).
 - **Teste de vazamento:** `apps/api/src/shared/observabilidade.app.spec.ts` envia e-mail, telefone, CPF, senha e token fictícios na query, no corpo e nos cabeçalhos e falha se algum aparecer no log ou na resposta; o teste de integração de saúde prova que a string de conexão não vaza no 503. Todo campo de log novo deve ser escalar e passar por esse tipo de teste.
+
+**Clientes (spec 0009):** a API loga o caminho **sem query**, o que cobre a busca por nome, telefone ou e-mail. **Proxy ou hospedagem futuros não podem registrar a query de `/v1/clientes`.** O erro do PostgreSQL traz o valor repetido (CPF) e o do Drizzle, os parâmetros: nunca logar `message`, `detail` ou stack. A falha do consumidor do evento registra `falha_consumidor_evento` só com o nome do evento e o tipo do erro; a CLI `cliente:reconciliar` imprime só a quantidade.
 
 ## 4. Itens ainda não decididos
 

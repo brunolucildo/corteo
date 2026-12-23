@@ -1,6 +1,6 @@
 # Plano — Cadastro de clientes
 
-- **Status:** pronto para implementar
+- **Status:** implementado (aguarda PR e revisão)
 - **Slug:** clientes-cadastro
 - **Spec:** `.specs/0009-clientes-cadastro.md`
 - **Data:** 2026-12-22
@@ -178,15 +178,16 @@ Evento `VinculoDeClienteCriado` (0005): consumidor idempotente em `clientes/appl
 6. Testes de integração (isolamento, papéis, evento, logs) e E2E.
 
 ## Fatias de implementação
+> Executada a numeração da "Reconciliação com o Advisor" (§5), com 7 fatias: 1 a 5 (API), 6 (web) e 7 (documentos, ADR e reversão), todas **feitas**.
 | # | Fatia | Requisitos | Testes | Status |
 | - | ----- | ---------- | ------ | ------ |
-| 1 | Caminho mais fino: criar e listar clientes (nome obrigatório) com RLS e só-administrador | R1, R8, R9 | Unitário: nome vazio; integração: isolamento A×B; E2E API: admin cria e lista; barbeiro e cliente → 403 | pendente |
-| 2 | Validações de CPF, e-mail e data de nascimento; unicidade de CPF por barbearia | R1, R2, R3 | Unitário (TDD): CPFs gerados válidos/ inválidos; integração: CPF repetido recusado, repetido em outra barbearia aceito | pendente |
-| 3 | Edição, ativação/desativação preservando dados | R7 | Integração: desativado fora dos ativos e legível | pendente |
-| 4 | Listagem com busca, filtro de estado, paginação e CPF mascarado (detalhe completo) | R5, R6 | Integração: 50 clientes; resposta da lista sem CPF completo; detalhe completo só para administrador | pendente |
-| 5 | Consumidor do evento de vínculo e reconciliação por migration | R4 | Integração: entrada por código cria cliente (idempotente se o evento repetir); migration cria cliente para vínculos existentes; E2E API: cliente entra por código e aparece na lista | pendente |
-| 6 | Auditoria e logs sem dado pessoal | R10, R11 | Integração: registro de auditoria sem valores; varredura dos logs dos testes sem nome, e-mail, telefone ou CPF | pendente |
-| 7 | Telas web | R12 | E2E Playwright web: criar, buscar, editar, desativar; vazio; "Nada encontrado" | pendente |
+| 1 | Caminho mais fino: criar e listar clientes (nome obrigatório) com RLS e só-administrador | R1, R8, R9 | Unitário: nome vazio; integração: isolamento A×B; E2E API: admin cria e lista; barbeiro e cliente → 403 | feito |
+| 2 | Validações de CPF, e-mail e data de nascimento; unicidade de CPF por barbearia | R1, R2, R3 | Unitário (TDD): CPFs gerados válidos/ inválidos; integração: CPF repetido recusado, repetido em outra barbearia aceito | feito |
+| 3 | Edição, ativação/desativação preservando dados | R7 | Integração: desativado fora dos ativos e legível | feito |
+| 4 | Listagem com busca, filtro de estado, paginação e CPF mascarado (detalhe completo) | R5, R6 | Integração: 50 clientes; resposta da lista sem CPF completo; detalhe completo só para administrador | feito |
+| 5 | Consumidor do evento de vínculo e reconciliação por migration | R4 | Integração: entrada por código cria cliente (idempotente se o evento repetir); migration cria cliente para vínculos existentes; E2E API: cliente entra por código e aparece na lista | feito |
+| 6 | Auditoria e logs sem dado pessoal | R10, R11 | Integração: registro de auditoria sem valores; varredura dos logs dos testes sem nome, e-mail, telefone ou CPF | feito |
+| 7 | Telas web | R12 | E2E Playwright web: criar, buscar, editar, desativar; vazio; "Nada encontrado" | feito |
 
 ## Arquivos previstos
 - `apps/api/src/modules/clientes/{domain,application,infrastructure,presentation}/`
@@ -206,16 +207,27 @@ Evento `VinculoDeClienteCriado` (0005): consumidor idempotente em `clientes/appl
 - Reverter: migrations com `down` (a de reconciliação só insere em `cliente`; remover a tabela a desfaz); consumidor desligável sem afetar o vínculo.
 
 ## Critério de pronto
-- [ ] Critérios de aceite R1–R12 e os 7 da spec verificados com evidência.
-- [ ] Gates 1–3 de `QA.md` passando; isolamento e papéis na suíte.
-- [ ] `DATA.md`, `COMPLIANCE.md` e `API.md` atualizados.
-- [ ] ADR: nenhum previsto; registrar o motivo no relatório.
-- [ ] Nenhum dado real; logs e auditoria sem dado pessoal.
+Siglas: **U** unitários em `modules/clientes/domain`, **A** `clientes.app.spec.ts`, **I** `clientes.integration.spec.ts`, **M** `reconciliar-clientes.integration.spec.ts`, **EA** `e2e/api/clientes.spec.ts`, **EW** `e2e/web/clientes.spec.ts`.
+
+- [x] Critérios de aceite R1–R12 e os 7 da spec verificados com evidência:
+  - R1: U `cliente.spec.ts`; A (400 por campo); EA; EW (criar, editar). R2: U `cpf.spec.ts`; I (repetido, inativo, outra barbearia, simultâneos); A (409); EW. R3: U; I ("hoje" no fuso da barbearia).
+  - R4: I (consumidor: repetido, simultâneo, e-mail igual não liga, falha não desfaz o vínculo); M (`0013` e CLI); EA (entra por código; papel volta a cliente).
+  - R5: I (50 clientes, telefone, `%` e `_`, CPF não encontra, estado, ordenação); EW (busca fora da URL, paginação). R6: A; EA; EW (mascarado na lista, completo no detalhe).
+  - R7: I (inativo legível; sem mudança não audita); EW (desativar e reativar). R8: A (401, 403); EA; EW ("Acesso restrito" para cliente e barbeiro). R9: I (catálogo, A×B, grants, FK).
+  - R10: A (sentinelas fora de log e resposta, inclusive em 500); I (log do consumidor). R11: I (`campos` só com nomes; dois registros). R12: EW (vazio, "Nada encontrado", erro de rede, descarte, não encontrado).
+  - Spec §6: busca pelo nome após cadastrar (EW); entrada por código (EA); CPF repetido (I); lista sem CPF completo (A, EA); duas barbearias (I); logs sem dado pessoal (A, I); E2E de criar, buscar, editar e desativar (EW).
+- [x] Gates 2 e 3 de `QA.md` passando; isolamento e papéis na suíte (609 + 39 unitários e de app, 385 de integração, 170 E2E). O gate 1 roda no commit, ainda não feito; o CI só roda com o PR.
+- [x] `DATA.md`, `COMPLIANCE.md`, `API.md`, `SECURITY.md`, `OBSERVABILITY.md`, `ARCHITECTURE.md`, `DESIGN.md`, `TESTING.md`, `QA.md`, `DEVELOPMENT.md` e `AGENTS.md` atualizados.
+- [x] ADR 0031 escrito (`proposto`; falta o aceite do responsável). Substitui o "sem ADR" das seções antigas.
+- [x] Reversão das migrations `0012` e `0013` exercitada em contêiner descartável e reaplicada (mesmas políticas e índices; o vínculo de cliente voltou a ter cadastro).
+- [x] Nenhum dado real (CPFs gerados); logs e auditoria sem dado pessoal.
+- [ ] Conferência manual das telas e da resposta HTTP (não registrada).
+- [ ] Finalidade, base legal e retenção: A DEFINIR; condição para dados reais (`COMPLIANCE.md` §3.3).
 
 ## Perguntas abertas
 | Pergunta | Impacto | Bloqueante? | Quem decide |
 | -------- | ------- | ----------- | ----------- |
-| Validação do plano pelo Advisor e "pronto para implementar" | libera código | Sim (sair de rascunho) | Responsável/Advisor |
-| Gate de QA.md com comando A DEFINIR até a 0001 | gates | Sim até a 0001 concluir | Bruno Lucildo |
+| Validação do plano pelo Advisor e "pronto para implementar" | libera código | Resolvida (2026-12-23) | Responsável/Advisor |
+| Gate de QA.md com comando A DEFINIR até a 0001 | gates | Resolvida (2026-12-23) | Bruno Lucildo |
 | Finalidade, base legal e retenção de telefone, CPF e nascimento | LGPD | Não (campos opcionais) | Bruno Lucildo |
 | Telefone e e-mail exibidos na lista do administrador | privacidade | Não (premissa) | Bruno Lucildo |

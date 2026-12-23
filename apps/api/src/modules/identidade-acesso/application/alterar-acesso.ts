@@ -50,6 +50,7 @@ export class AlterarAcesso {
             vinculoId: acesso.id,
             contaId,
             tenantId: barbeariaId,
+            atorContaId: entrada.ator.contaId,
           });
         }
         return acesso;

@@ -219,6 +219,7 @@ a {
 
 .campo input[type='text'],
 .campo input[type='email'],
+.campo input[type='tel'],
 .campo input[type='password'],
 .campo input[type='search'],
 .campo input[type='date'],
@@ -547,4 +548,16 @@ a:hover {
 
 .edicao-excecao {
   flex-basis: 100%;
+}
+
+.acoes .advertencia {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.detalhe-cliente dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: end;
 }

@@ -104,3 +104,12 @@ export abstract class VinculoDoBarbeiro {
   /** Ativa ou desativa e audita; o vínculo precisa ter sido travado antes. */
   abstract definirAtivo(tx: TransacaoBanco, mudanca: MudancaEstadoVinculo): Promise<void>;
 }
+
+/** Leitura do nome de uma conta vinculada à barbearia (spec 0009). */
+export abstract class LeituraNomeDaConta {
+  abstract ler(
+    tx: TransacaoBanco,
+    barbeariaId: string,
+    contaId: string,
+  ): Promise<string | undefined>;
+}

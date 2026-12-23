@@ -26,6 +26,12 @@ export type Profissional = components['schemas']['ProfissionalDto'];
 export type PaginaProfissionais = components['schemas']['ProfissionaisDto'];
 export type DadosProfissional = components['schemas']['CriarProfissionalDto'];
 export type MudancaProfissional = components['schemas']['AlterarProfissionalDto'];
+export type Cliente = components['schemas']['ClienteDto'];
+export type ClienteDetalhado = components['schemas']['ClienteDetalhadoDto'];
+export type PaginaClientes = components['schemas']['ClientesDto'];
+export type DadosCliente = components['schemas']['CriarClienteDto'];
+export type MudancaCliente = components['schemas']['AlterarClienteDto'];
+export type ConsultaClientes = NonNullable<paths['/v1/clientes']['get']['parameters']['query']>;
 export type Jornada = components['schemas']['JornadaDto'];
 export type DiaDaJornada = components['schemas']['DiaDaJornadaDto'];
 export type MudancaDoDia = components['schemas']['AlterarDiaDto'];
@@ -486,6 +492,54 @@ export function criarClienteApi(baseUrl: string) {
     ): Promise<Resultado<Servico>> {
       return comAcesso((cabecalhos) =>
         cliente.PATCH('/v1/servicos/{id}', {
+          params: { header: { 'X-Barbearia': barbeariaId }, path: { id } },
+          body: mudanca,
+          headers: cabecalhos,
+        }),
+      );
+    },
+
+    listarClientes(
+      barbeariaId: string,
+      consulta: ConsultaClientes,
+    ): Promise<Resultado<PaginaClientes>> {
+      return comAcesso((cabecalhos) =>
+        cliente.GET('/v1/clientes', {
+          params: { header: { 'X-Barbearia': barbeariaId }, query: consulta },
+          headers: cabecalhos,
+        }),
+      );
+    },
+
+    /** Único retorno com o CPF completo e a data de nascimento. */
+    consultarCliente(barbeariaId: string, id: string): Promise<Resultado<ClienteDetalhado>> {
+      return comAcesso((cabecalhos) =>
+        cliente.GET('/v1/clientes/{id}', {
+          params: { header: { 'X-Barbearia': barbeariaId }, path: { id } },
+          headers: cabecalhos,
+        }),
+      );
+    },
+
+    /** `conflito`: CPF já usado na barbearia. */
+    criarCliente(barbeariaId: string, dados: DadosCliente): Promise<Resultado<Cliente>> {
+      return comAcesso((cabecalhos) =>
+        cliente.POST('/v1/clientes', {
+          params: { header: { 'X-Barbearia': barbeariaId } },
+          body: dados,
+          headers: cabecalhos,
+        }),
+      );
+    },
+
+    /** `conflito`: CPF já usado na barbearia. */
+    alterarCliente(
+      barbeariaId: string,
+      id: string,
+      mudanca: MudancaCliente,
+    ): Promise<Resultado<Cliente>> {
+      return comAcesso((cabecalhos) =>
+        cliente.PATCH('/v1/clientes/{id}', {
           params: { header: { 'X-Barbearia': barbeariaId }, path: { id } },
           body: mudanca,
           headers: cabecalhos,

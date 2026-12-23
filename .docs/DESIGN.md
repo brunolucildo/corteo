@@ -98,6 +98,14 @@ Web (spec 0003, sem Tailwind nem shadcn por ora): telas de cadastro, entrar, ár
 - **Semana:** 7 dias a partir de hoje no fuso da barbearia (mostrado na tela), navegação de 7 em 7 com a data na URL, recarga depois de cada gravação.
 - **Datas:** formatadas como calendário, sem o fuso do navegador.
 
+**Clientes (spec 0009, premissas não confirmadas):**
+
+- **Telas** `/area/clientes`, `/novo`, `/[id]` (detalhe) e `/[id]/editar`; link no menu só para administrador e "Acesso restrito" para os demais.
+- **Lista:** contato, CPF mascarado, estado e se há conta; **o termo buscado fica no estado da tela, nunca na URL** (estado do filtro e página continuam na URL). Vazios: "Nenhum cliente" (com ação de criar) e "Nada encontrado".
+- **Formulário:** opcionais marcados como tal, sem inventar finalidade; `autoComplete="off"`; `PATCH` só do que mudou; data incompleta é barrada; avisa antes de descartar.
+- **Detalhe:** única tela, além da edição, com o CPF completo; data formatada sem o fuso do navegador.
+- **Desativar:** a confirmação avisa que não apaga dados nem tira o acesso da conta (`ativacao.tsx`, propriedade `advertencia`).
+
 Mobile e demais telas: nada implementado.
 
 ## Decisões e premissas
@@ -115,4 +123,5 @@ Mobile e demais telas: nada implementado.
 | Padrões de filtros na URL, ativação na linha, campo de dinheiro e aviso de descarte | premissa não confirmada | spec 0006 | UI | Bruno Lucildo |
 | Seletor de serviços por caixas de seleção e conta de acesso em seção separada com confirmação | premissa não confirmada | spec 0007 | UI | Bruno Lucildo |
 | Horários: cartão por dia com salvar próprio, exceções em três seções editadas na linha e semana navegável na URL | premissa não confirmada | spec 0008 | UI | Bruno Lucildo |
+| Clientes: busca fora da URL, detalhe separado da edição e advertência ao desativar | premissa não confirmada | spec 0009 | UI e privacidade | Bruno Lucildo |
 | Caixa de títulos e botões em pt-BR | A DEFINIR | skill `web-design-guidelines` | textos da UI | Bruno Lucildo |

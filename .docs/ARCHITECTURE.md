@@ -2,7 +2,7 @@
 
 > **Público:** agentes de código e pessoas que vão atuar no projeto.
 > **Fonte de verdade:** este arquivo.
-> **Status:** alvo, com o esqueleto (spec 0001) e o núcleo de barbearia e isolamento por tenant (spec 0002) implementados, além dos módulos `identidade-acesso` (specs 0003 a 0005), `servicos` (spec 0006) e `profissionais` (spec 0007); os outros seis não existem
+> **Status:** alvo, com o esqueleto (spec 0001) e o núcleo de barbearia e isolamento por tenant (spec 0002) implementados, além dos módulos `identidade-acesso` (specs 0003 a 0005), `servicos` (spec 0006), `profissionais` (spec 0007) e `clientes` (spec 0009); os outros cinco não existem
 > **Última revisão aprovada por:** Bruno Lucildo em 2026-12-22
 
 ## 1. Visão
@@ -11,7 +11,7 @@ Plataforma SaaS multi-tenant para barbearias, composta por **web administrativa*
 
 ## 2. Escopo deste documento
 
-Tudo aqui é **alvo**, exceto o que a seção 4 marca como implementado. Hoje, em `apps/api/src/modules/`, existem só `identidade-acesso`, `servicos` e `profissionais`; nada do mobile existe.
+Tudo aqui é **alvo**, exceto o que a seção 4 marca como implementado. Hoje, em `apps/api/src/modules/`, existem só `identidade-acesso`, `servicos`, `profissionais` e `clientes`; nada do mobile existe.
 
 ## 3. Stack
 
@@ -47,7 +47,7 @@ apps/
 packages/     código compartilhado (contratos, cliente gerado etc.)
 ```
 
-**Estado atual (spec 0001):** existem `apps/api`, `apps/web` e `packages/cliente-api` (cliente tipado gerado do OpenAPI; arquivos gerados não versionados), além de `e2e/`, `scripts/`, `docker-compose.yml` e `.github/`. **Faltam:** `apps/mobile` (Fase 4), seis dos nove módulos em `apps/api/src/modules/` (existem `identidade-acesso`, spec 0003, `servicos`, spec 0006, e `profissionais`, spec 0007) e qualquer outro pacote em `packages/`. Na API, `src/saude/` (rota de saúde), `src/shared/` e `src/infrastructure/` ficam fora dos módulos. A spec 0002 acrescentou `src/nucleo/` (núcleo da plataforma: hoje só `barbearia/`, com `domain`, `application` e `infrastructure`, fora dos nove módulos e da RLS), `src/cli/` (CLI que usa o papel administrativo) e, em `apps/api/`, `scripts/` (`db-papeis.ts`) e `test/` (helpers dos testes de integração). Detalhes: `DEVELOPMENT.md` §0.1 e ADR 0018.
+**Estado atual (spec 0001):** existem `apps/api`, `apps/web` e `packages/cliente-api` (cliente tipado gerado do OpenAPI; arquivos gerados não versionados), além de `e2e/`, `scripts/`, `docker-compose.yml` e `.github/`. **Faltam:** `apps/mobile` (Fase 4), cinco dos nove módulos em `apps/api/src/modules/` (existem `identidade-acesso`, spec 0003, `servicos`, spec 0006, `profissionais`, spec 0007, e `clientes`, spec 0009) e qualquer outro pacote em `packages/`. Na API, `src/saude/` (rota de saúde), `src/shared/` e `src/infrastructure/` ficam fora dos módulos. A spec 0002 acrescentou `src/nucleo/` (núcleo da plataforma: hoje só `barbearia/`, com `domain`, `application` e `infrastructure`, fora dos nove módulos e da RLS), `src/cli/` (CLI que usa o papel administrativo) e, em `apps/api/`, `scripts/` (`db-papeis.ts`) e `test/` (helpers dos testes de integração). Detalhes: `DEVELOPMENT.md` §0.1 e ADR 0018.
 
 > ⚠ A DEFINIR: nomes e conteúdo de pacotes futuros em `packages/` além de `cliente-api` — impacto: fronteiras entre apps — dono: Bruno Lucildo
 
@@ -127,7 +127,7 @@ Aprovada como **gate-alvo**. Ferramenta escolhida na spec 0001: **dependency-cru
 - **Guardas globais:** `GuardaAutenticacao` e depois `GuardaBarbearia` (`src/shared/autenticacao/`), com as marcações `@Publica()`, `@SemBarbearia()` e `@Papeis(...)` e o parâmetro `@VinculoAutenticado()`. A segunda só valida o `X-Barbearia` pela porta `ResolvedorVinculo` (implementada no `identidade-acesso`) e não abre transação para o resto da requisição.
 - **Executor:** `comConta(contaId, ...)` lê os próprios vínculos antes de haver barbearia; a política por conta é a única exceção ao isolamento por barbearia (`DATA.md` §8).
 - **Contrato público do módulo** (`index.ts`, ampliado pela spec 0007, ADR 0029): `LocalizarContaPorEmail` (conexão própria), `GarantirVinculoBarbeiro` e `DesativarVinculoBarbeiro` (na transação de quem chama, reconfirmando o ator). `CriarVinculoBarbeiro` foi removido.
-- **Eventos:** porta `PublicadorEventos` (`src/shared/eventos.ts`), em processo (`src/infrastructure/publicador-eventos-em-processo.ts`); publica após o commit, espera o consumidor e só registra a falha. `VinculoDeClienteCriado` ainda não tem consumidor (spec 0009); a garantia por tabela e job é da spec 0020.
+- **Eventos:** porta `PublicadorEventos` (`src/shared/eventos.ts`), em processo (`src/infrastructure/publicador-eventos-em-processo.ts`); publica após o commit, espera o consumidor e só registra a falha. `VinculoDeClienteCriado` (com `atorContaId`) é consumido por `clientes` (§6.7); a garantia por tabela e job é da spec 0020.
 - **Auditoria:** `registrarAuditoria(tx, ...)` em `src/infrastructure/registro-auditoria.ts`, reutilizável pelas próximas fases.
 - **CLI:** `vinculo:criar-administrador` (papel administrativo).
 
@@ -154,6 +154,14 @@ Aprovada como **gate-alvo**. Ferramenta escolhida na spec 0001: **dependency-cru
 - **Fuso:** o núcleo ganhou a porta `FusoDaBarbearia` e o contrato `ConsultarFusoDaBarbearia.executar(tx, barbeariaId)`, exportado por `BarbeariaModule`, que lê na transação de quem chama. As conversões ficam em `src/shared/fuso.ts`, só com `Intl`.
 - **Tabelas** `jornada_faixa`, `jornada_intervalo`, `folga`, `ausencia` e `bloqueio` (`DATA.md` §11).
 - **Travas:** toda escrita trava o profissional antes de validar; a spec 0011 deve fazer o mesmo.
+
+### 6.7 Módulo `clientes` (spec 0009, ADR 0031 `proposto`)
+
+- `src/modules/clientes/{domain,application,infrastructure,presentation}`: um caso de uso por fluxo (criar, alterar, consultar, listar) e `GarantirClienteDaConta`; `index.ts` exporta só o `ClientesModule`.
+- **Consumidor:** o módulo assina `VinculoDeClienteCriado` em `onModuleInit`; é idempotente, e a falha não desfaz o vínculo.
+- **Dependências:** `ConsultarNomeDaConta` (`identidade-acesso`) e `ConsultarFusoDaBarbearia` (núcleo), na mesma transação. `email.ts` subiu para `src/shared/`.
+- **Reconciliação:** migration `0013` e CLI `cliente:reconciliar` (`infrastructure/reconciliacao-clientes-admin.ts`, papel administrativo).
+- **Tabela** `cliente` (`DATA.md` §12).
 
 ## 7. Fronteiras e contratos
 
@@ -204,8 +212,9 @@ Mercado Pago (gateway), Resend (e-mail), Supabase Storage (arquivos), Expo Notif
 | 0028 | Convenção de listagem: paginação, busca, filtros e ordenação | proposto |
 | 0029 | Associação conta–profissional e contratos entre módulos na mesma transação | proposto |
 | 0030 | Horários recorrentes em minutos locais e disponibilidade configurada | proposto |
+| 0031 | Clientes: ligação com a conta, consumidor do evento, reconciliação e máscara | proposto |
 
-Os ADRs 0001 a 0015 foram aceitos no G4 do bloco 1 (2026-12-22). Os ADRs 0016 a 0030 estão `propostos`: só viram `aceito` com a decisão explícita do responsável.
+Os ADRs 0001 a 0015 foram aceitos no G4 do bloco 1 (2026-12-22). Os ADRs 0016 a 0031 estão `propostos`: só viram `aceito` com a decisão explícita do responsável.
 
 ## 11. Dívidas e lacunas conhecidas
 
@@ -241,6 +250,7 @@ Os ADRs 0001 a 0015 foram aceitos no G4 do bloco 1 (2026-12-22). Os ADRs 0016 a 
 | Guarda de barbearia por padrão, leitura por conta, exceção de leitura de `barbearia`, eventos em processo e registro de auditoria | premissa não confirmada (ADRs 0025 e 0026) | spec 0005 | estrutura e segurança | Bruno Lucildo |
 | Módulo `servicos` sem eventos (contrato público desde a spec 0007), portas de alteração separadas e convenção em `shared/listagem.ts` | premissa não confirmada (ADRs 0027 e 0028) | spec 0006 | estrutura das próximas specs | Bruno Lucildo |
 | Módulo `profissionais` e contratos entre módulos que recebem a transação | premissa não confirmada (ADR 0029) | spec 0007 | estrutura das próximas specs | Bruno Lucildo |
+| Módulo `clientes` consumindo o evento de vínculo, contrato `ConsultarNomeDaConta` e reconciliação por CLI | premissa não confirmada (ADR 0031) | spec 0009 | estrutura e LGPD | Bruno Lucildo |
 | Garantia de entrega dos eventos: tabela transacional + job; SSE em memória | decidido | quiz da Fase 2, 2026-12-22 | comissão e notificações | — |
 | Ferramenta de verificação de dependências: dependency-cruiser | premissa não confirmada (ADR 0016) | spec 0001 | QA | Bruno Lucildo |
 | Pacote `@corteo/cliente-api` e organização do monorepo | premissa não confirmada (ADR 0018) | spec 0001 | monorepo | Bruno Lucildo |

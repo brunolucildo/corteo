@@ -10,6 +10,7 @@ import {
 } from '../../../shared/executor-transacional.js';
 import type { Paginacao } from '../../../shared/paginacao.js';
 import {
+  LeituraNomeDaConta,
   VinculoDoBarbeiro,
   type MudancaEstadoVinculo,
   type NovoVinculoBarbeiro,
@@ -280,5 +281,17 @@ export class AlteracaoAcessoPostgres extends AlteracaoAcesso {
         };
       },
     );
+  }
+}
+
+/** Só o nome; o JOIN com `vinculo` impede ler conta que não é da barbearia (spec 0009). */
+export class LeituraNomeDaContaPostgres extends LeituraNomeDaConta {
+  async ler(tx: TransacaoBanco, barbeariaId: string, contaId: string): Promise<string | undefined> {
+    const [linha] = await tx
+      .select({ nome: conta.nome })
+      .from(vinculo)
+      .innerJoin(conta, eq(conta.id, vinculo.contaId))
+      .where(and(eq(vinculo.tenantId, barbeariaId), eq(vinculo.contaId, contaId)));
+    return linha?.nome;
   }
 }

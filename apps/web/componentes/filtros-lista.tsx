@@ -14,9 +14,15 @@ interface Propriedades {
   categorias?: { id: string; nome: string }[];
   /** Mostra o filtro por serviço quando informado. */
   servicos?: { id: string; nome: string }[];
+  rotuloBusca?: string;
+  /**
+   * Quando informado, o termo buscado fica no estado de quem chama e NUNCA vai para a URL (dado
+   * pessoal não pode ir para histórico nem log); `filtros.busca` é esse estado.
+   */
+  aoBuscar?: (busca: string) => void;
 }
 
-/** Busca e filtros que vivem na URL (voltar/avançar e recarregar preservam o recorte). */
+/** Busca e filtros que vivem na URL (voltar/avançar e recarregar preservam o recorte), salvo `aoBuscar`. */
 export function FiltrosLista({
   rotulo,
   caminho,
@@ -24,6 +30,8 @@ export function FiltrosLista({
   estados,
   categorias,
   servicos,
+  rotuloBusca = 'Buscar por nome',
+  aoBuscar,
 }: Propriedades) {
   const roteador = useRouter();
   const [valores, setValores] = useState(filtros);
@@ -36,18 +44,27 @@ export function FiltrosLista({
 
   function filtrar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
-    roteador.push(urlDaLista(caminho, { ...valores, busca: valores.busca.trim(), pagina: 1 }));
+    const termo = valores.busca.trim();
+    aoBuscar?.(termo);
+    roteador.push(urlDaLista(caminho, { ...valores, busca: aoBuscar ? '' : termo, pagina: 1 }));
+  }
+
+  function limpar() {
+    aoBuscar?.('');
+    setValores((atual) => ({ ...atual, busca: '' }));
   }
 
   return (
     <form
+      // Envio antes da hidratação não pode levar o termo para a URL.
+      method={aoBuscar ? 'post' : undefined}
       role="search"
       aria-label={rotulo}
       className="cartao formulario filtros"
       onSubmit={filtrar}
     >
       <div className="campo">
-        <label htmlFor="filtro-busca">Buscar por nome</label>
+        <label htmlFor="filtro-busca">{rotuloBusca}</label>
         <input
           id="filtro-busca"
           name="busca"
@@ -113,7 +130,9 @@ export function FiltrosLista({
         <button type="submit" className="botao">
           Filtrar
         </button>
-        <Link href={caminho}>Limpar filtros</Link>
+        <Link href={caminho} onClick={limpar}>
+          Limpar filtros
+        </Link>
       </div>
     </form>
   );

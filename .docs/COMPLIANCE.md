@@ -2,7 +2,7 @@
 
 > **Público:** agentes de código e pessoas que vão atuar no projeto.
 > **Fonte de verdade:** este arquivo.
-> **Status:** alvo; cadastro com consentimento versionado (spec 0003, texto provisório), auditoria de acesso (spec 0005) e profissionais (spec 0007) implementados
+> **Status:** alvo; cadastro com consentimento versionado (spec 0003, texto provisório), auditoria de acesso (spec 0005), profissionais (spec 0007) e clientes (spec 0009) implementados
 > **Última revisão aprovada por:** Bruno Lucildo em 2026-12-22
 
 > Este documento **não é parecer jurídico**. Onde o responsável não sabe a resposta, o item fica **A DEFINIR**, com quem deve responder.
@@ -66,6 +66,21 @@ A CLI `vinculo:criar-administrador` recebe o e-mail como argumento e nunca o imp
 
 > ⚠ A DEFINIR: retenção das regras de horário (hoje as passadas permanecem até serem removidas), tratamento de um motivo que contenha dado sensível e efeito da anonimização (ADR 0014) sobre `motivo` — impacto: LGPD — dono: Bruno Lucildo (validar com profissional jurídico)
 
+### 3.3 Clientes (spec 0009, implementado)
+
+| Dado | Onde | Quem vê | Observação |
+| --- | --- | --- | --- |
+| Nome | `cliente.nome` | administrador da barbearia | obrigatório; no cadastro automático, copiado da conta |
+| Telefone e e-mail de contato | `cliente.telefone`, `cliente.email` | administrador (lista e detalhe) | opcionais, não verificados; o e-mail da conta **não** é copiado |
+| CPF | `cliente.cpf` | administrador: mascarado na lista, completo no detalhe e na edição | opcional |
+| Data de nascimento | `cliente.data_nascimento` | administrador, só no detalhe e na edição | opcional |
+| Ligação à conta | `cliente.conta_id` | ninguém vê o identificador; só se há conta | |
+| Criação, alteração e estado | `auditoria` | sem consulta pela API | só identificadores e nomes de campos |
+
+Desativar não apaga dados nem tira o acesso da conta. Nenhum campo vai para log, mensagem de erro ou auditoria. Não há exclusão nem anonimização (backlog, ADR 0014).
+
+> ⚠ **Condição para usar dados reais** (A DEFINIR, dono: Bruno Lucildo, validar com profissional jurídico): **finalidade, base legal e retenção** do cadastro de clientes, em especial de telefone, CPF e data de nascimento, e o efeito da anonimização sobre ele. Enquanto isso, só dados fictícios.
+
 ## 4. Pontos que precisam de parecer ou de decisão do responsável
 
 > ⚠ A DEFINIR: base legal de cada tratamento (consentimento, execução de contrato, outra) — impacto: cadastro e cobrança — dono: Bruno Lucildo (validar com profissional jurídico)
@@ -85,6 +100,7 @@ A CLI `vinculo:criar-administrador` recebe o e-mail como argumento e nunca o imp
 | Lista de acessos sem e-mail e auditoria só com identificadores | premissa não confirmada (ADRs 0025 e 0026) | spec 0005 | LGPD | Bruno Lucildo |
 | Nome de exibição e ligação à conta; e-mail usado só para localizar | premissa não confirmada (ADR 0029) | spec 0007 | LGPD | Bruno Lucildo |
 | Motivo livre opcional ou obrigatório conforme o tipo, só para o administrador, fora de logs e da disponibilidade | premissa não confirmada (ADR 0030) | spec 0008 | LGPD | Bruno Lucildo |
+| Cadastro de clientes: campos além do nome opcionais, só o administrador vê, CPF mascarado; dados reais condicionados a finalidade, base legal e retenção | premissa não confirmada (ADR 0031) | spec 0009 | LGPD | Bruno Lucildo |
 | Consentimento com data e versão | sugestão aprovada | R5C, 2026-12-22 | cadastro | — |
 | Recuperação de senha: e-mail só com o link, token só como hash, sem e-mail/token/corpo em log, limite por origem 10/h e texto do e-mail provisórios | premissa não confirmada (ADR 0024) | spec 0004 | recuperação | Bruno Lucildo |
 | Dados da conta, aceite versionado provisório e minimização da sessão (sem IP nem origem) | premissa não confirmada (ADRs 0021 e 0022) | spec 0003 | cadastro | Bruno Lucildo |

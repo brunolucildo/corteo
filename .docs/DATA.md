@@ -2,7 +2,7 @@
 
 > **Público:** agentes de código e pessoas que vão atuar no projeto.
 > **Fonte de verdade:** este arquivo (alvo); depois, o schema em `apps/api`.
-> **Status:** alvo; núcleo de barbearia e isolamento por tenant (spec 0002), tabelas de identidade (specs 0003 e 0004), vínculo e auditoria (spec 0005), categorias e serviços (spec 0006) e profissionais (spec 0007) implementados
+> **Status:** alvo; núcleo de barbearia e isolamento por tenant (spec 0002), tabelas de identidade (specs 0003 e 0004), vínculo e auditoria (spec 0005), categorias e serviços (spec 0006) e profissionais (spec 0007) implementados; clientes (spec 0009, §12)
 > **Última revisão aprovada por:** Bruno Lucildo em 2026-12-22
 
 ## 1. Princípios aprovados
@@ -24,7 +24,7 @@
 | --- | --- |
 | `identidade-acesso` | usuário (conta global), vínculo com barbearia e papel, sessão, redefinição de senha, consentimento, registro de auditoria; **implementados** conta, consentimento, sessão, refresh da sessão, redefinição de senha e limite de tentativas (§7), vínculo e auditoria (§8) |
 | Núcleo | barbearia (tenant), com fuso, código ou link de entrada e identidade visual (logo e cores); **implementado** nome, código, fuso e estado (seção 6), sem identidade visual ainda |
-| `clientes` | cliente (por barbearia) |
+| `clientes` | cliente (por barbearia; **implementado**, §12) |
 | `profissionais` | profissional e serviços executados (**implementados**, §10), jornada, intervalo, folga/férias/ausência e bloqueio (**implementados**, §11), percentual de comissão |
 | `servicos` | serviço, categoria (**implementados**, §9), exceção de percentual de comissão por serviço |
 | `agendamentos` | agendamento, itens de serviço (com **preço e duração no momento da criação**), histórico de status |
@@ -45,6 +45,8 @@
 **Conta (spec 0003):** a tabela `conta` guarda nome, e-mail (normalizado) e o hash da senha. O cadastro **não** coleta telefone, CPF nem data de nascimento. A `sessao` guarda só um **rótulo grosso do agente** (ex.: "Chrome em Windows", até 40 caracteres), **sem IP e sem origem**; o `User-Agent` bruto não é gravado. O limite de tentativas guarda só um HMAC (sem e-mail nem IP em claro). Detalhes em §7 e `COMPLIANCE.md`.
 
 > ⚠ A DEFINIR: finalidade e base legal de cada dado pessoal; minimização — impacto: `COMPLIANCE.md` e schema — dono: Bruno Lucildo
+
+**Cliente (spec 0009):** a tabela `cliente` guarda o nome (obrigatório) e, opcionais, telefone, e-mail de contato, CPF e data de nascimento (§12).
 
 ## 4. Retenção
 
@@ -127,7 +129,7 @@ Premissas não confirmadas até a aceitação dos ADRs 0025 e 0026. Migration `0
 
 | Item | Valor |
 | --- | --- |
-| Colunas | `id`, `tenant_id`, `grupo`, `acao`, `ator_tipo` (`conta` ou `cli`), `ator_conta_id` (FK, nulo para `cli`), `alvo_tipo`, `alvo_id`, `detalhes` (`jsonb` nulo: só `papelAnterior`, `papelNovo` e, desde a spec 0007, `contaId`), `ocorrida_em` |
+| Colunas | `id`, `tenant_id`, `grupo`, `acao`, `ator_tipo` (`conta` ou `cli`), `ator_conta_id` (FK, nulo para `cli`), `alvo_tipo`, `alvo_id`, `detalhes` (`jsonb` nulo: só `papelAnterior`, `papelNovo`, desde a spec 0007 `contaId` e, desde a 0009, `campos`, só com nomes de campos), `ocorrida_em` |
 | Restrições e índice | `CHECK ((ator_tipo = 'conta') = (ator_conta_id IS NOT NULL))`; índice `(tenant_id, ocorrida_em DESC, id)` |
 | Privilégios de `corteo_app` | `SELECT`, `INSERT` |
 
@@ -180,6 +182,22 @@ Não há restrição de exclusão: sobreposição, contenção e tetos valem no 
 
 **Concorrência:** toda escrita trava o profissional (`FOR NO KEY UPDATE`) antes de ler e validar. A spec 0011 deve usar a mesma trava ao criar agendamentos (ADR 0030).
 
+## 12. Clientes (spec 0009, implementado)
+
+Premissas não confirmadas até a aceitação do ADR 0031. Migrations `0012` (tabela) e `0013` (reconciliação); reversão em `apps/api/drizzle/REVERSAO.md`. **Dado pessoal.** Tabela `cliente` com `tenant_id`, RLS habilitada e forçada e `REVOKE ALL … FROM PUBLIC`.
+
+| Item | Valor |
+| --- | --- |
+| Colunas | `id`, `tenant_id`, `conta_id` (nulo), `nome`, `telefone`, `email` (de contato), `cpf`, `data_nascimento` (`date`), `ativo`, `criado_em`, `atualizado_em`; telefone, e-mail, CPF e nascimento são anuláveis |
+| Chaves e índices | único `(tenant_id, id)`; únicos parciais `(tenant_id, cpf)` e `(tenant_id, conta_id)` quando preenchidos (inativos contam); índice em `tenant_id` |
+| Referências | FK composta `(tenant_id, conta_id)` para `vinculo` |
+| `CHECK` | nome de 1 a 120 aparado; CPF com 11 dígitos; telefone em E.164; e-mail de 3 a 254 em minúsculas; nascimento a partir de 1900-01-01 (o limite "hoje" é do domínio) |
+| Privilégios de `corteo_app` | `SELECT`, `INSERT`, `UPDATE (nome, telefone, email, cpf, data_nascimento, ativo, atualizado_em)`; sem `DELETE`; `conta_id` e `tenant_id` imutáveis |
+
+**Reconciliação:** a `0013` cria o cadastro (ativo, só com o nome saneado da conta) de cada vínculo de papel cliente, ativo ou inativo, e audita com `ator_tipo` `cli`. A CLI `cliente:reconciliar` repete a mesma regra; nenhuma das duas duplica.
+
+**Concorrência:** a edição trava o cliente (`FOR NO KEY UPDATE`) e grava só a diferença; CPF e conta são garantidos pelos índices parciais.
+
 ## Decisões e premissas
 
 | Item | Estado | Origem | Impacto | Dono (se pendente) |
@@ -190,6 +208,7 @@ Não há restrição de exclusão: sobreposição, contenção e tetos valem no 
 | `categoria_servico` e `servico`: nome único entre ativos, FK composta, sem `DELETE` | premissa não confirmada (ADRs 0027 e 0028) | spec 0006 | catálogo e agenda | Bruno Lucildo |
 | `profissional` e `profissional_servico`: conta ligada ao vínculo por FK composta, única por barbearia; só a ligação com serviço é apagável | premissa não confirmada (ADR 0029) | spec 0007 | agenda e LGPD | Bruno Lucildo |
 | Horários: minutos locais e datas sem fuso, cinco tabelas com FK composta, sem restrição de exclusão nem versionamento | premissa não confirmada (ADR 0030) | spec 0008 | agenda e LGPD | Bruno Lucildo |
+| Clientes: conta opcional ligada ao vínculo, CPF único por barbearia, sem `DELETE`, reconciliação por migration e CLI | premissa não confirmada (ADR 0031) | spec 0009 | agenda e LGPD | Bruno Lucildo |
 | Retenção de `redefinicao_senha`, `sessao`, `sessao_refresh`, `limite_tentativa` e `consentimento` | A DEFINIR | spec 0003 | LGPD e jobs | Bruno Lucildo |
 | PostgreSQL | decidido (confirmado) | confirmação 2026-12-22 | todo o projeto | — |
 | Drizzle | decidido | R3, 2026-12-22 | acesso a dados | — |
