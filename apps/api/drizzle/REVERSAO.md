@@ -99,3 +99,16 @@ Exercitada em 2026-12-23 num contêiner descartável: reverter, remover o regist
 DROP TABLE IF EXISTS servico;
 DROP TABLE IF EXISTS categoria_servico;
 ```
+
+## 0010_tabelas_profissional
+
+Exercitada em 2026-12-23 num contêiner descartável: reverter, remover o registro e reaplicar.
+
+```sql
+-- Apaga TODOS os profissionais e os serviços marcados. Política e privilégios somem com as tabelas.
+-- Reverta antes o código que as usa. Precisa vir antes de reverter a 0009 (referencia `servico`) e a
+-- 0008 (referencia `vinculo`). Não desfaz os vínculos de barbeiro criados pelas associações nem a
+-- auditoria: eles continuam nas tabelas da 0008.
+DROP TABLE IF EXISTS profissional_servico;
+DROP TABLE IF EXISTS profissional;
+```

@@ -1,3 +1,4 @@
+import type { Papel } from '../../../shared/autenticacao/papel.js';
 import type { TransacaoBanco } from '../../../shared/executor-transacional.js';
 export abstract class HashSenha {
   /** PHC `$argon2id$...` com sal aleatório. */
@@ -64,6 +65,13 @@ export abstract class GeradorTokenRedefinicao {
   abstract formatoValido(token: string): boolean;
 }
 
+export interface VinculoTravado {
+  id: string;
+  contaId: string;
+  papel: Papel;
+  ativo: boolean;
+}
+
 export interface NovoVinculoBarbeiro {
   contaId: string;
   barbeariaId: string;
@@ -72,10 +80,27 @@ export interface NovoVinculoBarbeiro {
   criadoEm: Date;
 }
 
-export abstract class CadastroVinculoBarbeiro {
-  /** `undefined` quando a conta já tem vínculo na barbearia (qualquer papel ou estado). */
+export interface MudancaEstadoVinculo {
+  vinculoId: string;
+  barbeariaId: string;
+  ativo: boolean;
+  atorContaId: string;
+  agora: Date;
+}
+
+/** Escritas do vínculo de barbeiro, sempre na transação (`comBarbearia`) de quem chama. */
+export abstract class VinculoDoBarbeiro {
+  /** Vínculos das contas na barbearia, travados (`FOR NO KEY UPDATE`) em ordem de id. */
+  abstract travar(
+    tx: TransacaoBanco,
+    barbeariaId: string,
+    contaIds: readonly string[],
+  ): Promise<VinculoTravado[]>;
+  /** Cria o vínculo ativo e a auditoria; `undefined` se a conta já tem vínculo na barbearia. */
   abstract criar(
     tx: TransacaoBanco,
     novo: NovoVinculoBarbeiro,
   ): Promise<{ id: string } | undefined>;
+  /** Ativa ou desativa e audita; o vínculo precisa ter sido travado antes. */
+  abstract definirAtivo(tx: TransacaoBanco, mudanca: MudancaEstadoVinculo): Promise<void>;
 }

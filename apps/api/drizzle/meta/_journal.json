@@ -71,6 +71,13 @@
       "when": 1798027360114,
       "tag": "0009_tabelas_categoria_servico",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798033504627,
+      "tag": "0010_tabelas_profissional",
+      "breakpoints": true
     }
   ]
 }

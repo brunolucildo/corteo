@@ -18,7 +18,12 @@ import {
   type ResultadoAlteracaoCategoria,
   type ResultadoCriacaoCategoria,
 } from '../domain/repositorios.js';
-import { emDirecao, filtroDeBusca, filtroDeEstado, porNome } from './listagem-sql.js';
+import {
+  emDirecao,
+  filtroDeBusca,
+  filtroDeEstado,
+  porNome,
+} from '../../../infrastructure/listagem-sql.js';
 
 const COLUNAS = {
   id: categoriaServico.id,

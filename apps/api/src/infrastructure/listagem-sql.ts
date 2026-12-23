@@ -1,5 +1,5 @@
 import { asc, desc, eq, sql, type AnyColumn, type SQL } from 'drizzle-orm';
-import type { Estado, Ordenacao } from '../../../shared/listagem.js';
+import type { Estado, Ordenacao } from '../shared/listagem.js';
 
 export function filtroDeEstado(ativo: AnyColumn, estado: Estado): SQL | undefined {
   return estado === 'todos' ? undefined : eq(ativo, estado === 'ativos');

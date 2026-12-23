@@ -7,6 +7,7 @@ import { colunaTenantId } from './tenant.js';
 export interface DetalhesAuditoria {
   papelAnterior?: string;
   papelNovo?: string;
+  contaId?: string;
 }
 
 /**

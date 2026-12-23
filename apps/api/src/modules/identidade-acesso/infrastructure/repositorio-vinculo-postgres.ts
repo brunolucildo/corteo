@@ -1,4 +1,4 @@
-import { and, asc, count, eq, or } from 'drizzle-orm';
+import { and, asc, count, eq, inArray, or } from 'drizzle-orm';
 import { barbearia } from '../../../infrastructure/esquema/barbearia.js';
 import { conta } from '../../../infrastructure/esquema/conta.js';
 import { vinculo } from '../../../infrastructure/esquema/vinculo.js';
@@ -9,7 +9,12 @@ import {
   type TransacaoBanco,
 } from '../../../shared/executor-transacional.js';
 import type { Paginacao } from '../../../shared/paginacao.js';
-import { CadastroVinculoBarbeiro, type NovoVinculoBarbeiro } from '../application/portas.js';
+import {
+  VinculoDoBarbeiro,
+  type MudancaEstadoVinculo,
+  type NovoVinculoBarbeiro,
+  type VinculoTravado,
+} from '../application/portas.js';
 import { decidirAlteracao } from '../domain/acessos.js';
 import {
   AlteracaoAcesso,
@@ -148,9 +153,44 @@ export class CadastroVinculoClientePostgres extends CadastroVinculoCliente {
   }
 }
 
-export class CadastroVinculoBarbeiroPostgres extends CadastroVinculoBarbeiro {
+export class VinculoDoBarbeiroPostgres extends VinculoDoBarbeiro {
+  travar(
+    tx: TransacaoBanco,
+    barbeariaId: string,
+    contaIds: readonly string[],
+  ): Promise<VinculoTravado[]> {
+    // Ordem de id, como em "Acessos": sem deadlock entre as duas operações.
+    return tx
+      .select({
+        id: vinculo.id,
+        contaId: vinculo.contaId,
+        papel: vinculo.papel,
+        ativo: vinculo.ativo,
+      })
+      .from(vinculo)
+      .where(and(eq(vinculo.tenantId, barbeariaId), inArray(vinculo.contaId, [...contaIds])))
+      .orderBy(asc(vinculo.id))
+      .for('no key update');
+  }
+
   criar(tx: TransacaoBanco, novo: NovoVinculoBarbeiro): Promise<{ id: string } | undefined> {
     return inserirVinculo(tx, { ...novo, papel: 'barbeiro' });
+  }
+
+  async definirAtivo(tx: TransacaoBanco, mudanca: MudancaEstadoVinculo): Promise<void> {
+    const { barbeariaId, vinculoId, ativo, atorContaId, agora } = mudanca;
+    await tx
+      .update(vinculo)
+      .set({ ativo, atualizadoEm: agora })
+      .where(and(eq(vinculo.tenantId, barbeariaId), eq(vinculo.id, vinculoId)));
+    await registrarAuditoria(tx, {
+      barbeariaId,
+      grupo: 'acesso',
+      acao: ativo ? 'vinculo.ativado' : 'vinculo.desativado',
+      ator: { tipo: 'conta', contaId: atorContaId },
+      alvo: { tipo: 'vinculo', id: vinculoId },
+      ocorridaEm: agora,
+    });
   }
 }
 

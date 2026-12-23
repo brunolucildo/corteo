@@ -9,6 +9,7 @@ import { CriarCategoria } from './application/criar-categoria.js';
 import { CriarServico } from './application/criar-servico.js';
 import { ListarCategorias } from './application/listar-categorias.js';
 import { ListarServicos } from './application/listar-servicos.js';
+import { ServicosDaBarbearia } from './application/servicos-da-barbearia.js';
 import {
   AlteracaoCategoria,
   AlteracaoServico,
@@ -23,6 +24,7 @@ import {
   AlteracaoServicoPostgres,
   RepositorioServicoPostgres,
 } from './infrastructure/repositorio-servico-postgres.js';
+import { ServicosDaBarbeariaPostgres } from './infrastructure/servicos-da-barbearia-postgres.js';
 import { CategoriasServicoController } from './presentation/categorias.controller.js';
 import { ServicosController } from './presentation/servicos.controller.js';
 
@@ -30,6 +32,7 @@ import { ServicosController } from './presentation/servicos.controller.js';
 @Module({
   controllers: [CategoriasServicoController, ServicosController],
   providers: [
+    { provide: ServicosDaBarbearia, useFactory: () => new ServicosDaBarbeariaPostgres() },
     {
       provide: RepositorioCategoria,
       useFactory: (executor: ExecutorTransacional): RepositorioCategoria =>
@@ -102,5 +105,6 @@ import { ServicosController } from './presentation/servicos.controller.js';
       inject: [RepositorioServico],
     },
   ],
+  exports: [ServicosDaBarbearia],
 })
 export class ServicosModule {}

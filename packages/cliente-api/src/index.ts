@@ -22,6 +22,13 @@ export type Servico = components['schemas']['ServicoDto'];
 export type PaginaServicos = components['schemas']['ServicosDto'];
 export type DadosServico = components['schemas']['CriarServicoDto'];
 export type MudancaServico = components['schemas']['AlterarServicoDto'];
+export type Profissional = components['schemas']['ProfissionalDto'];
+export type PaginaProfissionais = components['schemas']['ProfissionaisDto'];
+export type DadosProfissional = components['schemas']['CriarProfissionalDto'];
+export type MudancaProfissional = components['schemas']['AlterarProfissionalDto'];
+export type ConsultaProfissionais = NonNullable<
+  paths['/v1/profissionais']['get']['parameters']['query']
+>;
 export type ConsultaCategorias = NonNullable<
   paths['/v1/categorias-servico']['get']['parameters']['query']
 >;
@@ -462,6 +469,84 @@ export function criarClienteApi(baseUrl: string) {
           headers: cabecalhos,
         }),
       );
+    },
+
+    listarProfissionais(
+      barbeariaId: string,
+      consulta: ConsultaProfissionais,
+    ): Promise<Resultado<PaginaProfissionais>> {
+      return comAcesso((cabecalhos) =>
+        cliente.GET('/v1/profissionais', {
+          params: { header: { 'X-Barbearia': barbeariaId }, query: consulta },
+          headers: cabecalhos,
+        }),
+      );
+    },
+
+    consultarProfissional(barbeariaId: string, id: string): Promise<Resultado<Profissional>> {
+      return comAcesso((cabecalhos) =>
+        cliente.GET('/v1/profissionais/{id}', {
+          params: { header: { 'X-Barbearia': barbeariaId }, path: { id } },
+          headers: cabecalhos,
+        }),
+      );
+    },
+
+    criarProfissional(
+      barbeariaId: string,
+      dados: DadosProfissional,
+    ): Promise<Resultado<Profissional>> {
+      return comAcesso((cabecalhos) =>
+        cliente.POST('/v1/profissionais', {
+          params: { header: { 'X-Barbearia': barbeariaId } },
+          body: dados,
+          headers: cabecalhos,
+        }),
+      );
+    },
+
+    alterarProfissional(
+      barbeariaId: string,
+      id: string,
+      mudanca: MudancaProfissional,
+    ): Promise<Resultado<Profissional>> {
+      return comAcesso((cabecalhos) =>
+        cliente.PATCH('/v1/profissionais/{id}', {
+          params: { header: { 'X-Barbearia': barbeariaId }, path: { id } },
+          body: mudanca,
+          headers: cabecalhos,
+        }),
+      );
+    },
+
+    /**
+     * `validacao`: e-mail inválido ou sem conta; `conflito`: conta ou profissional já associado, ou
+     * papel incompatível; `bloqueado`: buscas demais por e-mail.
+     */
+    associarContaAoProfissional(
+      barbeariaId: string,
+      id: string,
+      email: string,
+    ): Promise<Resultado<Profissional>> {
+      return comAcesso((cabecalhos) =>
+        cliente.POST('/v1/profissionais/{id}/conta', {
+          params: { header: { 'X-Barbearia': barbeariaId }, path: { id } },
+          body: { email },
+          headers: cabecalhos,
+        }),
+      );
+    },
+
+    async removerContaDoProfissional(barbeariaId: string, id: string): Promise<Resultado<null>> {
+      const resultado = await comAcesso(
+        (cabecalhos) =>
+          cliente.DELETE('/v1/profissionais/{id}/conta', {
+            params: { header: { 'X-Barbearia': barbeariaId }, path: { id } },
+            headers: cabecalhos,
+          }),
+        true,
+      );
+      return resultado.ok ? { ok: true, dados: null } : resultado;
     },
 
     /** Avisa quando a sessão se perde (refresh recusado): a interface volta ao login. */

@@ -1,6 +1,6 @@
 # Plano — Cadastro de profissionais
 
-- **Status:** pronto para implementar
+- **Status:** implementado (aguarda PR e revisão)
 - **Slug:** profissionais-cadastro
 - **Spec:** `.specs/0007-profissionais-cadastro.md`
 - **Data:** 2026-12-22
@@ -41,20 +41,20 @@ Administrador gerencia; cliente e barbeiro com vínculo ativo só consultam prof
 | R10 | Associação e remoção de conta e mudanças de estado são auditadas | Must | Given a associação, When ocorre, Then existe registro de auditoria |
 
 ## Contratos de dados
-- `profissional`: `id`, `tenant_id`, `nome_exibicao`, `ativo`, `conta_id` (nullable, FK à conta global), timestamps. Únicos parciais: `(tenant_id, conta_id) where conta_id is not null` (R3: conta em no máximo um profissional por barbearia; profissional com no máximo uma conta é garantido pela coluna única).
+- `profissional`: `id`, `tenant_id`, `nome_exibicao`, `ativo`, `conta_id` (nullable, FK à conta global), timestamps. Únicos parciais: `(tenant_id, conta_id) where conta_id is not null` (R3: conta em no máximo um profissional por barbearia; profissional com no máximo uma conta é garantido pela coluna única). _(Substituído: `conta_id` é FK composta para o `vinculo` da barbearia, não para a conta global; ver Modelo.)_
 - `profissional_servico`: `tenant_id`, `profissional_id`, `servico_id` (PK composta), `criado_em`. A regra "só serviço ativo" é validada na aplicação (consulta ao contrato público de `servicos`); desativar serviço depois não remove a linha (histórico).
 - PII: `nome_exibicao` e a ligação à conta; e-mail só é lido da conta para localizar, **não é copiado** nem devolvido na resposta além de "associada" (e, se necessário, o próprio e-mail já digitado pelo administrador). Não logar o e-mail. Retenção: indefinida; tratamento LGPD fica para a spec de exclusão (backlog).
-- Contrato público de `profissionais` (consulta de profissionais ativos e de serviços executados) para a 0008 e a Fase 2.
+- Contrato público de `profissionais` (consulta de profissionais ativos e de serviços executados) para a 0008 e a Fase 2. _(Substituído: não foi criado; `index.ts` exporta só o módulo.)_
 
 ## Integrações
-Contratos internos: `servicos` (serviços ativos) e `identidade-acesso` (localizar conta por e-mail, `CriarVinculoBarbeiro`, desativar vínculo, auditoria). Associação e vínculo na mesma transação; se o vínculo falhar, nada persiste. Busca de conta sob limite da 0003 e resposta neutra quanto ao que não for necessário.
+Contratos internos: `servicos` (serviços ativos) e `identidade-acesso` (localizar conta por e-mail, `CriarVinculoBarbeiro`, desativar vínculo, auditoria). Associação e vínculo na mesma transação; se o vínculo falhar, nada persiste. Busca de conta sob limite da 0003 e resposta neutra quanto ao que não for necessário. _(Substituído: `CriarVinculoBarbeiro` deu lugar a `LocalizarContaPorEmail`, `GarantirVinculoBarbeiro` e `DesativarVinculoBarbeiro`; ADR 0029.)_
 
 ## Decisões e premissas
 - Decisão (2026-12-22): profissional pode existir sem conta; desativar o profissional não desativa o vínculo (acesso gerido na 0005); remover a associação desativa o vínculo de barbeiro.
 - Premissa: remover a associação também é auditada (R10) e idempotente; reassociar reativa o vínculo existente em vez de criar outro (vínculo único por conta e barbearia, R1 da 0005). Reversível.
-- Premissa: a conta só pode ser associada se ainda não tiver vínculo de **administrador** na barbearia (evitar rebaixar administrador por engano); caso contrário, recusar. Impacto: evita perda do último administrador; confirmar com o responsável (não bloqueante).
+- Premissa: a conta só pode ser associada se ainda não tiver vínculo de **administrador** na barbearia (evitar rebaixar administrador por engano); caso contrário, recusar. Impacto: evita perda do último administrador; confirmar com o responsável (não bloqueante). _(Substituído: também conta de cliente é recusada; P1.)_
 - Premissa: lista de serviços executados pode ficar vazia; profissional sem serviços não é agendável (efeito na Fase 2).
-- Sem ADR novo previsto (padrões herdados); registrar no ADR da 0005 se o contrato de vínculo mudar.
+- Sem ADR novo previsto (padrões herdados); registrar no ADR da 0005 se o contrato de vínculo mudar. _(Substituído: ADR 0029 `proposto` criado, com notas nos ADRs 0025 e 0026.)_
 
 ## Abordagem
 1. Migrations de `profissional` e `profissional_servico` com RLS e índices únicos parciais.
@@ -105,21 +105,21 @@ Erros: 400 por campo (nome; `servicoIds` inválido/inexistente/alheio/inativo no
 ## Fatias de implementação
 | # | Fatia | Requisitos | Testes | Status |
 | - | ----- | ---------- | ------ | ------ |
-| 1 | Mover utilitários; migration 0010; criar, listar ativos, consultar | R1, R7, R8 | Unit.; app 400/401/403/404; integração: catálogo, vazamento, FKs, grants; E2E API | pendente |
-| 2 | Editar, ativar/desativar com auditoria | R1, R5, R10 | Integração: sem mudança não audita; rollback; vínculo intacto | pendente |
-| 3 | Contrato de servicos e serviços executados | R4 | Inativo novo 400; marcado inativo se mantém; corrida marcar x desativar | pendente |
-| 4 | Contratos de identidade e associar conta | R2, R3, R10 | Cada situação de vínculo; corrida da mesma conta; limite 11ª; E2E: barbeiro loga | pendente |
-| 5 | Remover e reassociar | R3, R10 | Idempotente; papel mudado não é tocado; E2E API | pendente |
-| 6 | Busca, filtros, ordenação, paginação | R6 | 20 profissionais; `%`/`_`; ordem ICU; 403 | pendente |
-| 7 | Web | R9 | E2E web e regressão | pendente |
-| 8 | ADR 0029, documentos, REVERSAO, revisão | todos | Suíte completa | pendente |
+| 1 | Mover utilitários; migration 0010; criar, listar ativos, consultar | R1, R7, R8 | Unit.; app 400/401/403/404; integração: catálogo, vazamento, FKs, grants; E2E API | concluída (412 + 24 unit, 265 integração, 117 E2E) |
+| 2 | Editar, ativar/desativar com auditoria | R1, R5, R10 | Integração: sem mudança não audita; rollback; vínculo intacto | concluída (412 + 24 unit, 265 integração, 117 E2E) |
+| 3 | Contrato de servicos e serviços executados | R4 | Inativo novo 400; marcado inativo se mantém; corrida marcar x desativar | concluída (412 + 24 unit, 265 integração, 117 E2E) |
+| 4 | Contratos de identidade e associar conta | R2, R3, R10 | Cada situação de vínculo; corrida da mesma conta; limite 11ª; E2E: barbeiro loga | concluída (424 + 24 unit, 301 integração, 121 E2E) |
+| 5 | Remover e reassociar | R3, R10 | Idempotente; papel mudado não é tocado; E2E API | concluída (424 + 24 unit, 301 integração, 121 E2E) |
+| 6 | Busca, filtros, ordenação, paginação | R6 | 20 profissionais; `%`/`_`; ordem ICU; 403 | concluída (424 + 24 unit, 301 integração, 121 E2E) |
+| 7 | Web | R9 | E2E web e regressão | concluída (424 + 30 unit, 301 integração, 136 E2E) |
+| 8 | ADR 0029, documentos, REVERSAO, revisão | todos | Suíte completa | concluída (ADR, documentos, roteiro da 0010 exercitado, suíte completa); revisão no PR pendente |
 
 ## Arquivos previstos
 - `apps/api/src/modules/profissionais/{domain,application,infrastructure,presentation}/`
 - `apps/api/src/modules/servicos/application/` — contrato público consumido (se ainda não exposto na 0006)
 - `apps/api/src/modules/identidade-acesso/application/` — contrato público de localizar conta e vínculo de barbeiro
-- `apps/api/drizzle/*`; `apps/web/app/(admin)/profissionais/`; `packages/cliente-api` regenerado
-- `apps/api/test/profissionais/*`, `e2e/profissionais.*`; `.docs/API.md`, `.docs/DATA.md`
+- `apps/api/drizzle/*`; `apps/web/app/(admin)/profissionais/`; `packages/cliente-api` regenerado _(Substituído: a web ficou em `apps/web/app/(area)/area/profissionais/`.)_
+- `apps/api/test/profissionais/*`, `e2e/profissionais.*`; `.docs/API.md`, `.docs/DATA.md` _(Substituído: testes ao lado do código em `apps/api/src/modules/profissionais/` e E2E em `e2e/{api,web}/profissionais*.spec.ts`.)_
 
 ## Testes
 - Unitário: regras de associação, estado, serviços.
@@ -130,14 +130,30 @@ Erros: 400 por campo (nome; `servicoIds` inválido/inexistente/alheio/inativo no
 ## Riscos e rollback
 - Risco: consulta por e-mail revela e-mails com conta → só administrador, resposta mínima, limite. Risco: profissional e vínculo inconsistentes → regra única de domínio e teste de integração.
 - Risco: dependência circular entre módulos → só por contratos públicos (ADR 0003), verificada por ferramenta de dependências fora do gate.
-- Reverter: migrations com `down`; vínculos criados permanecem na 0005 (desativar por CLI/tela se necessário).
+- Reverter: migrations com `down`; vínculos criados permanecem na 0005 (desativar por CLI/tela se necessário). _(Substituído: não há `down`; roteiro da 0010 em `apps/api/drizzle/REVERSAO.md`.)_
 
 ## Critério de pronto
-- [ ] Critérios de aceite R1–R10 e os 5 da spec verificados com evidência.
-- [ ] Gates 1–3 de `QA.md` passando; isolamento do módulo na suíte.
-- [ ] `API.md` e `DATA.md` atualizados.
-- [ ] ADR: nenhum previsto (registrar nota se algo estrutural surgir).
-- [ ] Auditoria e logs sem e-mail ou dados pessoais.
+Evidência (2026-12-23): `pnpm test` 424 (`apps/api`) + 29 (`apps/web`), `pnpm test:integration` 300 e `pnpm test:e2e` 136, todos passando. "Integração" abaixo são os arquivos `profissionais*.integration.spec.ts`; "E2E" são `e2e/{api,web}/profissionais*.spec.ts`.
+
+- [x] R1: E2E web "criar com serviço marcado e editar" e "nome vazio aparece junto do campo"; app "POST inválido".
+- [x] R2: integração "sem vínculo: cria barbeiro ativo, associa e audita os dois lados" e "e-mail sem conta: 400 com a mensagem orientadora".
+- [x] R3: integração "conta já associada a outro profissional", "profissional que já tem outra conta" e a corrida "mesma conta em dois profissionais".
+- [x] R4: integração `profissionais-servicos` (inativo novo recusado, marcado se mantém, corridas); E2E web de serviços marcados.
+- [x] R5: integração "desativar mantém os serviços executados"; E2E web "inativo some dos ativos e volta ao ativar".
+- [x] R6: integração `profissionais-listagem` (20 profissionais, filtros, ordem pt-BR); E2E web de filtros e paginação.
+- [x] R7: app (403 para quem não é administrador); E2E API "cliente só vê ativos e sem dados internos".
+- [x] R8: integração "vazamento: nenhuma linha de outra barbearia", FKs compostas, RLS e prova de sensibilidade.
+- [x] R9: E2E web "sem serviços", "erro de rede na lista", "id inexistente", "só por teclado".
+- [x] R10: integração de ativação, associação e remoção com auditoria e rollback.
+- [x] Spec, conta associada entra como barbeiro: E2E API "barbeiro associado entra e tem papel barbeiro".
+- [x] Spec, desativado sai da consulta de ativos: E2E web de desativação.
+- [x] Spec, serviço desativado é recusado: integração `profissionais-servicos` e app.
+- [x] Spec, cada barbearia vê só os seus: E2E API "A e B isoladas" e integração de vazamento.
+- [x] Spec, E2E cobre criar, associar, marcar serviços e desativar: `e2e/web/profissionais.spec.ts`.
+- [x] Gates 1–3 de `QA.md` e isolamento do módulo na suíte: nesta fatia, `lint`, `format:check`, `typecheck`, `build`, `test:e2e`, `deps:verificar` e `verificar:contrato` verdes (o CI ainda não rodou: não há PR).
+- [x] `API.md`, `DATA.md` e demais documentos atualizados.
+- [x] ADR: o "nenhum previsto" foi substituído pelo ADR 0029 (`proposto`).
+- [x] Auditoria e erros sem e-mail: integração "auditoria da barbearia não contém o e-mail" e E2E API "sem ecoar o e-mail". Logs: o logger só registra método, caminho sem query, status, duração e correlação; **não há teste de vazamento em log específico das rotas de profissionais**.
 
 ## Perguntas abertas
 | Pergunta | Impacto | Bloqueante? | Quem decide |

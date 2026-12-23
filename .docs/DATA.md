@@ -2,7 +2,7 @@
 
 > **Público:** agentes de código e pessoas que vão atuar no projeto.
 > **Fonte de verdade:** este arquivo (alvo); depois, o schema em `apps/api`.
-> **Status:** alvo; núcleo de barbearia e isolamento por tenant (spec 0002), tabelas de identidade (specs 0003 e 0004), vínculo e auditoria (spec 0005), categorias e serviços (spec 0006) implementados
+> **Status:** alvo; núcleo de barbearia e isolamento por tenant (spec 0002), tabelas de identidade (specs 0003 e 0004), vínculo e auditoria (spec 0005), categorias e serviços (spec 0006) e profissionais (spec 0007) implementados
 > **Última revisão aprovada por:** Bruno Lucildo em 2026-12-22
 
 ## 1. Princípios aprovados
@@ -25,7 +25,7 @@
 | `identidade-acesso` | usuário (conta global), vínculo com barbearia e papel, sessão, redefinição de senha, consentimento, registro de auditoria; **implementados** conta, consentimento, sessão, refresh da sessão, redefinição de senha e limite de tentativas (§7), vínculo e auditoria (§8) |
 | Núcleo | barbearia (tenant), com fuso, código ou link de entrada e identidade visual (logo e cores); **implementado** nome, código, fuso e estado (seção 6), sem identidade visual ainda |
 | `clientes` | cliente (por barbearia) |
-| `profissionais` | profissional, jornada, intervalo, folga/férias/ausência, bloqueio, serviços executados, percentual de comissão |
+| `profissionais` | profissional e serviços executados (**implementados**, §10), jornada, intervalo, folga/férias/ausência, bloqueio, percentual de comissão |
 | `servicos` | serviço, categoria (**implementados**, §9), exceção de percentual de comissão por serviço |
 | `agendamentos` | agendamento, itens de serviço (com **preço e duração no momento da criação**), histórico de status |
 | `assinaturas` | plano, serviços incluídos e utilizações, assinatura, consumo de benefício |
@@ -127,7 +127,7 @@ Premissas não confirmadas até a aceitação dos ADRs 0025 e 0026. Migration `0
 
 | Item | Valor |
 | --- | --- |
-| Colunas | `id`, `tenant_id`, `grupo`, `acao`, `ator_tipo` (`conta` ou `cli`), `ator_conta_id` (FK, nulo para `cli`), `alvo_tipo`, `alvo_id`, `detalhes` (`jsonb` nulo: só `papelAnterior` e `papelNovo`), `ocorrida_em` |
+| Colunas | `id`, `tenant_id`, `grupo`, `acao`, `ator_tipo` (`conta` ou `cli`), `ator_conta_id` (FK, nulo para `cli`), `alvo_tipo`, `alvo_id`, `detalhes` (`jsonb` nulo: só `papelAnterior`, `papelNovo` e, desde a spec 0007, `contaId`), `ocorrida_em` |
 | Restrições e índice | `CHECK ((ator_tipo = 'conta') = (ator_conta_id IS NOT NULL))`; índice `(tenant_id, ocorrida_em DESC, id)` |
 | Privilégios de `corteo_app` | `SELECT`, `INSERT` |
 
@@ -149,6 +149,22 @@ Premissas não confirmadas até a aceitação dos ADRs 0027 e 0028. Migration `0
 
 **Concorrência:** desativar categoria trava a linha (`FOR NO KEY UPDATE`) e depois conta os serviços ativos; criar, reativar ou trocar de categoria trava a categoria com `FOR SHARE` e confere se está ativa. A ordem é serviço, depois categoria.
 
+## 10. Profissionais (spec 0007, implementado)
+
+Premissas não confirmadas até a aceitação do ADR 0029. Migration `0010`; reversão em `apps/api/drizzle/REVERSAO.md`. As duas tabelas têm `tenant_id`, RLS habilitada e forçada com a política padrão e `REVOKE ALL … FROM PUBLIC`. Datas vêm do `Relogio`.
+
+| Item | `profissional` | `profissional_servico` |
+| --- | --- | --- |
+| Colunas | `id`, `tenant_id`, `nome_exibicao`, `ativo`, `conta_id` (nulo), `criado_em`, `atualizado_em` | `tenant_id`, `profissional_id`, `servico_id`, `criado_em` |
+| Chaves e índices | único `(tenant_id, id)`; único parcial `(tenant_id, conta_id) WHERE conta_id IS NOT NULL`; índice em `tenant_id` | PK `(tenant_id, profissional_id, servico_id)`; índice `(tenant_id, servico_id)` |
+| Referências | FK composta `(tenant_id, conta_id)` para `vinculo` | FK compostas para `profissional` e `servico` |
+| `CHECK` | nome não vazio | — |
+| Privilégios de `corteo_app` | `SELECT`, `INSERT`, `UPDATE (nome_exibicao, ativo, conta_id, atualizado_em)`; sem `DELETE` | `SELECT`, `INSERT`, `DELETE`; sem `UPDATE` |
+
+O teto de 120 no nome e de 200 serviços vale no domínio, não no banco. Trocar os serviços insere e apaga só a diferença. O dado pessoal é o nome de exibição e a ligação à conta (`COMPLIANCE.md` §3.2).
+
+**Concorrência:** quem altera trava o profissional e depois os serviços (`FOR SHARE`, em ordem de id) ou os vínculos. A unicidade da conta é do índice parcial.
+
 ## Decisões e premissas
 
 | Item | Estado | Origem | Impacto | Dono (se pendente) |
@@ -157,6 +173,7 @@ Premissas não confirmadas até a aceitação dos ADRs 0027 e 0028. Migration `0
 | `redefinicao_senha` global, sem `DELETE` para `corteo_app` e `UPDATE (senha_hash)` em `conta` | premissa não confirmada (ADR 0024) | spec 0004 | recuperação de senha | Bruno Lucildo |
 | `vinculo` com política extra de leitura por conta, `auditoria` só de inserção e leitura | premissa não confirmada (ADRs 0025 e 0026) | spec 0005 | autorização e LGPD | Bruno Lucildo |
 | `categoria_servico` e `servico`: nome único entre ativos, FK composta, sem `DELETE` | premissa não confirmada (ADRs 0027 e 0028) | spec 0006 | catálogo e agenda | Bruno Lucildo |
+| `profissional` e `profissional_servico`: conta ligada ao vínculo por FK composta, única por barbearia; só a ligação com serviço é apagável | premissa não confirmada (ADR 0029) | spec 0007 | agenda e LGPD | Bruno Lucildo |
 | Retenção de `redefinicao_senha`, `sessao`, `sessao_refresh`, `limite_tentativa` e `consentimento` | A DEFINIR | spec 0003 | LGPD e jobs | Bruno Lucildo |
 | PostgreSQL | decidido (confirmado) | confirmação 2026-12-22 | todo o projeto | — |
 | Drizzle | decidido | R3, 2026-12-22 | acesso a dados | — |

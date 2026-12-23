@@ -14,6 +14,8 @@
 5. **Grupo `acesso`:** `vinculo.criado`, `vinculo.papel_alterado`, `vinculo.ativado`, `vinculo.desativado`. Mudança de papel e de estado no mesmo pedido gera dois registros; pedido sem mudança real não gera nenhum.
 6. **Consulta:** `GET /v1/acessos/auditoria`, só administrador da barbearia, só o grupo `acesso`, paginada, da mais nova para a mais antiga.
 
+> **Nota (spec 0007, ADR 0029 `proposto`):** há um segundo grupo, `profissionais` (`profissional.ativado`, `profissional.desativado`, `profissional.conta_associada`, `profissional.conta_removida`; alvo `profissional`), e `detalhes` ganhou `contaId` (só o identificador). Os contratos de vínculo do ADR 0029 também emitem `vinculo.criado`, `vinculo.ativado` e `vinculo.desativado`. A consulta segue listando só o grupo `acesso`: não há rota para o grupo `profissionais`. `SECURITY.md` §6 aprova quatro grupos e não cita este; confirmar com o responsável.
+
 ## Alternativas consideradas
 | Alternativa | Prós | Contras | Por que não |
 | --- | --- | --- | --- |
