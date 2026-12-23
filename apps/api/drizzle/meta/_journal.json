@@ -64,6 +64,13 @@
       "when": 1797994253271,
       "tag": "0008_tabelas_vinculo_auditoria",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798027360114,
+      "tag": "0009_tabelas_categoria_servico",
+      "breakpoints": true
     }
   ]
 }

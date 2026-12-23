@@ -1,25 +1,19 @@
 'use client';
 
 import type { Acesso, MudancaAcesso, PaginaAcessos, Vinculo } from '@corteo/cliente-api';
-import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { cliente } from '../sessao/cliente';
 import { mensagemGeral } from '../sessao/mensagens';
-import { useBarbearia } from '../sessao/provedor-barbearia';
-import { EstadoBarbearias } from './estado-barbearias';
+import { GuardaAdministrador, useRevalidarVinculo } from './guarda-administrador';
 import { LinhaAcesso } from './linha-acesso';
+import { contarPaginas, lerPagina, Paginacao } from './paginacao';
 import { ROTULO_PAPEL } from './papeis';
 
 const ULTIMO_ADMINISTRADOR =
   'A barbearia precisa de pelo menos um administrador ativo. Promova outra pessoa antes de alterar este acesso.';
 
 type Estado = { tipo: 'carregando' } | { tipo: 'erro' } | { tipo: 'pronto'; dados: PaginaAcessos };
-
-function lerPagina(valor: string | null): number {
-  const numero = Number(valor);
-  return Number.isInteger(numero) && numero >= 1 && numero <= 1_000_000 ? numero : 1;
-}
 
 function descreverMudanca(acesso: Acesso, mudanca: MudancaAcesso): string {
   if (mudanca.papel) {
@@ -29,22 +23,13 @@ function descreverMudanca(acesso: Acesso, mudanca: MudancaAcesso): string {
 }
 
 function AcessosDaBarbearia({ barbearia }: { barbearia: Vinculo }) {
-  const roteador = useRouter();
   const pagina = lerPagina(useSearchParams().get('pagina'));
-  const { recarregar } = useBarbearia();
   const { barbeariaId } = barbearia;
+  const revalidar = useRevalidarVinculo(barbeariaId);
   const [estado, setEstado] = useState<Estado>({ tipo: 'carregando' });
   const [ocupado, setOcupado] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
   const pedido = useRef(0);
-
-  /** Revalida o próprio vínculo (403 ou mudança no próprio acesso). */
-  const revalidar = useCallback(async () => {
-    const vinculos = await recarregar();
-    if (vinculos && !vinculos.some((v) => v.barbeariaId === barbeariaId)) {
-      roteador.replace('/area');
-    }
-  }, [barbeariaId, recarregar, roteador]);
 
   const carregar = useCallback(async () => {
     const meu = ++pedido.current;
@@ -96,10 +81,7 @@ function AcessosDaBarbearia({ barbearia }: { barbearia: Vinculo }) {
     return mensagem;
   }
 
-  const totalPaginas =
-    estado.tipo === 'pronto'
-      ? Math.max(1, Math.ceil(estado.dados.total / estado.dados.tamanho))
-      : 1;
+  const totalPaginas = estado.tipo === 'pronto' ? contarPaginas(estado.dados) : 1;
 
   return (
     <>
@@ -135,59 +117,22 @@ function AcessosDaBarbearia({ barbearia }: { barbearia: Vinculo }) {
           ))}
         </ul>
       )}
-      {estado.tipo === 'pronto' && (totalPaginas > 1 || pagina > 1) && (
-        <nav className="paginacao" aria-label="Paginação dos acessos">
-          {pagina > 1 ? (
-            <Link href={`/area/acessos?pagina=${Math.min(pagina - 1, totalPaginas)}`}>
-              Página anterior
-            </Link>
-          ) : (
-            <span />
-          )}
-          <p>
-            Página {pagina} de {totalPaginas}
-          </p>
-          {pagina < totalPaginas ? (
-            <Link href={`/area/acessos?pagina=${pagina + 1}`}>Próxima página</Link>
-          ) : (
-            <span />
-          )}
-        </nav>
+      {estado.tipo === 'pronto' && (
+        <Paginacao
+          pagina={pagina}
+          totalPaginas={totalPaginas}
+          rotulo="Paginação dos acessos"
+          hrefDe={(numero) => `/area/acessos?pagina=${numero}`}
+        />
       )}
     </>
   );
 }
 
 export function ListaAcessos() {
-  const roteador = useRouter();
-  const { estado, selecionada } = useBarbearia();
-  const destino =
-    estado.tipo !== 'pronto' || selecionada
-      ? null
-      : estado.vinculos.length > 1
-        ? '/area/barbearias'
-        : '/area';
-
-  useEffect(() => {
-    if (destino) roteador.replace(destino);
-  }, [destino, roteador]);
-
   return (
-    <main id="conteudo" className="principal">
-      <h1>Acessos</h1>
-      <EstadoBarbearias />
-      {selecionada &&
-        (selecionada.papel === 'administrador' ? (
-          <AcessosDaBarbearia key={selecionada.barbeariaId} barbearia={selecionada} />
-        ) : (
-          <div role="alert" className="cartao cartao-erro">
-            <h2>Acesso restrito</h2>
-            <p>Só administradores veem os acessos de {selecionada.barbeariaNome}.</p>
-            <p>
-              <Link href="/area">Voltar para Minha conta</Link>
-            </p>
-          </div>
-        ))}
-    </main>
+    <GuardaAdministrador titulo="Acessos" recurso="os acessos">
+      {(barbearia) => <AcessosDaBarbearia barbearia={barbearia} />}
+    </GuardaAdministrador>
   );
 }

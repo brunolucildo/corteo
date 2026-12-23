@@ -49,7 +49,7 @@ import {
 import { ListarAuditoriaAcesso } from '../application/listar-auditoria-acesso.js';
 import { ListarAcessos } from '../application/listar-acessos.js';
 import { AcessoDto, AcessosDto, AlterarAcessoDto, AuditoriaAcessoDto } from './acessos.dto.js';
-import { objeto } from './requisicao.js';
+import { objeto } from '../../../shared/corpo-requisicao.js';
 
 export const MENSAGEM_ULTIMO_ADMINISTRADOR =
   'A barbearia precisa de pelo menos um administrador ativo. Promova outra pessoa antes de alterar este acesso.';

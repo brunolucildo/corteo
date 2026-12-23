@@ -5,7 +5,7 @@ import { ExecutorTransacional } from '../../../shared/executor-transacional.js';
 import type { NovoConsentimento } from '../domain/consentimento.js';
 import { EmailJaCadastradoError } from '../domain/erros.js';
 import { RepositorioConta, type ContaPersistida, type NovaConta } from '../domain/repositorios.js';
-import { violaRestricaoUnica } from './erro-postgres.js';
+import { violaRestricaoUnica } from '../../../infrastructure/erro-postgres.js';
 
 const COLUNAS = {
   id: conta.id,

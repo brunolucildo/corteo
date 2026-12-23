@@ -2,7 +2,7 @@
 
 > **Público:** agentes de código e pessoas que vão atuar no projeto.
 > **Fonte de verdade:** este arquivo (alvo); depois, o OpenAPI gerado pela API.
-> **Status:** alvo; implementado até aqui: `GET /v1/saude`, `problem+json`, correlação, CORS e geração do OpenAPI (spec 0001), autenticação e sessões (specs 0003 e 0004) e vínculos, acessos e auditoria de acesso (spec 0005)
+> **Status:** alvo; implementado até aqui: `GET /v1/saude`, `problem+json`, correlação, CORS e geração do OpenAPI (spec 0001), autenticação e sessões (specs 0003 e 0004), vínculos, acessos e auditoria de acesso (spec 0005), e categorias e serviços com a convenção de listagem (spec 0006)
 > **Última revisão aprovada por:** Bruno Lucildo em 2026-12-22
 
 ## 1. Estilo e contrato
@@ -43,6 +43,35 @@ Todas exigem `Authorization: Bearer` e respondem `Cache-Control: no-store` em ca
 
 **Paginação** (`acessos` e `acessos/auditoria`): `?pagina=1&tamanho=20` (padrão), `tamanho` máximo 100; valor inválido é `400` com `erros` por campo, sem ajuste silencioso.
 
+### Rotas do catálogo: categorias e serviços (spec 0006, ADRs 0027 e 0028 `proposto`)
+
+Todas exigem `Authorization: Bearer` e `X-Barbearia` (§2.1) e respondem `Cache-Control: no-store` em caso de sucesso. **Leitura:** qualquer vínculo ativo; **escrita:** só administrador. Não há `DELETE`: desativa-se por `PATCH`.
+
+| Método e caminho | Acesso | Resposta | `operationId` |
+| --- | --- | --- | --- |
+| `GET /v1/categorias-servico` | leitura | `200` lista (§1.3); `400`; `403` | `listarCategoriasDeServico` |
+| `POST /v1/categorias-servico` `{ nome }` | escrita | `201` categoria ativa; `400`; `403`; `409` nome | `criarCategoriaDeServico` |
+| `GET /v1/categorias-servico/{id}` | leitura | `200`; `404` | `consultarCategoriaDeServico` |
+| `PATCH /v1/categorias-servico/{id}` `{ nome?, ativa? }` | escrita | `200`; `400`; `403`; `404`; `409` | `alterarCategoriaDeServico` |
+| `GET /v1/servicos` | leitura | `200` lista (§1.3); `400`; `403` | `listarServicos` |
+| `POST /v1/servicos` | escrita | `201` serviço ativo; `400`; `403`; `409` nome | `criarServico` |
+| `GET /v1/servicos/{id}` | leitura | `200`; `404` | `consultarServico` |
+| `PATCH /v1/servicos/{id}` | escrita | `200`; `400`; `403`; `404`; `409` | `alterarServico` |
+
+- **Categoria:** `{ id, nome, ativa, criadoEm, atualizadoEm }`.
+- **Serviço:** `{ id, nome, descricao, categoria: { id, nome }, precoCentavos, duracaoMinutos, tempoAdicionalMinutos, ativo, criadoEm, atualizadoEm }`. A consulta devolve os valores vigentes e a data da última alteração.
+- **Entrada do serviço:** `categoriaId`, `nome` (1 a 120), `descricao` (opcional, até 500; vazia vira `null`), `precoCentavos` (0 a 10.000.000), `duracaoMinutos` (1 a 1440), `tempoAdicionalMinutos` (0 a 1440). Números só inteiros do JSON.
+- **`PATCH`:** altera só os campos enviados (inclusive `ativo`/`ativa`); `null` vale apenas em `descricao`; sem nenhum campo editável é `400`; sem mudança real é `200` e `atualizadoEm` não muda. Vale a última gravação.
+
+| Status | Quando | `erros[].campo` |
+| --- | --- | --- |
+| `400` | campo inválido; `categoriaId` malformado, inexistente, de outra barbearia ou inativa ao criar ou trocar (mesma mensagem) | o do campo |
+| `403` | escrita sem ser administrador; `estado` diferente de `ativos` sem ser administrador | — |
+| `404` | id malformado, inexistente, de outra barbearia, ou inativo para quem não é administrador | — |
+| `409` | nome já usado entre os ativos (sem diferenciar maiúsculas), também ao reativar | `nome` |
+| `409` | desativar categoria com serviços ativos | `ativa` |
+| `409` | reativar serviço cuja categoria está inativa | `categoriaId` |
+
 ### Erros das rotas de autenticação (spec 0003)
 
 | Status | Quando | Corpo e cabeçalhos |
@@ -68,6 +97,20 @@ O prefixo global `v1` é aplicado a todas as rotas; a rota sem prefixo (`/saude`
 - **CORS:** apenas a origem da variável `WEB_ORIGEM` (métodos e cabeçalhos em §1.1, com credenciais desde a spec 0003); sem a variável, nenhum cabeçalho CORS é enviado.
 - **Erro por campo:** `erros: [{ campo, mensagem }]` nas respostas `400` e `409` (spec 0003).
 
+## 1.3 Convenção de listagem (spec 0006, ADR 0028 `proposto`)
+
+`?pagina=1&tamanho=20&busca=&estado=ativos&ordenar=nome`; resposta `{ itens, pagina, tamanho, total }`.
+
+| Parâmetro | Regra |
+| --- | --- |
+| `pagina`, `tamanho` | a partir de 1; `tamanho` padrão 20, máximo 100 |
+| `busca` | trecho do nome, até 120; ignora maiúsculas, não acentos; `%` e `_` literais; vazia é ignorada |
+| `estado` | `ativos` (padrão), `inativos`, `todos`; os dois últimos só para administrador |
+| `ordenar` | `campo` ou `-campo`; padrão `nome` (ordem pt-BR), desempate por id |
+| `categoriaId` | só em `/v1/servicos` |
+
+**Campos de `ordenar`:** serviços: `nome`, `precoCentavos`, `duracaoMinutos`, `atualizadoEm`; categorias: `nome`, `atualizadoEm`. Valor inválido ou parâmetro repetido é `400` com `erros` por campo; parâmetro desconhecido é ignorado. As listas de acessos e auditoria (spec 0005) só paginam.
+
 ## 2. Autenticação
 
 Autenticação própria: token de acesso curto (JWT, 15 min) e refresh com rotação (30 dias absolutos), com sessões em tabela (ADR 0006; detalhe nos ADRs 0021 a 0023). Cliente web: refresh em cookie e `Origin` mais `X-Corteo-Requisicao`; clientes não-web: `modo: "corpo"`. Papel e barbearia vêm do vínculo da conta (ADR 0005), implementado na spec 0005.
@@ -83,7 +126,7 @@ Autenticação própria: token de acesso curto (JWT, 15 min) e refresh com rota�
 
 > **Decidido (2026-12-22):** versionamento por prefixo `/v1`.
 > **Decidido (2026-12-22):** erro no formato `application/problem+json` (RFC 9457).
-> **Decidido em parte (2026-12-22):** paginação por página e tamanho (padrão 20, máximo 100). ⚠ A DEFINIR: filtros e ordenação — definidos na spec 0006 — dono: Bruno Lucildo
+> **Decidido em parte (2026-12-22):** paginação por página e tamanho (padrão 20, máximo 100). Filtros e ordenação definidos na spec 0006 (§1.3; nomes dos parâmetros são premissa não confirmada, ADR 0028).
 > **Decidido em parte (2026-12-22):** login e pedidos sensíveis: 5 falhas em 15 minutos por conta e origem, com bloqueio de 15 minutos (login e cadastro implementados na spec 0003; "conta e origem" = e-mail + IP, premissa do ADR 0022). ⚠ A DEFINIR: limites das demais rotas — dono: Bruno Lucildo
 
 ## 4. Idempotência e webhooks
@@ -116,4 +159,5 @@ Autenticação própria: token de acesso curto (JWT, 15 min) e refresh com rota�
 | Rotas de autenticação, erros 400/401/403/404/409/429/503, modo cookie e modo `corpo`, CORS com credenciais | premissa não confirmada (ADRs 0021 a 0023) | spec 0003 | web e mobile | Bruno Lucildo |
 | Schema `Problema` no OpenAPI para respostas de erro | A DEFINIR (dívida) | spec 0003 | cliente gerado | Bruno Lucildo |
 | Autenticidade do webhook e idempotência | A DEFINIR | contexto §5.4 | financeiro | Bruno Lucildo |
+| Rotas do catálogo, erros 400/404/409 e convenção de listagem | premissa não confirmada (ADRs 0027 e 0028) | spec 0006 | web, mobile e specs 0007 e 0009 | Bruno Lucildo |
 | SSE no React Native e em várias instâncias | A DEFINIR | R5A | mobile e escala | Bruno Lucildo |

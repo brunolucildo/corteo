@@ -29,7 +29,8 @@ import {
   SolicitacaoRedefinicaoRespostaDto,
   SolicitarRedefinicaoDto,
 } from './autenticacao.dto.js';
-import { objeto, origemDe, texto } from './requisicao.js';
+import { objeto, texto } from '../../../shared/corpo-requisicao.js';
+import { origemDe } from './requisicao.js';
 
 /** Respostas desta rota nunca são cacheadas e a página do link não vaza o fragmento por `Referer`. */
 function protegerResposta(res: Response): void {

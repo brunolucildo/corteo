@@ -50,7 +50,7 @@ Login: 5 falhas em 15 min por **e-mail + IP**, bloqueio de 15 min; cadastro: 5 r
 
 Guardas globais que negam por padrão (`GuardaAutenticacao` e depois `GuardaBarbearia`); contrato de marcações e respostas em `API.md` §2.1. O vínculo é conferido a cada requisição: desativar ou rebaixar vale na hora, sem encerrar sessões. O último administrador ativo não pode ser desativado nem rebaixado. A entrada por código tem resposta única para código inválido e limite por conta (5 tentativas sem vínculo criado em 15 min). Antes de haver barbearia, a leitura de vínculos usa uma política RLS só de `SELECT` por `conta_id` do token (`DATA.md` §8).
 
-**Matriz de permissões da Fase 1** (as linhas além das duas primeiras serão aplicadas nas specs 0006 a 0009; alterá-la exige confirmação):
+**Matriz de permissões da Fase 1** (serviços e categorias aplicados na spec 0006; as linhas seguintes virão nas specs 0007 a 0009; alterá-la exige confirmação):
 
 | Capacidade | Cliente | Barbeiro | Administrador |
 | --- | --- | --- | --- |
@@ -62,6 +62,8 @@ Guardas globais que negam por padrão (`GuardaAutenticacao` e depois `GuardaBarb
 | Clientes: consultar e alterar (0009) | não | não | sim |
 
 A web esconde o que o papel não permite, mas quem decide é a API.
+
+**Catálogo (spec 0006):** escrita só com `@Papeis('administrador')`; cliente e barbeiro veem apenas ativos (id inativo responde `404`, filtro `estado` responde `403`). Toda consulta filtra por `tenant_id` além da RLS; categoria de outra barbearia recebe a mesma resposta de inexistente, e a FK composta a barra no banco. Busca e ordenação são parametrizadas, com lista permitida de campos. Sem dado pessoal; alterações do catálogo não são auditadas.
 
 ## 3. Segredos
 

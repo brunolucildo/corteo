@@ -1,6 +1,6 @@
 # Plano — Cadastro de serviços e categorias
 
-- **Status:** pronto para implementar
+- **Status:** implementado (aguarda PR e revisão)
 - **Slug:** servicos-cadastro
 - **Spec:** `.specs/0006-servicos-cadastro.md`
 - **Data:** 2026-12-22
@@ -46,6 +46,8 @@ Administrador: cria, edita, ativa, desativa. Cliente e barbeiro (vínculo ativo)
 - Convenção de lista (em `API.md`): `?pagina=1&tamanho=20` (máx. 100), resposta `{ itens, pagina, tamanho, total }`, ordenação `?ordenar=campo` e `-campo` com campos permitidos por rota, padrão por nome. Nomes finais são premissa; as 0007 e 0009 reutilizam.
 
 ## Integrações
+> **Substituído** pela Reconciliação: não há contrato público nem eventos nesta spec; `modules/servicos/index.ts` exporta só `ServicosModule`.
+
 Nenhuma externa. Contrato público do módulo (consulta de serviço ativo por id e listagem de ativos) para a 0007 e a Fase 2, sem expor camadas internas.
 
 ## Decisões e premissas
@@ -55,6 +57,8 @@ Nenhuma externa. Contrato público do módulo (consulta de serviço ativo por id
 - ADR a escrever: dinheiro em centavos e convenção de lista (paginação/filtro/ordenação) — a spec §9 exige registro do dinheiro. Atualizar `API.md` §3 e `DATA.md` §5 (arredondamento segue A DEFINIR, Fase 3).
 
 ## Abordagem
+> **Substituído em parte** pela Reconciliação: a convenção de lista fica em `apps/api/src/shared/` (não em `compartilhado/`).
+
 1. Migrations de `categoria_servico` e `servico` com o recurso de RLS da 0002 e índices parciais.
 2. Domínio com TDD: validações de preço, duração, nome e estado; regra de categoria com serviços ativos.
 3. Repositórios (interface em `domain`, implementação Drizzle em `infrastructure`) executando via `ExecutorTransacional`.
@@ -99,15 +103,17 @@ P1 não administrador recebe 404 para serviço inativo por id. P2 serviço ativo
 ## Fatias de implementação
 | # | Fatia | Requisitos | Testes | Status |
 | - | ----- | ---------- | ------ | ------ |
-| 1 | Mover utilitários; migration 0009; criar categoria e serviço; listar ativos paginado e consultar por id | R1, R3, R6, R7, R9 | Unit.: nome, preço, duração, decimal, texto. App: 401/400/403/404. Integração: catálogo, vazamento, FK composta, sem DELETE nem UPDATE de tenant_id. E2E API: admin cria, cliente lista, cliente cria 403, A×B | pendente |
-| 2 | Editar; unicidade entre ativos | R1, R2, R3, R9 | Integração: duplicado com caixa/acento 409, nome de inativo liberado, A×B, criações simultâneas, `atualizadoEm`. E2E API | pendente |
-| 3 | Ativar/desativar; regras categoria–serviço | R3, R4 | Unit.; integração: recusas 409 e corridas. E2E API: inativo some para o cliente; DELETE 404 | pendente |
-| 4 | Busca, filtros, ordenação | R5 | Unit. listagem; integração: 30 serviços, `%`/`_`, ordem ICU, empate, 101 → 400, 403 | pendente |
-| 5 | Web: categorias e base compartilhada | R3, R8 | E2E web, inclusive regressão de Acessos | pendente |
-| 6 | Web: serviços | R1, R2, R5, R8 | Unit. dinheiro; E2E web | pendente |
-| 7 | ADRs, documentos, REVERSAO exercitada, revisão | R5, R7 | Suíte completa, verificar:contrato | pendente |
+| 1 | Mover utilitários; migration 0009; criar categoria e serviço; listar ativos paginado e consultar por id | R1, R3, R6, R7, R9 | Unit.: nome, preço, duração, decimal, texto. App: 401/400/403/404. Integração: catálogo, vazamento, FK composta, sem DELETE nem UPDATE de tenant_id. E2E API: admin cria, cliente lista, cliente cria 403, A×B | concluída (351 unit, 205 integração, 101 E2E) |
+| 2 | Editar; unicidade entre ativos | R1, R2, R3, R9 | Integração: duplicado com caixa/acento 409, nome de inativo liberado, A×B, criações simultâneas, `atualizadoEm`. E2E API | concluída (366 unit, 217 integração, 102 E2E) |
+| 3 | Ativar/desativar; regras categoria–serviço | R3, R4 | Unit.; integração: recusas 409 e corridas. E2E API: inativo some para o cliente; DELETE 404 | concluída (385 unit, 234 integração, 103 E2E) |
+| 4 | Busca, filtros, ordenação | R5 | Unit. listagem; integração: 30 serviços, `%`/`_`, ordem ICU, empate, 101 → 400, 403 | concluída (385 unit, 234 integração, 103 E2E) |
+| 5 | Web: categorias e base compartilhada | R3, R8 | E2E web, inclusive regressão de Acessos | concluída (385 + 24 unit, 234 integração, 116 E2E) |
+| 6 | Web: serviços | R1, R2, R5, R8 | Unit. dinheiro; E2E web | concluída (385 + 24 unit, 234 integração, 116 E2E) |
+| 7 | ADRs, documentos, REVERSAO exercitada, revisão | R5, R7 | Suíte completa, verificar:contrato | concluída (`format:check` verde; reversão da 0009 exercitada em contêiner descartável; 385 + 24 unit, 234 integração, 116 E2E) |
 
 ## Arquivos previstos
+> **Substituído** pela Reconciliação e pelo código: `apps/api/src/shared/listagem.ts` (não `compartilhado/paginacao/`); web em `apps/web/app/(area)/area/{servicos,categorias}/` e `apps/web/componentes/` (não `app/(admin)/`); testes ao lado do código (não `apps/api/test/servicos/`); E2E em `e2e/api/servicos.spec.ts` e `e2e/web/servicos.spec.ts`.
+
 - `apps/api/src/modules/servicos/{domain,application,infrastructure,presentation}/` — módulo de referência
 - `apps/api/src/compartilhado/paginacao/` — convenção de lista; `apps/api/drizzle/*` — migrations
 - `apps/web/app/(admin)/servicos/` e `.../categorias/`; `packages/cliente-api` regenerado
@@ -122,14 +128,14 @@ P1 não administrador recebe 404 para serviço inativo por id. P2 serviço ativo
 ## Riscos e rollback
 - Risco: decisão de dinheiro vale para todo o financeiro → ADR. Risco: estrutura vira referência → seguir §5.3 à risca e revisar com o Advisor.
 - Risco: conversão reais↔centavos na UI com ponto flutuante → função única de parse/format testada.
-- Reverter: migrations com `down`; módulo isolado, sem dependentes ainda (0007 vem depois).
+- Reverter: ~~migrations com `down`~~ (substituído: SQL manual em `apps/api/drizzle/REVERSAO.md`); módulo isolado, sem dependentes ainda (0007 vem depois).
 
 ## Critério de pronto
-- [ ] Critérios de aceite R1–R9 e os 5 da spec verificados com evidência.
-- [ ] Gates 1–3 de `QA.md` passando; teste de isolamento do módulo na suíte.
-- [ ] `API.md` (paginação, filtros, ordenação) e `DATA.md` atualizados.
-- [ ] ADR de dinheiro/convenção escrito (proposto; aceito pelo responsável).
-- [ ] Sem PII em logs; nenhuma exclusão física.
+- [x] Critérios de aceite R1–R9 e os 5 da spec verificados com evidência: testes de `modules/servicos/` (unit, app, integração) e E2E `e2e/api/servicos.spec.ts` e `e2e/web/servicos.spec.ts` (criar, editar, desativar, filtrar, 403 de cliente, isolamento A×B).
+- [x] Gates 1–3 de `QA.md` passando; teste de isolamento do módulo na suíte. Evidência na árvore final: lint, format, typecheck, build, 385+24 unit, 238 integração, 116 E2E; o gate 1 roda no commit.
+- [x] `API.md` (paginação, filtros, ordenação: §1.3) e `DATA.md` (§9) atualizados.
+- [x] ADRs 0027 (dinheiro) e 0028 (listagem) escritos como `proposto`; **aceite do responsável pendente**.
+- [x] Sem PII (catálogo não tem dado pessoal); nenhuma exclusão física (sem rota `DELETE` e sem privilégio `DELETE`, provado na integração).
 
 ## Perguntas abertas
 | Pergunta | Impacto | Bloqueante? | Quem decide |

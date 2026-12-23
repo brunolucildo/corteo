@@ -11,15 +11,24 @@ export function MenuLinks() {
     { href: '/area', rotulo: 'Minha conta' },
     { href: '/area/barbearias', rotulo: 'Barbearias' },
     ...(selecionada?.papel === 'administrador'
-      ? [{ href: '/area/acessos', rotulo: 'Acessos' }]
+      ? [
+          { href: '/area/servicos', rotulo: 'Serviços' },
+          { href: '/area/categorias', rotulo: 'Categorias' },
+          { href: '/area/acessos', rotulo: 'Acessos' },
+        ]
       : []),
     { href: '/area/sessoes', rotulo: 'Sessões' },
   ];
+  /** `page` na própria página; `true` numa página dentro da seção (ex.: edição). */
+  function situacao(href: string) {
+    if (caminho === href) return 'page';
+    return href !== '/area' && caminho.startsWith(`${href}/`) ? 'true' : undefined;
+  }
   return (
     <ul>
       {links.map((link) => (
         <li key={link.href}>
-          <Link href={link.href} aria-current={caminho === link.href ? 'page' : undefined}>
+          <Link href={link.href} aria-current={situacao(link.href)}>
             {link.rotulo}
           </Link>
         </li>

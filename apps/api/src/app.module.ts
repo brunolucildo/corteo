@@ -6,6 +6,7 @@ import { EventosModule } from './infrastructure/publicador-eventos-em-processo.j
 import { RelogioModule } from './infrastructure/relogio-sistema.js';
 import { TrabalhoSegundoPlanoModule } from './infrastructure/trabalho-segundo-plano-em-processo.js';
 import { IdentidadeAcessoModule } from './modules/identidade-acesso/index.js';
+import { ServicosModule } from './modules/servicos/index.js';
 import { BarbeariaModule } from './nucleo/barbearia/barbearia.module.js';
 import { SaudeModule } from './saude/saude.module.js';
 import { GuardaAutenticacao, GuardaBarbearia } from './shared/autenticacao/index.js';
@@ -19,6 +20,7 @@ import { GuardaAutenticacao, GuardaBarbearia } from './shared/autenticacao/index
     EventosModule,
     BarbeariaModule,
     IdentidadeAcessoModule,
+    ServicosModule,
     SaudeModule,
   ],
   // Guardas globais, nesta ordem, ambas negando por padrão: a de autenticação (só `@Publica()` abre) e

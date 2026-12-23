@@ -72,7 +72,8 @@ import {
   opcoesLimpezaCookie,
   VALOR_CABECALHO_CSRF,
 } from './cookie-refresh.js';
-import { cabecalho, objeto, origemDe, texto } from './requisicao.js';
+import { objeto, texto } from '../../../shared/corpo-requisicao.js';
+import { cabecalho, origemDe } from './requisicao.js';
 
 @ApiTags('autenticacao')
 @Controller('autenticacao')

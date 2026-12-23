@@ -88,3 +88,14 @@ REVOKE UPDATE (senha_hash) ON TABLE conta FROM corteo_app;
 DROP TABLE IF EXISTS auditoria;
 DROP TABLE IF EXISTS vinculo;
 ```
+
+## 0009_tabelas_categoria_servico
+
+Exercitada em 2026-12-23 num contêiner descartável: reverter, remover o registro e reaplicar.
+
+```sql
+-- Apaga TODO o catálogo de serviços e categorias. A política e os privilégios somem com as tabelas.
+-- Reverta antes o código que as usa. `servico` referencia `categoria_servico`: nesta ordem.
+DROP TABLE IF EXISTS servico;
+DROP TABLE IF EXISTS categoria_servico;
+```

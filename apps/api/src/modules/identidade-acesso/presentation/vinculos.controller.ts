@@ -31,7 +31,7 @@ import { RequisicaoInvalidaException } from '../../../shared/requisicao-invalida
 import { ConsultarVinculosAtivos } from '../application/consultar-vinculos-ativos.js';
 import { EntrarPorCodigo } from '../application/entrar-por-codigo.js';
 import { CodigoEntradaAusenteError, VinculoJaExisteError } from '../application/erros.js';
-import { objeto, texto } from './requisicao.js';
+import { objeto, texto } from '../../../shared/corpo-requisicao.js';
 import { EntrarPorCodigoDto, VinculoDto, VinculosDto } from './vinculos.dto.js';
 
 export const MENSAGEM_BARBEARIA_NAO_ENCONTRADA = 'Barbearia não encontrada.';

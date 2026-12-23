@@ -30,3 +30,5 @@ O modelo está em `.docs/RULES.md`, seção 5. Crie ADR quando a decisão mudar 
 | 0024 | E-mail transacional e redefinição de senha | proposto |
 | 0025 | Vínculos, cabeçalho `X-Barbearia`, leitura por conta e guardas | proposto |
 | 0026 | Auditoria das operações administrativas | proposto |
+| 0027 | Dinheiro em inteiro de centavos | proposto |
+| 0028 | Convenção de listagem: paginação, busca, filtros e ordenação | proposto |

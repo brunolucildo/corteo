@@ -15,6 +15,17 @@ export type Papel = Vinculo['papel'];
 export type Acesso = components['schemas']['AcessoDto'];
 export type PaginaAcessos = components['schemas']['AcessosDto'];
 export type MudancaAcesso = components['schemas']['AlterarAcessoDto'];
+export type CategoriaServico = components['schemas']['CategoriaDto'];
+export type PaginaCategorias = components['schemas']['CategoriasDto'];
+export type MudancaCategoria = components['schemas']['AlterarCategoriaDto'];
+export type Servico = components['schemas']['ServicoDto'];
+export type PaginaServicos = components['schemas']['ServicosDto'];
+export type DadosServico = components['schemas']['CriarServicoDto'];
+export type MudancaServico = components['schemas']['AlterarServicoDto'];
+export type ConsultaCategorias = NonNullable<
+  paths['/v1/categorias-servico']['get']['parameters']['query']
+>;
+export type ConsultaServicos = NonNullable<paths['/v1/servicos']['get']['parameters']['query']>;
 
 /** Resultado de consultar a saúde, já separado por estado (sem lançar exceção). */
 export type ResultadoSaude =
@@ -352,6 +363,100 @@ export function criarClienteApi(baseUrl: string) {
     ): Promise<Resultado<Acesso>> {
       return comAcesso((cabecalhos) =>
         cliente.PATCH('/v1/acessos/{id}', {
+          params: { header: { 'X-Barbearia': barbeariaId }, path: { id } },
+          body: mudanca,
+          headers: cabecalhos,
+        }),
+      );
+    },
+
+    listarCategorias(
+      barbeariaId: string,
+      consulta: ConsultaCategorias,
+    ): Promise<Resultado<PaginaCategorias>> {
+      return comAcesso((cabecalhos) =>
+        cliente.GET('/v1/categorias-servico', {
+          params: { header: { 'X-Barbearia': barbeariaId }, query: consulta },
+          headers: cabecalhos,
+        }),
+      );
+    },
+
+    consultarCategoria(barbeariaId: string, id: string): Promise<Resultado<CategoriaServico>> {
+      return comAcesso((cabecalhos) =>
+        cliente.GET('/v1/categorias-servico/{id}', {
+          params: { header: { 'X-Barbearia': barbeariaId }, path: { id } },
+          headers: cabecalhos,
+        }),
+      );
+    },
+
+    /** `conflito`: nome já usado entre as ativas. */
+    criarCategoria(barbeariaId: string, nome: string): Promise<Resultado<CategoriaServico>> {
+      return comAcesso((cabecalhos) =>
+        cliente.POST('/v1/categorias-servico', {
+          params: { header: { 'X-Barbearia': barbeariaId } },
+          body: { nome },
+          headers: cabecalhos,
+        }),
+      );
+    },
+
+    /** `conflito`: nome já usado ou há serviços ativos na categoria. */
+    alterarCategoria(
+      barbeariaId: string,
+      id: string,
+      mudanca: MudancaCategoria,
+    ): Promise<Resultado<CategoriaServico>> {
+      return comAcesso((cabecalhos) =>
+        cliente.PATCH('/v1/categorias-servico/{id}', {
+          params: { header: { 'X-Barbearia': barbeariaId }, path: { id } },
+          body: mudanca,
+          headers: cabecalhos,
+        }),
+      );
+    },
+
+    listarServicos(
+      barbeariaId: string,
+      consulta: ConsultaServicos,
+    ): Promise<Resultado<PaginaServicos>> {
+      return comAcesso((cabecalhos) =>
+        cliente.GET('/v1/servicos', {
+          params: { header: { 'X-Barbearia': barbeariaId }, query: consulta },
+          headers: cabecalhos,
+        }),
+      );
+    },
+
+    consultarServico(barbeariaId: string, id: string): Promise<Resultado<Servico>> {
+      return comAcesso((cabecalhos) =>
+        cliente.GET('/v1/servicos/{id}', {
+          params: { header: { 'X-Barbearia': barbeariaId }, path: { id } },
+          headers: cabecalhos,
+        }),
+      );
+    },
+
+    /** `conflito`: nome já usado entre os ativos. */
+    criarServico(barbeariaId: string, dados: DadosServico): Promise<Resultado<Servico>> {
+      return comAcesso((cabecalhos) =>
+        cliente.POST('/v1/servicos', {
+          params: { header: { 'X-Barbearia': barbeariaId } },
+          body: dados,
+          headers: cabecalhos,
+        }),
+      );
+    },
+
+    /** `conflito`: nome já usado ou categoria inativa ao reativar. */
+    alterarServico(
+      barbeariaId: string,
+      id: string,
+      mudanca: MudancaServico,
+    ): Promise<Resultado<Servico>> {
+      return comAcesso((cabecalhos) =>
+        cliente.PATCH('/v1/servicos/{id}', {
           params: { header: { 'X-Barbearia': barbeariaId }, path: { id } },
           body: mudanca,
           headers: cabecalhos,

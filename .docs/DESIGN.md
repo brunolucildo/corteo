@@ -73,6 +73,16 @@ Web (spec 0003, sem Tailwind nem shadcn por ora): telas de cadastro, entrar, ár
 - **Lista administrativa** (`/area/acessos`): item com nome, estado em selo, papel e data; papel em `select` com "Salvar papel" só quando muda; desativar pede confirmação na própria linha; erro na linha afetada; aviso de sucesso em região `aria-live`; foco acompanha a troca de botões; paginação por `?pagina=`.
 - **Estados:** carregando, vazio, erro com "Tentar novamente" e acesso restrito.
 
+**Catálogo (spec 0006, premissas não confirmadas):**
+
+- **Telas** `/area/servicos`, `/area/servicos/novo`, `/area/servicos/[id]` e `/area/categorias`; links no menu só para administrador, e "Acesso restrito" para os demais (`guarda-administrador.tsx`, também usada em Acessos). O item do menu fica marcado nas páginas internas da seção.
+- **Filtros** (busca, categoria, estado) e página vivem na URL; o padrão da tela é "Todos/Todas", para o administrador ver os desativados.
+- **Ativar e desativar** na própria linha; só desativar pede confirmação; o foco acompanha a troca de botões (`ativacao.tsx`).
+- **Categoria:** criação no topo da lista e renomeação na própria linha.
+- **Dinheiro:** campo em reais com vírgula, convertido para centavos sem ponto flutuante (`dinheiro.ts`, ADR 0027).
+- **Formulário de serviço:** envia só o que mudou; categorias ativas mais a atual (marcada "inativa" quando for o caso); confirma o descarte ao cancelar e usa `beforeunload`.
+- **Estados:** esqueleto de carregamento (animação só sem preferência por movimento reduzido), erro com "Tentar novamente", vazios distintos (sem cadastro, sem categoria, filtro sem resultado, página vazia).
+
 Mobile e demais telas: nada implementado.
 
 ## Decisões e premissas
@@ -87,4 +97,5 @@ Mobile e demais telas: nada implementado.
 | Ferramenta automatizada de acessibilidade | A DEFINIR | R6 | QA | Bruno Lucildo |
 | Padrões de formulário, mensagens neutras e estados das telas de autenticação (sem Tailwind/shadcn por ora) | premissa não confirmada | spec 0003 | UI | Bruno Lucildo |
 | Padrões de escolha de barbearia e de lista administrativa com confirmação na linha | premissa não confirmada | spec 0005 | UI | Bruno Lucildo |
+| Padrões de filtros na URL, ativação na linha, campo de dinheiro e aviso de descarte | premissa não confirmada | spec 0006 | UI | Bruno Lucildo |
 | Caixa de títulos e botões em pt-BR | A DEFINIR | skill `web-design-guidelines` | textos da UI | Bruno Lucildo |
