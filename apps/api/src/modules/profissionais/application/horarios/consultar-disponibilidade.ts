@@ -4,11 +4,11 @@ import type { ExecutorTransacional } from '../../../../shared/executor-transacio
 import { dataLocal } from '../../../../shared/fuso.js';
 import type { Relogio } from '../../../../shared/relogio.js';
 import { ehUuid } from '../../../../shared/uuid.js';
-import { calcularDisponibilidadeConfigurada } from '../../domain/horarios/disponibilidade.js';
 import { somarDias } from '../../domain/horarios/horario.js';
 import { lerPedidoDeDias } from '../../domain/horarios/pedido-de-dias.js';
 import { ProfissionalNaoEncontradoError } from '../erros.js';
 import type { RepositorioProfissional } from '../portas.js';
+import { lerJanelas } from './janelas.js';
 import type { ExcecoesNoPeriodo } from './portas-excecoes.js';
 import type { RepositorioJornada } from './portas.js';
 
@@ -54,15 +54,9 @@ export class ConsultarDisponibilidade {
       const fuso = await this.fusoDaBarbearia.executar(tx, barbeariaId);
       const de = data ?? dataLocal(this.relogio.agora(), fuso);
       const datas = Array.from({ length: dias }, (_, i) => somarDias(de, i));
-      const jornada = await this.jornadas.ler(tx, barbeariaId, id);
-      const excecoes = await this.excecoes.ler(tx, barbeariaId, id, de, somarDias(de, dias - 1));
-      const regras = { ...jornada, ...excecoes };
       return {
         fuso,
-        dias: datas.map((dia) => ({
-          data: dia,
-          janelas: calcularDisponibilidadeConfigurada(regras, dia, fuso),
-        })),
+        dias: await lerJanelas(tx, this.jornadas, this.excecoes, barbeariaId, id, datas, fuso),
       };
     });
   }

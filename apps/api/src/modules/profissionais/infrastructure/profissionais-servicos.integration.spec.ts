@@ -50,6 +50,10 @@ class ServicosComPausa extends ServicosDaBarbearia {
     super();
   }
 
+  travarParaAgendar(tx: Parameters<ServicosDaBarbearia['resumir']>[0], id: string, ids: string[]) {
+    return this.real.travarParaAgendar(tx, id, ids);
+  }
+
   override async resumir(
     tx: TransacaoBanco,
     barbeariaId: string,

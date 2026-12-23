@@ -2,7 +2,7 @@
 
 > **Público:** agentes de código e pessoas que vão atuar no projeto.
 > **Fonte de verdade:** este arquivo.
-> **Status:** alvo; cadastro com consentimento versionado (spec 0003, texto provisório), auditoria de acesso (spec 0005), profissionais (spec 0007), clientes (spec 0009) e app mobile (spec 0010) implementados
+> **Status:** alvo; cadastro com consentimento versionado (spec 0003, texto provisório), auditoria de acesso (spec 0005), profissionais (spec 0007), clientes (spec 0009), app mobile (spec 0010) e agendamentos (spec 0011, §3.5) implementados
 > **Última revisão aprovada por:** Bruno Lucildo em 2026-12-22
 
 > Este documento **não é parecer jurídico**. Onde o responsável não sabe a resposta, o item fica **A DEFINIR**, com quem deve responder.
@@ -91,6 +91,18 @@ Desativar não apaga dados nem tira o acesso da conta. Nenhum campo vai para log
 
 O token de acesso fica só em memória. No iOS, o Keychain pode sobreviver à desinstalação (não verificado).
 
+### 3.5 Agendamentos (spec 0011, implementado)
+
+| Dado | Onde | Quem lê |
+| --- | --- | --- |
+| Vínculo com o cliente (`cliente_id`), horário, serviços, preço e histórico | `agendamento` e tabelas filhas | administrador; o próprio cliente; o barbeiro do agendamento (do cliente, só o nome) |
+| Observações (texto livre, até 300) | `agendamento.observacoes` | administrador, o cliente e o **barbeiro** do agendamento, só no detalhe |
+| Motivo do cancelamento (texto livre, até 200) | `agendamento.motivo_cancelamento` | só o administrador |
+
+- Texto livre pode conter dado pessoal, inclusive sensível; não há filtro. Não vai para log, erro, evento nem auditoria.
+- O evento e a auditoria guardam só identificadores, horários e papel.
+- Não há exclusão, anonimização nem prazo de retenção: ⚠ A DEFINIR, condição para usar dados reais — dono: Bruno Lucildo.
+
 ## 4. Pontos que precisam de parecer ou de decisão do responsável
 
 > ⚠ A DEFINIR: base legal de cada tratamento (consentimento, execução de contrato, outra) — impacto: cadastro e cobrança — dono: Bruno Lucildo (validar com profissional jurídico)
@@ -115,3 +127,4 @@ O token de acesso fica só em memória. No iOS, o Keychain pode sobreviver à de
 | Recuperação de senha: e-mail só com o link, token só como hash, sem e-mail/token/corpo em log, limite por origem 10/h e texto do e-mail provisórios | premissa não confirmada (ADR 0024) | spec 0004 | recuperação | Bruno Lucildo |
 | Dados da conta, aceite versionado provisório e minimização da sessão (sem IP nem origem) | premissa não confirmada (ADRs 0021 e 0022) | spec 0003 | cadastro | Bruno Lucildo |
 | Base legal, retenção, termos, direitos do titular, incidentes, controlador e operador | A DEFINIR | R5C | LGPD | Bruno Lucildo |
+| Agendamentos: texto livre (observações visíveis ao barbeiro; motivo só ao administrador), sem retenção definida | premissa não confirmada (ADR 0033) | spec 0011 | LGPD | Bruno Lucildo |

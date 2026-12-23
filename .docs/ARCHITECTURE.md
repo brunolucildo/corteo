@@ -2,7 +2,7 @@
 
 > **Público:** agentes de código e pessoas que vão atuar no projeto.
 > **Fonte de verdade:** este arquivo.
-> **Status:** alvo, com o esqueleto (spec 0001) e o núcleo de barbearia e isolamento por tenant (spec 0002) implementados, além dos módulos `identidade-acesso` (specs 0003 a 0005), `servicos` (spec 0006), `profissionais` (spec 0007) e `clientes` (spec 0009); os outros cinco não existem
+> **Status:** alvo, com o esqueleto (spec 0001) e o núcleo de barbearia e isolamento por tenant (spec 0002) implementados, além dos módulos `identidade-acesso` (specs 0003 a 0005), `servicos` (spec 0006), `profissionais` (spec 0007), `clientes` (spec 0009) e `agendamentos` (núcleo, spec 0011); os outros quatro não existem
 > **Última revisão aprovada por:** Bruno Lucildo em 2026-12-22
 
 ## 1. Visão
@@ -11,7 +11,7 @@ Plataforma SaaS multi-tenant para barbearias, composta por **web administrativa*
 
 ## 2. Escopo deste documento
 
-Tudo aqui é **alvo**, exceto o que a seção 4 marca como implementado. Hoje, em `apps/api/src/modules/`, existem só `identidade-acesso`, `servicos`, `profissionais` e `clientes`; do mobile, só o esqueleto de acesso (`apps/mobile`, spec 0010, ADR 0032).
+Tudo aqui é **alvo**, exceto o que a seção 4 marca como implementado. Hoje, em `apps/api/src/modules/`, existem só `identidade-acesso`, `servicos`, `profissionais`, `clientes` e `agendamentos`; do mobile, só o esqueleto de acesso (`apps/mobile`, spec 0010, ADR 0032).
 
 ## 3. Stack
 
@@ -47,7 +47,7 @@ apps/
 packages/     código compartilhado (contratos, cliente gerado etc.)
 ```
 
-**Estado atual (spec 0001):** existem `apps/api`, `apps/web`, `apps/mobile` (spec 0010: `app/` com as rotas e `src/` com `api`, `sessao`, `telas`, `componentes` e `tema`) e `packages/cliente-api` (cliente tipado gerado do OpenAPI; arquivos gerados não versionados), além de `e2e/`, `scripts/`, `docker-compose.yml` e `.github/`. **Faltam:** cinco dos nove módulos em `apps/api/src/modules/` (existem `identidade-acesso`, spec 0003, `servicos`, spec 0006, `profissionais`, spec 0007, e `clientes`, spec 0009) e qualquer outro pacote em `packages/`. Na API, `src/saude/` (rota de saúde), `src/shared/` e `src/infrastructure/` ficam fora dos módulos. A spec 0002 acrescentou `src/nucleo/` (núcleo da plataforma: hoje só `barbearia/`, com `domain`, `application` e `infrastructure`, fora dos nove módulos e da RLS), `src/cli/` (CLI que usa o papel administrativo) e, em `apps/api/`, `scripts/` (`db-papeis.ts`) e `test/` (helpers dos testes de integração). Detalhes: `DEVELOPMENT.md` §0.1 e ADR 0018.
+**Estado atual (spec 0001):** existem `apps/api`, `apps/web`, `apps/mobile` (spec 0010: `app/` com as rotas e `src/` com `api`, `sessao`, `telas`, `componentes` e `tema`) e `packages/cliente-api` (cliente tipado gerado do OpenAPI; arquivos gerados não versionados), além de `e2e/`, `scripts/`, `docker-compose.yml` e `.github/`. **Faltam:** quatro dos nove módulos em `apps/api/src/modules/` (existem `identidade-acesso`, spec 0003, `servicos`, spec 0006, `profissionais`, spec 0007, e `clientes`, spec 0009) e qualquer outro pacote em `packages/`. Na API, `src/saude/` (rota de saúde), `src/shared/` e `src/infrastructure/` ficam fora dos módulos. A spec 0002 acrescentou `src/nucleo/` (núcleo da plataforma: hoje só `barbearia/`, com `domain`, `application` e `infrastructure`, fora dos nove módulos e da RLS), `src/cli/` (CLI que usa o papel administrativo) e, em `apps/api/`, `scripts/` (`db-papeis.ts`) e `test/` (helpers dos testes de integração). Detalhes: `DEVELOPMENT.md` §0.1 e ADR 0018.
 
 > ⚠ A DEFINIR: nomes e conteúdo de pacotes futuros em `packages/` além de `cliente-api` — impacto: fronteiras entre apps — dono: Bruno Lucildo
 
@@ -163,6 +163,13 @@ Aprovada como **gate-alvo**. Ferramenta escolhida na spec 0001: **dependency-cru
 - **Reconciliação:** migration `0013` e CLI `cliente:reconciliar` (`infrastructure/reconciliacao-clientes-admin.ts`, papel administrativo).
 - **Tabela** `cliente` (`DATA.md` §12).
 
+### 6.8 Módulo `agendamentos` (spec 0011, ADR 0033 `proposto`)
+
+- Camadas completas; sem contrato público ainda. Domínio puro para leitura do pedido, cálculo do fim e matriz de cancelamento.
+- Consome, sempre na transação de quem cria, `ServicosDaBarbearia.travarParaAgendar`, `ProfissionaisDaBarbearia` (trava, serviços executados, disponibilidade, nomes) e `ClientesDaBarbearia` (trava, nome). Sem JOIN entre módulos.
+- A sobreposição é decidida pela restrição do banco; a ordem das travas é agendamento, profissionais, serviços, cliente.
+- Grava `evento_dominio` (`src/infrastructure/registro-eventos.ts`) na transação e publica `AgendamentoCriado` e `AgendamentoCancelado` em processo após o commit. O job que consome a tabela é da spec 0020.
+
 ## 7. Fronteiras e contratos
 
 - API REST; OpenAPI gerado do NestJS; cliente tipado gerado para web e mobile (ADR 0011). Detalhes em `API.md`.
@@ -214,8 +221,9 @@ Mercado Pago (gateway), Resend (e-mail), Supabase Storage (arquivos), Expo Notif
 | 0030 | Horários recorrentes em minutos locais e disponibilidade configurada | proposto |
 | 0031 | Clientes: ligação com a conta, consumidor do evento, reconciliação e máscara | proposto |
 | 0032 | App mobile: navegação, armazenamento, testes e cliente em modo corpo | proposto |
+| 0033 | Agendamentos: restrição de exclusão, ordem das travas, idempotência, tabela de eventos e 400 x 422 | proposto |
 
-Os ADRs 0001 a 0015 foram aceitos no G4 do bloco 1 (2026-12-22). Os ADRs 0016 a 0032 estão `propostos`: só viram `aceito` com a decisão explícita do responsável.
+Os ADRs 0001 a 0015 foram aceitos no G4 do bloco 1 (2026-12-22). Os ADRs 0016 a 0033 estão `propostos`: só viram `aceito` com a decisão explícita do responsável.
 
 ## 11. Dívidas e lacunas conhecidas
 
@@ -253,6 +261,7 @@ Os ADRs 0001 a 0015 foram aceitos no G4 do bloco 1 (2026-12-22). Os ADRs 0016 a 
 | Módulo `servicos` sem eventos (contrato público desde a spec 0007), portas de alteração separadas e convenção em `shared/listagem.ts` | premissa não confirmada (ADRs 0027 e 0028) | spec 0006 | estrutura das próximas specs | Bruno Lucildo |
 | Módulo `profissionais` e contratos entre módulos que recebem a transação | premissa não confirmada (ADR 0029) | spec 0007 | estrutura das próximas specs | Bruno Lucildo |
 | Módulo `clientes` consumindo o evento de vínculo, contrato `ConsultarNomeDaConta` e reconciliação por CLI | premissa não confirmada (ADR 0031) | spec 0009 | estrutura e LGPD | Bruno Lucildo |
+| Módulo `agendamentos` sobre os contratos dos outros módulos, com tabela de eventos | premissa não confirmada (ADR 0033) | spec 0011 | specs 0012 a 0020 | Bruno Lucildo |
 | Garantia de entrega dos eventos: tabela transacional + job; SSE em memória | decidido | quiz da Fase 2, 2026-12-22 | comissão e notificações | — |
 | Ferramenta de verificação de dependências: dependency-cruiser | premissa não confirmada (ADR 0016) | spec 0001 | QA | Bruno Lucildo |
 | Pacote `@corteo/cliente-api` e organização do monorepo | premissa não confirmada (ADR 0018) | spec 0001 | monorepo | Bruno Lucildo |

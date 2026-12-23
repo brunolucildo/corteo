@@ -2,7 +2,7 @@
 
 > **Público:** agentes de código e pessoas que vão atuar no projeto.
 > **Fonte de verdade:** este arquivo.
-> **Status:** alvo; autenticação implementada na spec 0003 (login, sessões, limite de tentativas), recuperação de senha na spec 0004 (ADR 0024), vínculos, permissões por papel e auditoria de acesso na spec 0005 (ADRs 0025 e 0026) e profissionais com conta associada na spec 0007 (ADR 0029); cadastro de clientes na spec 0009 (ADR 0031); app mobile com token no cofre do aparelho na spec 0010 (ADR 0032)
+> **Status:** alvo; autenticação implementada na spec 0003 (login, sessões, limite de tentativas), recuperação de senha na spec 0004 (ADR 0024), vínculos, permissões por papel e auditoria de acesso na spec 0005 (ADRs 0025 e 0026) e profissionais com conta associada na spec 0007 (ADR 0029); cadastro de clientes na spec 0009 (ADR 0031); app mobile com token no cofre do aparelho na spec 0010 (ADR 0032); agendamentos na spec 0011 (ADR 0033)
 > **Última revisão aprovada por:** Bruno Lucildo em 2026-12-22
 
 ## 1. Ameaças identificadas a partir dos requisitos
@@ -52,7 +52,7 @@ Login: 5 falhas em 15 min por **e-mail + IP**, bloqueio de 15 min; cadastro: 5 r
 
 Guardas globais que negam por padrão (`GuardaAutenticacao` e depois `GuardaBarbearia`); contrato de marcações e respostas em `API.md` §2.1. O vínculo é conferido a cada requisição: desativar ou rebaixar vale na hora, sem encerrar sessões. O último administrador ativo não pode ser desativado nem rebaixado. A entrada por código tem resposta única para código inválido e limite por conta (5 tentativas sem vínculo criado em 15 min). Antes de haver barbearia, a leitura de vínculos usa uma política RLS só de `SELECT` por `conta_id` do token (`DATA.md` §8).
 
-**Matriz de permissões da Fase 1** (serviços e categorias aplicados na spec 0006, profissionais na 0007, horários na 0008 e clientes na 0009; alterá-la exige confirmação):
+**Matriz de permissões** (Fase 1 e núcleo da Fase 2; serviços e categorias aplicados na spec 0006, profissionais na 0007, horários na 0008 e clientes na 0009; alterá-la exige confirmação):
 
 | Capacidade | Cliente | Barbeiro | Administrador |
 | --- | --- | --- | --- |
@@ -62,6 +62,10 @@ Guardas globais que negam por padrão (`GuardaAutenticacao` e depois `GuardaBarb
 | Profissionais: consultar ativos / alterar (0007) | sim / não | sim / não | sim / sim |
 | Horários: consultar / configurar (0008) | sim / não | sim / não | sim / sim |
 | Clientes: consultar e alterar (0009) | não | não | sim |
+| Agendamentos: criar (0011, Fase 2) | sim, só para si | não | sim |
+| Agendamentos: consultar (0011) | os seus | os do seu profissional | todos |
+| Agendamentos: cancelar (0011) | o seu, até 2 h antes | não | antes do início |
+| Agendamentos: observações / motivo e ator do histórico (0011) | sim / não | sim / não | sim / sim |
 
 A web esconde o que o papel não permite, mas quem decide é a API.
 
@@ -72,6 +76,8 @@ A web esconde o que o papel não permite, mas quem decide é a API.
 **Horários (spec 0008, ADR 0030 `proposto`):** regras (ler e gravar) só com `@Papeis('administrador')`; a disponibilidade é dos três papéis e devolve apenas janelas. Regra é buscada por barbearia **e** profissional, com `404` único, o que impede alterar regra alheia trocando o id; FK composta barra no banco a referência a profissional de outra barbearia. Entradas limitadas (10 trechos por lista, 7 dias por consulta, motivo de 200). O `motivo` não vai para log, erro, auditoria nem disponibilidade. O ator não é reconfirmado dentro da transação (diferente da associação de conta) e horários não são auditados (premissas).
 
 **Clientes (spec 0009, ADR 0031 `proposto`):** dado pessoal; as quatro rotas só com `@Papeis('administrador')`, com filtro por `tenant_id` além da RLS. CPF mascarado na lista e nas respostas de escrita; completo só no detalhe. `contaId` não sai nem entra. Entrar por código não se liga a cadastro manual com o mesmo e-mail (não verificado). O `409` de CPF não identifica o outro cliente. O erro do driver traz o CPF: o repositório o troca por erro de domínio, e logs registram só o tipo. Na web, o termo buscado e o CPF não vão para a URL nem para o `localStorage`. O ator não é reconfirmado na transação e a leitura do CPF não é auditada (premissas).
+
+**Agendamentos (spec 0011, ADR 0033 `proposto`):** o escopo do papel é somado a toda consulta, além da RLS; consulta fora do escopo é `404`, cancelamento alheio na mesma barbearia é `403`. Do cliente, barbeiro e cliente recebem só o nome. Observações são texto livre e podem conter dado pessoal; também o barbeiro do agendamento as lê. Observações e motivo não vão para log, erro, evento nem auditoria: o erro do banco que os traz é trocado por erro de domínio sem `cause`. O `409` não revela o outro agendamento. O ator não é reconfirmado na transação (premissa).
 
 ### 2.4 App mobile (spec 0010, ADR 0032 `proposto`)
 
@@ -112,11 +118,13 @@ Registro de operações administrativas relevantes (contexto §7), nos grupos ap
 - acesso: ativar e desativar contas, mudar permissões;
 - planos: alterar, suspender, cancelar assinatura.
 
-**Implementado (spec 0005, ADR 0026 `proposto`):** grupo `acesso` (vínculo criado, papel alterado, ativado, desativado). Registro por barbearia com ator (`conta` ou `cli`), ação, alvo, data e, quando cabe, papel anterior e novo; **sem dado pessoal**. Gravado na mesma transação da mudança; a aplicação só insere e lê. Consulta só pelo administrador da barbearia (`GET /v1/acessos/auditoria`). Os outros três grupos chegam nas Fases 2 e 3.
+**Implementado (spec 0005, ADR 0026 `proposto`):** grupo `acesso` (vínculo criado, papel alterado, ativado, desativado). Registro por barbearia com ator (`conta` ou `cli`), ação, alvo, data e, quando cabe, papel anterior e novo; **sem dado pessoal**. Gravado na mesma transação da mudança; a aplicação só insere e lê. Consulta só pelo administrador da barbearia (`GET /v1/acessos/auditoria`). O grupo `agendamentos` começou na spec 0011; os outros dois chegam depois.
 
 **Implementado (spec 0007):** grupo `profissionais` (ativado, desativado, conta associada, conta removida), com `contaId` em `detalhes` nas duas últimas; associar e remover também geram os registros de vínculo do grupo `acesso`. Criar, renomear e trocar serviços não são auditados. Não há rota de consulta do grupo `profissionais`. Esse grupo não está entre os quatro aprovados acima (premissa não confirmada).
 
 **Implementado (spec 0009):** grupo `clientes` (criado, alterado, ativado, desativado), alvo `cliente`; `detalhes.campos` traz só os **nomes** dos campos alterados. O cadastro automático tem como ator a conta que causou o vínculo; a migration e a CLI, `cli`. Sem rota de consulta. Grupo fora dos quatro aprovados acima (premissa não confirmada).
+
+**Implementado (spec 0011):** grupo `agendamentos` (criado, cancelado), só quando o ator é administrador, alvo `agendamento`, sem `detalhes`. Gravado na transação do fato. Sem rota de consulta. Editar e reagendar chegam na spec 0014.
 
 > ⚠ A DEFINIR: retenção da auditoria e campos adicionais (os atuais são premissa) — impacto: LGPD — dono: Bruno Lucildo
 
@@ -148,6 +156,7 @@ Registro de operações administrativas relevantes (contexto §7), nos grupos ap
 | Conta por e-mail (limite por conta do ator), acesso encerrado ao remover a conta e auditoria do grupo `profissionais` | premissa não confirmada (ADR 0029) | spec 0007 | autorização e LGPD | Bruno Lucildo |
 | Horários só do administrador, disponibilidade para os três papéis, motivo restrito, sem auditoria | premissa não confirmada (ADR 0030) | spec 0008 | autorização e LGPD | Bruno Lucildo |
 | Clientes só do administrador, CPF mascarado, auditoria do grupo `clientes` sem valores | premissa não confirmada (ADR 0031) | spec 0009 | autorização e LGPD | Bruno Lucildo |
+| Matriz e projeção de agendamentos, observações visíveis ao barbeiro, auditoria do grupo `agendamentos` | premissa não confirmada (ADR 0033) | spec 0011 | autorização e LGPD | Bruno Lucildo |
 | Atualização de dependências e incidentes | A DEFINIR | — | CI e LGPD | Bruno Lucildo |
 | Argon2id m=19456 KiB, t=2, p=1 | decidido (confirmado pelo responsável) | spec 0003, 2026-12-22 | senhas | — |
 | Argon2id por `node:crypto` (maturidade da API no Node 24; `@node-rs/argon2` como alternativa), JWT HS256 com `jose`, `sessao` e `sessao_refresh`, tabelas globais com grants por coluna | premissa não confirmada (ADR 0021) | spec 0003 | autenticação | Bruno Lucildo |

@@ -2,7 +2,7 @@
 
 > **Público:** agentes de código e pessoas que vão atuar no projeto.
 > **Fonte de verdade:** este arquivo (alvo); depois, o schema em `apps/api`.
-> **Status:** alvo; núcleo de barbearia e isolamento por tenant (spec 0002), tabelas de identidade (specs 0003 e 0004), vínculo e auditoria (spec 0005), categorias e serviços (spec 0006) e profissionais (spec 0007) implementados; clientes (spec 0009, §12)
+> **Status:** alvo; núcleo de barbearia e isolamento por tenant (spec 0002), tabelas de identidade (specs 0003 e 0004), vínculo e auditoria (spec 0005), categorias e serviços (spec 0006), profissionais (spec 0007), clientes (spec 0009, §12) e agendamentos (spec 0011, §13) implementados
 > **Última revisão aprovada por:** Bruno Lucildo em 2026-12-22
 
 ## 1. Princípios aprovados
@@ -180,7 +180,7 @@ Premissas não confirmadas até a aceitação do ADR 0030. Migration `0011`; rev
 
 Não há restrição de exclusão: sobreposição, contenção e tetos valem no domínio, com o profissional travado. Exceção removida é apagada; nada expira e a jornada não é versionada. `motivo` é texto livre e pode conter dado pessoal (`COMPLIANCE.md` §3.2).
 
-**Concorrência:** toda escrita trava o profissional (`FOR NO KEY UPDATE`) antes de ler e validar. A spec 0011 deve usar a mesma trava ao criar agendamentos (ADR 0030).
+**Concorrência:** toda escrita trava o profissional (`FOR NO KEY UPDATE`) antes de ler e validar. A spec 0011 usa a mesma trava ao criar agendamentos (ADR 0030; §13).
 
 ## 12. Clientes (spec 0009, implementado)
 
@@ -197,6 +197,23 @@ Premissas não confirmadas até a aceitação do ADR 0031. Migrations `0012` (ta
 **Reconciliação:** a `0013` cria o cadastro (ativo, só com o nome saneado da conta) de cada vínculo de papel cliente, ativo ou inativo, e audita com `ator_tipo` `cli`. A CLI `cliente:reconciliar` repete a mesma regra; nenhuma das duas duplica.
 
 **Concorrência:** a edição trava o cliente (`FOR NO KEY UPDATE`) e grava só a diferença; CPF e conta são garantidos pelos índices parciais.
+
+## 13. Agendamentos (spec 0011, implementado)
+
+Premissas não confirmadas até a aceitação do ADR 0033. Migrations `0014` e `0015`; reversão em `apps/api/drizzle/REVERSAO.md`. Todas as tabelas têm `tenant_id`, RLS e FKs compostas `(tenant_id, …)`.
+
+| Tabela | Conteúdo | Papel da aplicação |
+| --- | --- | --- |
+| `agendamento` | `cliente_id`, `profissional_id`, `inicio`, `fim` (`timestamptz`), `status`, `origem` (`administrador` ou `cliente`), `observacoes`, `motivo_cancelamento`, `criado_por_conta_id`, `chave_idempotencia`, `resumo_pedido`, `criado_em`, `atualizado_em` | `SELECT`, `INSERT`, `UPDATE` só de `status`, `motivo_cancelamento` e `atualizado_em` |
+| `agendamento_item` | serviço, posição e a cópia do momento: nome, preço em centavos, duração e tempo adicional | `SELECT`, `INSERT` |
+| `agendamento_historico_status` | situação anterior e nova, conta e papel do ator, instante | `SELECT`, `INSERT` |
+| `evento_dominio` | `tipo`, `agregado_id`, `dados` (`jsonb`), `ocorrido_em` | `SELECT`, `INSERT` |
+
+- **Sem sobreposição:** `agendamento_sem_sobreposicao` (`EXCLUDE USING gist` por barbearia, profissional e `tstzrange(inicio, fim, '[)')`), exceto `cancelado`. O Drizzle não a representa: um teste confere `pg_constraint`.
+- **`CHECK`:** `inicio < fim`, seis situações, origem, observações até 300, motivo até 200 e só com `cancelado`, chave e resumo juntos, valores não negativos.
+- **Idempotência:** único parcial `(tenant_id, criado_por_conta_id, chave_idempotencia)`; a chave fica enquanto o agendamento existir.
+- **Concorrência:** travas na ordem agendamento, profissionais (por id), serviços e cliente (ADR 0033).
+- **Evento:** `dados` tem só `agendamentoId`, `clienteId`, `profissionalId`, `inicio`, `fim`, `atorContaId` e `atorPapel`. O controle de consumo chega na spec 0020.
 
 ## Decisões e premissas
 
@@ -226,3 +243,4 @@ Premissas não confirmadas até a aceitação do ADR 0031. Migrations `0012` (ta
 | Tabela `barbearia` fora da RLS, código de 8 caracteres sem ambíguos, só `SELECT` para a aplicação | premissa não confirmada (ADR 0020) | spec 0002 | núcleo | Bruno Lucildo |
 | Configuração `app.tenant_id`, papéis `corteo_app` e `corteo_admin`, função `habilitar_isolamento_por_barbearia` | premissa não confirmada (ADR 0020) | spec 0002 | RLS e migrations | Bruno Lucildo |
 | Hospedagem permite papel com `BYPASSRLS` | A DEFINIR (pendência não bloqueante do ADR 0020) | spec 0002 | operação | Bruno Lucildo |
+| Agendamento com restrição de exclusão, itens copiados, histórico, idempotência e `evento_dominio` | premissa não confirmada (ADR 0033) | spec 0011 | specs 0012 a 0020 | Bruno Lucildo |

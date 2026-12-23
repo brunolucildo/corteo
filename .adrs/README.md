@@ -36,3 +36,4 @@ O modelo está em `.docs/RULES.md`, seção 5. Crie ADR quando a decisão mudar 
 | 0030 | Horários recorrentes em minutos locais e disponibilidade configurada | proposto |
 | 0031 | Clientes: ligação com a conta, consumidor do evento, reconciliação e máscara | proposto |
 | 0032 | App mobile: navegação, armazenamento, testes e cliente em modo corpo | proposto |
+| 0033 | Agendamentos: restrição de exclusão, ordem das travas, idempotência, tabela de eventos e 400 x 422 | proposto |

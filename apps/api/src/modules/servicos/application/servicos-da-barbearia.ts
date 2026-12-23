@@ -6,6 +6,15 @@ export interface ServicoResumido {
   ativo: boolean;
 }
 
+/** O que o agendamento congela de cada serviço (spec 0011). */
+export interface ServicoParaAgendar {
+  id: string;
+  nome: string;
+  precoCentavos: number;
+  duracaoMinutos: number;
+  tempoAdicionalMinutos: number;
+}
+
 /**
  * Contrato público do módulo (ADR 0003): outros módulos consultam serviços por aqui, sempre na
  * transação (`comBarbearia`) que eles mesmos abriram.
@@ -16,6 +25,14 @@ export abstract class ServicosDaBarbearia {
    * nenhum deles é desativado antes do fim da transação.
    */
   abstract travarAtivos(tx: TransacaoBanco, barbeariaId: string, ids: string[]): Promise<string[]>;
+  /**
+   * Como `travarAtivos` (mesma trava e ordem), com o que o agendamento precisa copiar de cada serviço.
+   */
+  abstract travarParaAgendar(
+    tx: TransacaoBanco,
+    barbeariaId: string,
+    ids: string[],
+  ): Promise<ServicoParaAgendar[]>;
   /** Os serviços da barbearia dentre `ids`, ativos ou não, em ordem de nome. */
   abstract resumir(
     tx: TransacaoBanco,

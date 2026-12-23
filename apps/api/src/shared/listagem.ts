@@ -31,6 +31,23 @@ function lerBusca(valor: unknown): string | undefined | null {
   return busca === '' ? undefined : busca;
 }
 
+/** Lê `?ordenar` (`-campo` inverte); o primeiro de `campos` é o padrão, ascendente. */
+export function lerOrdenacao<C extends string>(
+  consulta: Record<string, unknown>,
+  campos: readonly [C, ...C[]],
+): Ordenacao<C> {
+  const ordenar = consulta['ordenar'] ?? campos[0];
+  const texto = typeof ordenar === 'string' ? ordenar : '';
+  const direcao = texto.startsWith('-') ? 'desc' : 'asc';
+  const campo = campos.find((c) => c === (direcao === 'desc' ? texto.slice(1) : texto));
+  if (campo === undefined) {
+    throw new RequisicaoInvalidaException([
+      { campo: 'ordenar', mensagem: `Ordene por um de: ${campos.join(', ')}.` },
+    ]);
+  }
+  return { campo, direcao };
+}
+
 /**
  * Lê `?pagina&tamanho&busca&estado&ordenar`. `campos` são os aceitos em `ordenar` (`-campo` inverte);
  * o primeiro é o padrão, ascendente. Valor inválido ou repetido é 400 com erro por campo.
@@ -62,22 +79,22 @@ export function lerListagem<C extends string>(
     erros.push({ campo: 'estado', mensagem: `Estado deve ser um de: ${ESTADOS.join(', ')}.` });
   }
 
-  const ordenar = consulta['ordenar'] ?? campos[0];
-  const texto = typeof ordenar === 'string' ? ordenar : '';
-  const direcao = texto.startsWith('-') ? 'desc' : 'asc';
-  const campo = campos.find((c) => c === (direcao === 'desc' ? texto.slice(1) : texto));
-  if (campo === undefined) {
-    erros.push({ campo: 'ordenar', mensagem: `Ordene por um de: ${campos.join(', ')}.` });
+  let ordenacao: Ordenacao<C> | undefined;
+  try {
+    ordenacao = lerOrdenacao(consulta, campos);
+  } catch (erro) {
+    if (!(erro instanceof RequisicaoInvalidaException)) throw erro;
+    erros.push(...erro.erros);
   }
 
-  if (!paginacao || busca === null || !estado || !campo) {
+  if (!paginacao || busca === null || !estado || !ordenacao) {
     throw new RequisicaoInvalidaException(erros);
   }
   return {
     ...paginacao,
     ...(busca === undefined ? {} : { busca }),
     estado,
-    ordenacao: { campo, direcao },
+    ordenacao,
   };
 }
 

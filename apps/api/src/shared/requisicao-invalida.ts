@@ -1,4 +1,9 @@
-import { BadRequestException, ConflictException, type HttpException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  UnprocessableEntityException,
+  type HttpException,
+} from '@nestjs/common';
 
 export interface ErroCampo {
   campo: string;
@@ -22,10 +27,21 @@ export class ConflitoDeCampoException extends ConflictException {
   }
 }
 
+/** 422: a requisição é bem formada, mas viola uma regra de negócio (spec 0011). */
+export class RegraVioladaException extends UnprocessableEntityException {
+  constructor(
+    mensagem: string,
+    readonly erros: readonly ErroCampo[] = [],
+  ) {
+    super(mensagem);
+  }
+}
+
 export function errosPorCampo(excecao: HttpException): ErroCampo[] | undefined {
   if (
     excecao instanceof RequisicaoInvalidaException ||
-    excecao instanceof ConflitoDeCampoException
+    excecao instanceof ConflitoDeCampoException ||
+    (excecao instanceof RegraVioladaException && excecao.erros.length > 0)
   ) {
     return excecao.erros.map(({ campo, mensagem }) => ({ campo, mensagem }));
   }
