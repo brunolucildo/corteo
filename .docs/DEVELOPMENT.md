@@ -40,6 +40,8 @@ Desenvolvimento pelo Expo Go; não é preciso compilar o app. Para o emulador An
 
 **Endereço da API:** `apps/mobile/.env` (modelo em `apps/mobile/.env.example`; o Expo não lê o `.env` da raiz). Sem `EXPO_PUBLIC_API_URL`, em desenvolvimento vale `http://10.0.2.2:3000` no Android e `http://localhost:3000` no iOS. Se o emulador não alcançar a API: `adb reverse tcp:3000 tcp:3000` e `EXPO_PUBLIC_API_URL=http://localhost:3000`. Tudo que começa com `EXPO_PUBLIC_` é público.
 
+**Android 17 (API 37) com Expo Go:** se o app mostrar "Sem conexão com o servidor" com a API no ar, conceda a permissão de rede local: `adb shell pm grant host.exp.exponent android.permission.ACCESS_LOCAL_NETWORK`.
+
 ## 0.1 Estrutura real do monorepo
 
 ```

@@ -1,6 +1,6 @@
 # Plano — Esqueleto do app mobile com login
 
-- **Status:** implementação feita; **NÃO concluído** (checklist manual em Android pendente; iOS não verificado)
+- **Status:** implementado (aguarda PR e revisão); checklist em Android executado em 2026-12-23; iOS não verificado; TalkBack sem áudio
 - **Slug:** app-esqueleto-login
 - **Spec:** `.specs/0010-app-esqueleto-login.md`
 - **Data:** 2026-12-22
@@ -217,11 +217,11 @@ API própria via cliente gerado (`packages/`), timeout curto com retry só em le
 
 ## Critério de pronto
 - [ ] Critérios de aceite R1–R10 e os 6 critérios da §6 da spec verificados.
-- [ ] Suíte de componente passando; gates de `QA.md` §3 (lint/formatação, lint+tipos+build, E2E) passando com os comandos da 0001.
-- [ ] Checklist manual do mobile executado e evidência registrada (sem dados pessoais).
-- [ ] `QA.md` e `DEVELOPMENT.md` com os comandos do mobile; ADR do mobile criado.
-- [ ] Nenhum dado pessoal, senha ou token em log.
-- [ ] Nenhuma pergunta bloqueante aberta; status do plano promovido pelo responsável/Advisor.
+- [x] Suíte de componente passando; gates de `QA.md` §3 (lint/formatação, lint+tipos+build, E2E) passando com os comandos da 0001.
+- [x] Checklist manual em Android executado (evidência abaixo). iOS não verificado (sem macOS).
+- [x] `QA.md` e `DEVELOPMENT.md` com os comandos do mobile; ADR do mobile criado.
+- [x] Nenhum dado pessoal, senha ou token em log.
+- [x] Nenhuma pergunta bloqueante aberta; status do plano promovido pelo responsável/Advisor.
 
 ## Perguntas abertas
 | Pergunta | Impacto | Bloqueante? | Quem decide |
@@ -231,3 +231,10 @@ API própria via cliente gerado (`packages/`), timeout curto com retry só em le
 | Bibliotecas de navegação, armazenamento seguro e testes de componente (dependências do mobile) | ADR e `package.json` | Não (confirmar antes de adicionar) | Bruno Lucildo |
 | Como rodar no iOS sem macOS e custos do plano gratuito (a conferir no provedor) | verificação em iOS | Não | Bruno Lucildo |
 | Paleta com contraste conferido | acessibilidade | Não | Bruno Lucildo |
+
+## Evidência do checklist em Android (2026-12-23)
+
+- Ambiente: local; Windows 11; emulador Android 17 (API 37, 1080x2400); Expo Go 58.0.7; commit 19c210e.
+- Passou: cadastro e erros, código, troca de barbearia, papéis, renovação após 15 min, sessão encerrada pela web, modo avião, sair sem rede, tema claro e escuro, fonte 2,0, logcat sem e-mail, senha ou token do app.
+- Ressalvas: o app só alcançou a API depois da permissão de rede local (abaixo); TalkBack em parte e sem áudio; telas pequena e grande simuladas por `wm size`; no cadastro, o botão "Criar conta" fica atrás do teclado até rolar; estado de carregando não observado; iOS não verificado.
+- **Android 17 com Expo Go:** sem a permissão, o app mostra "Sem conexão com o servidor", embora o navegador do emulador abra a API. Contorno verificado: `adb shell pm grant host.exp.exponent android.permission.ACCESS_LOCAL_NETWORK`. Build próprio precisa declarar a permissão (Fase 4).
