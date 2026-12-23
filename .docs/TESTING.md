@@ -16,7 +16,7 @@ Quanto mais alto o teste, mais componentes reais. Banco, RLS e restrição de ex
 | Unitário (camada `domain`) | regras de agenda, comissão e assinatura | sem banco nem rede |
 | Integração da API | casos de uso, RLS, restrição de exclusão, idempotência | **PostgreSQL real em contêiner** |
 | E2E (poucos, fluxos críticos) | fluxos completos de web e API | **Playwright** (regra fixa do fluxo) |
-| Componente (mobile) | telas do app | por ora, **único** teste automatizado do mobile |
+| Componente (mobile) | telas do app | por ora, o teste automatizado do app (mais o E2E do cliente em modo `corpo` contra a API) |
 
 - **TDD** nas regras de domínio (cálculos e disponibilidade); nos demais, testes depois do código.
 - **Meta de cobertura:** numérica, só em `domain` e `application`. Valor **A DEFINIR**.
@@ -34,11 +34,11 @@ Quanto mais alto o teste, mais componentes reais. Banco, RLS e restrição de ex
 
 ### 4.1 Executor e convenções (implementado)
 
-- **Executor:** Vitest 5 com `unplugin-swc` (para os metadados de decorators do NestJS), em `apps/api` (`vitest.config.ts` e `vitest.integration.config.ts`). A web usa Vitest (`pnpm test`) só para lógica pura (`componentes/dinheiro.spec.ts`); web e mobile ainda não têm testes de componente.
+- **Executor:** Vitest 5 com `unplugin-swc` (para os metadados de decorators do NestJS), em `apps/api` (`vitest.config.ts` e `vitest.integration.config.ts`). A web usa Vitest (`pnpm test`) só para lógica pura (`componentes/dinheiro.spec.ts`); a web ainda não tem testes de componente; o app usa Jest (`jest-expo`) com React Native Testing Library (§4.9).
 - **Nomes:** `*.spec.ts` roda sem Docker (`pnpm test`), inclusive os testes de app com `@nestjs/testing` e `supertest` (`*.app.spec.ts`). `*.integration.spec.ts` **exige Docker** e só roda em `pnpm test:integration`. Os arquivos ficam ao lado do código testado.
 - **Banco nos testes de integração:** `testcontainers` / `@testcontainers/postgresql` sobem um contêiner **próprio** `postgres:18-alpine` por arquivo e o derrubam ao final; o banco do `docker-compose.yml` não é usado (ADR 0019). Todo arquivo usa o helper único `subirAmbienteBanco()` de `apps/api/test/ambiente-banco.ts` (§4.3); nenhum teste cria contêiner ou papéis por conta própria. Timeouts: 60 s por teste e 120 s por hook; arquivos em série.
 - **E2E:** Playwright (chromium) em `e2e/api` e `e2e/web`, configuração em `playwright.config.ts`. Portas fixas em `e2e/portas.ts` (API 3100, API com banco fora 3101, porta sem servidor 3102, web 3200). Pré-requisito: `pnpm db:up` e migrations aplicadas; `pnpm test:e2e` faz o build antes (a URL da API é embutida no build da web).
-- **Contrato:** `pnpm verificar:contrato` altera o OpenAPI, regenera o cliente e exige que o typecheck da web falhe; depois restaura e exige que passe. Responde ao item da seção 6.
+- **Contrato:** `pnpm verificar:contrato` altera o OpenAPI, regenera o cliente e exige que o typecheck da web e o do app falhem; depois restaura e exige que passe. Responde ao item da seção 6.
 
 ### 4.2 Relógio injetável (porta `Relogio`) — implementado na spec 0003
 
@@ -113,6 +113,14 @@ As regras de agenda dependem de data e hora; nenhum código de negócio deve cha
 - **Integração:** `modules/clientes/infrastructure/clientes.integration.spec.ts` (RLS, grants, FK, `CHECK`, CPF, fuso, auditoria, listagem, consumidor) e `cli/reconciliar-clientes.integration.spec.ts` (migration `0013` sobre base existente e CLI).
 - **E2E:** `e2e/api/clientes.spec.ts` e `e2e/web/clientes.spec.ts`.
 
+### 4.9 App mobile (spec 0010, implementado; ADR 0032)
+
+- **Componente (`apps/mobile/__tests__`, Jest):** telas e estados de sessão, cadastro, código, barbearia e papel, abrindo as rotas reais com `expo-router/testing-library`; `fetch` e cofre simulados (`apoio.ts`, `preparo.ts`); dois toques no envio.
+- **Acessibilidade e log:** rótulo e `minHeight` ≥ 48 nos controles; contraste 4,5:1 dos tokens de texto; `console` sem e-mail, nome, senha, código ou token. O teste de tema compila o CSS real com a CLI do Tailwind e informa o tema pelo `colorScheme.set` do NativeWind (cobre só a tela de login).
+- **Cliente (`packages/cliente-api/src/*.test.ts`, Vitest):** modo `corpo` e modo cookie com `fetch` falso.
+- **E2E (`e2e/api/cliente-modo-corpo.spec.ts`):** o cliente em modo `corpo` contra a API real, sem o app.
+- **Limites:** o Jest não calcula layout nem roda o app nativo; execução em aparelho fica no checklist manual (plano 0010 §6).
+
 > ⚠ A DEFINIR: dublês de Mercado Pago, Supabase Storage e Expo Push (fake, sandbox ou dublê) — impacto: specs de integração — dono: Bruno Lucildo
 
 ## 5. Testes que o projeto exige por decisão
@@ -127,7 +135,7 @@ Esses testes são obrigatórios na suíte, mas **não** são gate de merge (`QA.
 
 ## 6. Testes de contrato
 
-O OpenAPI é gerado do código (`@nestjs/swagger`) e o cliente tipado é gerado dele (`openapi-typescript` e `openapi-fetch`); a coerência é provada por `pnpm verificar:contrato` (§4.1) e pelo teste `openapi.app.spec.ts`, que confere os códigos 200 e 503 de `/v1/saude`. Quando houver o app mobile, repetir a prova para ele.
+O OpenAPI é gerado do código (`@nestjs/swagger`) e o cliente tipado é gerado dele (`openapi-typescript` e `openapi-fetch`); a coerência é provada por `pnpm verificar:contrato` (§4.1) e pelo teste `openapi.app.spec.ts`, que confere os códigos 200 e 503 de `/v1/saude`. `verificar:contrato` repete a prova para o app mobile (spec 0010).
 
 ## 7. Como escrever um teste novo
 

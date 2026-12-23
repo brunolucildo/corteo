@@ -11,7 +11,7 @@
 - **OpenAPI gerado** a partir do NestJS e **cliente tipado gerado** para web e mobile (ADR 0011).
 - Identificadores de rotas em **português sem acento** (R7A3), p. ex. `/agendamentos`.
 
-**Implementado (premissa não confirmada, ADR 0016):** `@nestjs/swagger` gera o OpenAPI (`pnpm cliente:gerar` produz `apps/api/openapi.json`, **não versionado**) e `openapi-typescript` mais `openapi-fetch` geram o cliente em `packages/cliente-api` (`src/gerado/`, também não versionado). `typecheck`, `build` e `test:e2e` regeneram o cliente. `pnpm verificar:contrato` prova que mudar o contrato quebra a compilação da web. A documentação interativa da API não é exposta nesta spec.
+**Implementado (premissa não confirmada, ADR 0016):** `@nestjs/swagger` gera o OpenAPI (`pnpm cliente:gerar` produz `apps/api/openapi.json`, **não versionado**) e `openapi-typescript` mais `openapi-fetch` geram o cliente em `packages/cliente-api` (`src/gerado/`, também não versionado). `typecheck`, `build` e `test:e2e` regeneram o cliente. `pnpm verificar:contrato` prova que mudar o contrato quebra a compilação da web e do app. A documentação interativa da API não é exposta nesta spec.
 
 ## 1.1 Rotas existentes
 
@@ -180,7 +180,7 @@ O prefixo global `v1` é aplicado a todas as rotas; a rota sem prefixo (`/saude`
 
 ## 2. Autenticação
 
-Autenticação própria: token de acesso curto (JWT, 15 min) e refresh com rotação (30 dias absolutos), com sessões em tabela (ADR 0006; detalhe nos ADRs 0021 a 0023). Cliente web: refresh em cookie e `Origin` mais `X-Corteo-Requisicao`; clientes não-web: `modo: "corpo"`. Papel e barbearia vêm do vínculo da conta (ADR 0005), implementado na spec 0005.
+Autenticação própria: token de acesso curto (JWT, 15 min) e refresh com rotação (30 dias absolutos), com sessões em tabela (ADR 0006; detalhe nos ADRs 0021 a 0023). Cliente web: refresh em cookie e `Origin` mais `X-Corteo-Requisicao`; clientes não-web: `modo: "corpo"`, usado pelo app mobile pelo `cliente-api` (spec 0010, ADR 0032): o refresh vai e volta no corpo de `entrar`, `renovar` e `sair`, sem cookie, `Origin` ou `X-Corteo-Requisicao`. Papel e barbearia vêm do vínculo da conta (ADR 0005), implementado na spec 0005.
 
 > **Decidido (2026-12-22):** a requisição informa a barbearia no cabeçalho `X-Barbearia`, validado contra os vínculos ativos da conta; o token identifica a conta, não a barbearia.
 

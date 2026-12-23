@@ -22,6 +22,26 @@ Pré-requisitos e versões: `QA.md` §2 (Node 24.20.0, pnpm 12.18.0, Docker 29.1
 
 Se a API subir sem banco, ela responde, mas `GET /v1/saude` devolve 503 (comportamento esperado).
 
+## 0.0 App mobile (spec 0010)
+
+Desenvolvimento pelo Expo Go; não é preciso compilar o app. Para o emulador Android (ainda **não executado** neste projeto):
+
+1. Instale o Android Studio com SDK, Platform-Tools e um AVD com Google Play.
+2. Defina `ANDROID_HOME` com a pasta do SDK (ex.: `D:\Android\Sdk`; qualquer pasta serve) e ponha `platform-tools` no `PATH`. `adb devices` deve listar o emulador.
+3. Suba banco e API (passos acima) e rode `pnpm cliente:gerar` uma vez.
+4. `pnpm --filter @corteo/mobile run android` (o Expo CLI instala o Expo Go no emulador).
+
+| Comando | Para quê |
+| --- | --- |
+| `pnpm --filter @corteo/mobile run start` | sobe o Metro |
+| `pnpm --filter @corteo/mobile run android` | sobe o Metro e abre no Android |
+| `pnpm --filter @corteo/mobile run test` | testes de componente e unitários (Jest) |
+| `pnpm --filter @corteo/mobile run build` | `expo export` dos bundles Android e iOS (não exige SDK nem macOS; faz parte de `pnpm build`) |
+
+**Endereço da API:** `apps/mobile/.env` (modelo em `apps/mobile/.env.example`; o Expo não lê o `.env` da raiz). Sem `EXPO_PUBLIC_API_URL`, em desenvolvimento vale `http://10.0.2.2:3000` no Android e `http://localhost:3000` no iOS. Se o emulador não alcançar a API: `adb reverse tcp:3000 tcp:3000` e `EXPO_PUBLIC_API_URL=http://localhost:3000`. Tudo que começa com `EXPO_PUBLIC_` é público.
+
+**Android 17 (API 37) com Expo Go:** se o app mostrar "Sem conexão com o servidor" com a API no ar, conceda a permissão de rede local: `adb shell pm grant host.exp.exponent android.permission.ACCESS_LOCAL_NETWORK`.
+
 ## 0.1 Estrutura real do monorepo
 
 ```
@@ -39,6 +59,7 @@ apps/
     scripts/          db-papeis.ts (provisiona os papéis de banco)
     test/             helpers dos testes de integração (ambiente de banco, isolamento, catálogo)
     drizzle/          migrations SQL e REVERSAO.md
+  mobile/             Expo (@corteo/mobile): app/ (rotas do Expo Router), src/{api,sessao,telas,componentes,tema}, __tests__/
   web/                Next.js (@corteo/web); app/ (telas de cadastro, entrar, área, sessões, barbearias, acessos, serviços e categorias, termos e privacidade provisórios), componentes/ e sessao/ (provedor e cliente de sessão)
 packages/
   cliente-api/        cliente tipado gerado do OpenAPI (src/gerado/ não versionado)
@@ -48,7 +69,7 @@ docker-compose.yml    PostgreSQL 18 de desenvolvimento
 .github/workflows/    ci.yml
 ```
 
-`pnpm test` roda o Vitest da API (unitários e de app) e o da web (`apps/web`, lógica pura). `apps/mobile` ainda não existe (Fase 4). Organização: ADR 0018.
+`pnpm test` roda o Vitest da API (unitários e de app), o da web (lógica pura), o do `cliente-api` e o Jest do app (`apps/mobile/__tests__`). Organização: ADRs 0018 e 0032.
 
 **Windows.** Os scripts de raiz que percorrem os workspaces (`lint`, `typecheck`, `build`, `test`, `db:migrate` etc.) chamam `scripts/*.mjs`, que executam o mesmo pnpm que iniciou o processo, sem shell. Isso evita a falha de `pnpm` aninhado no Windows com pnpm instalado via npm. Execute sempre por `pnpm <script>`, nunca `node scripts/...` direto.
 
@@ -90,7 +111,7 @@ Somente o que foi aprovado:
 - **Lint e formatação:** ESLint 10 (flat config em `eslint.config.js`) e Prettier (`.prettierrc.json`); lint-staged no commit (`lint-staged.config.mjs`: ESLint sem `--fix` com zero avisos, Prettier com `--write`). Premissa não confirmada (ADR 0016).
 - **Nomes de arquivos:** `kebab-case` em português sem acento, sufixos `.controller.ts`, `.module.ts`, `.dto.ts`, `.spec.ts` e `.integration.spec.ts` (observado no código; sem regra formal).
 
-> ⚠ A DEFINIR: estrutura de pastas de `mobile` e convenções de nomes de `web` além do esqueleto — impacto: consistência — dono: Bruno Lucildo
+> Pastas do `mobile`: §0.1 (ADR 0032). ⚠ A DEFINIR: convenções de nomes de `web` além do esqueleto — impacto: consistência — dono: Bruno Lucildo
 
 ## 5. Erros, logs e observabilidade no código
 

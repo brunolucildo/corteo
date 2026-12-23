@@ -2,7 +2,7 @@
 
 > **Público:** agentes de código e pessoas que vão atuar no projeto.
 > **Fonte de verdade:** este arquivo.
-> **Status:** alvo; cadastro com consentimento versionado (spec 0003, texto provisório), auditoria de acesso (spec 0005), profissionais (spec 0007) e clientes (spec 0009) implementados
+> **Status:** alvo; cadastro com consentimento versionado (spec 0003, texto provisório), auditoria de acesso (spec 0005), profissionais (spec 0007), clientes (spec 0009) e app mobile (spec 0010) implementados
 > **Última revisão aprovada por:** Bruno Lucildo em 2026-12-22
 
 > Este documento **não é parecer jurídico**. Onde o responsável não sabe a resposta, o item fica **A DEFINIR**, com quem deve responder.
@@ -80,6 +80,16 @@ A CLI `vinculo:criar-administrador` recebe o e-mail como argumento e nunca o imp
 Desativar não apaga dados nem tira o acesso da conta. Nenhum campo vai para log, mensagem de erro ou auditoria. Não há exclusão nem anonimização (backlog, ADR 0014).
 
 > ⚠ **Condição para usar dados reais** (A DEFINIR, dono: Bruno Lucildo, validar com profissional jurídico): **finalidade, base legal e retenção** do cadastro de clientes, em especial de telefone, CPF e data de nascimento, e o efeito da anonimização sobre ele. Enquanto isso, só dados fictícios.
+
+### 3.4 Dados no aparelho (spec 0010, implementado)
+
+| Dado | Onde | Observação |
+| --- | --- | --- |
+| Refresh token | armazenamento seguro do aparelho (`expo-secure-store`, chave `corteo.renovacao`) | apagado ao sair, mesmo sem rede, e quando a API o recusa |
+| Id da barbearia escolhida | mesmo armazenamento (`corteo.barbearia`) | só o id; apagado ao sair ou perder a sessão |
+| Nome, e-mail e senha digitados | só a memória da tela | não são persistidos nem vão para log |
+
+O token de acesso fica só em memória. No iOS, o Keychain pode sobreviver à desinstalação (não verificado).
 
 ## 4. Pontos que precisam de parecer ou de decisão do responsável
 

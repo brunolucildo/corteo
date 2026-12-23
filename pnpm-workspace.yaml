@@ -12,6 +12,10 @@ minimumReleaseAgeExclude:
   - '@nestjs/testing@12.7.6'
   - '@nestjs/swagger@12.2.0'
 
+# Peer auto-instalado pelo react-native-worklets: segue a versão do React Native do SDK 58.
+overrides:
+  '@react-native/metro-config': 0.88.2
+
 # Dependências autorizadas a executar scripts de instalação (build nativo).
 allowBuilds:
   '@swc/core': true
@@ -20,6 +24,7 @@ allowBuilds:
   protobufjs: false
   ssh2: false
   cpu-features: false
+  '@parcel/watcher': false
   # Telemetria de terceiros (dependência do Swagger UI); dispensável.
   '@scarf/scarf': false
 
