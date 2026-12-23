@@ -23,6 +23,12 @@ export class RegraVioladaError extends Error {
   }
 }
 
+/**
+ * A recusa é daquele profissional (desativado, folga nova, deixou de executar): em "qualquer
+ * profissional", tenta-se o próximo (spec 0012).
+ */
+export class ProfissionalIndisponivelError extends RegraVioladaError {}
+
 /** A restrição de exclusão recusou o intervalo (409). Sem `cause`: o erro do banco traz o texto. */
 export class ConflitoDeHorarioError extends Error {
   constructor() {

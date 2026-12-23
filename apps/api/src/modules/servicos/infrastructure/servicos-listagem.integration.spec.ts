@@ -49,6 +49,7 @@ describe('servicos: listagem (busca, estado, filtro, ordenação e paginação) 
         precoCentavos,
         duracaoMinutos: 30,
         tempoAdicionalMinutos: 0,
+        intervaloInicioMinutos: 15,
       },
       relogio.agora(),
     );

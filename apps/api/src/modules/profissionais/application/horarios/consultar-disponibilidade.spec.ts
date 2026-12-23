@@ -59,6 +59,13 @@ class JornadaFalsa extends RepositorioJornada {
   async ler(): Promise<Jornada> {
     return this.jornada;
   }
+  async lerEmLote(
+    _tx: TransacaoBanco,
+    _barbeariaId: string,
+    ids: readonly string[],
+  ): Promise<Map<string, Jornada>> {
+    return new Map(await Promise.all(ids.map(async (id) => [id, await this.ler()] as const)));
+  }
   substituirDia = nada;
 }
 
@@ -68,6 +75,13 @@ class ExcecoesFalsas extends ExcecoesNoPeriodo {
   }
   async ler(): Promise<ExcecoesDoPeriodo> {
     return this.excecoes;
+  }
+  async lerEmLote(
+    _tx: TransacaoBanco,
+    _barbeariaId: string,
+    ids: readonly string[],
+  ): Promise<Map<string, ExcecoesDoPeriodo>> {
+    return new Map(ids.map((id) => [id, this.excecoes]));
   }
 }
 

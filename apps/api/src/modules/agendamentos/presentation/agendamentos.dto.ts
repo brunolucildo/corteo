@@ -17,7 +17,9 @@ export class CriarAgendamentoDto {
   })
   clienteId?: string;
 
-  @ApiProperty({ format: 'uuid' })
+  @ApiProperty({
+    description: 'Id do profissional, ou "qualquer" para o servidor escolher.',
+  })
   profissionalId!: string;
 
   @ApiProperty({
@@ -155,4 +157,31 @@ export class CancelarAgendamentoDto {
     description: 'Só o administrador informa e só ele lê.',
   })
   motivo?: string | null;
+}
+
+class InicioDisponivelDto {
+  @ApiProperty({ format: 'date-time', description: 'Em UTC.' })
+  inicio!: string;
+
+  @ApiProperty({ example: '10:00', description: 'Hora local da barbearia.' })
+  hora!: string;
+}
+
+export class HorariosDisponiveisDto {
+  @ApiProperty({ format: 'date' })
+  data!: string;
+
+  @ApiProperty({ example: 'America/Sao_Paulo' })
+  fuso!: string;
+
+  @ApiProperty({ type: [InicioDisponivelDto] })
+  inicios!: InicioDisponivelDto[];
+
+  @ApiProperty({
+    type: String,
+    format: 'date',
+    nullable: true,
+    description: 'Só quando a data não tem início.',
+  })
+  proximoDiaDisponivel!: string | null;
 }

@@ -128,6 +128,15 @@ As regras de agenda dependem de data e hora; nenhum código de negócio deve cha
 - **Integração (`agendamentos-persistencia` e `agendamentos-regras`; apoio em `apps/api/test/agendamentos-integracao.ts`):** restrição sozinha com SQL direto, criações e cancelamentos simultâneos, idempotência, grants, RLS, FKs entre barbearias, evento e auditoria no commit e no rollback.
 - **E2E (`e2e/api/agendamentos.spec.ts`):** criar, conflito, cancelar e permissões; executado com a suíte completa (193 testes).
 
+### 4.11 Horários disponíveis (spec 0012, implementado; ADR 0034)
+
+- **Unitário:** janela do cliente nos limites, grade (âncora, faixas contíguas, maior intervalo, horário de verão), casos de uso da consulta e da escolha.
+- **App:** `400` x `422`, permissões por papel, rota não capturada por `:id`, `422` do intervalo de início.
+- **Integração:** `agendamentos-disponibilidade` (exceções e ocupações), `agendamentos-qualquer` (corrida, repetição, isolamento), `agendamentos-coerencia` (todo início oferecido é aceito pela criação, inclusive perto da meia-noite e no horário de verão) e `agendamentos-desempenho` (número de consultas, `EXPLAIN` de `ocupacoes` como `corteo_app` e tempo).
+- **Cliente:** `422` vira erro de validação (`erros-de-regra.test.ts`).
+- **E2E:** consulta, criação com profissional escolhido e com "qualquer" e campo do intervalo na web; datas sempre relativas a hoje.
+- **Desempenho medido:** 20 profissionais, passo de 1 minuto, 21 a 23 ms; 13 consultas, sem crescer com os profissionais. O plano de `ocupacoes` depende das estatísticas; o teste não impõe limite apertado de tempo.
+
 > ⚠ A DEFINIR: dublês de Mercado Pago, Supabase Storage e Expo Push (fake, sandbox ou dublê) — impacto: specs de integração — dono: Bruno Lucildo
 
 ## 5. Testes que o projeto exige por decisão

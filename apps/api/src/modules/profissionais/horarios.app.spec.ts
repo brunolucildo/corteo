@@ -104,6 +104,15 @@ class JornadaEmMemoria extends RepositorioJornada {
         .map(({ diaSemana, inicioMinuto, fimMinuto }) => ({ diaSemana, inicioMinuto, fimMinuto }));
     return { faixas: daLista('faixas'), intervalos: daLista('intervalos') };
   }
+  async lerEmLote(
+    tx: TransacaoBanco,
+    barbeariaId: string,
+    ids: readonly string[],
+  ): Promise<Map<string, Jornada>> {
+    return new Map(
+      await Promise.all(ids.map(async (id) => [id, await this.ler(tx, barbeariaId, id)] as const)),
+    );
+  }
   async substituirDia(
     _tx: TransacaoBanco,
     _barbeariaId: string,
@@ -273,6 +282,19 @@ class BloqueiosEmMemoria extends RepositorioBloqueios {
 }
 
 class ExcecoesEmMemoria extends ExcecoesNoPeriodo {
+  async lerEmLote(
+    tx: TransacaoBanco,
+    barbeariaId: string,
+    ids: readonly string[],
+    de: string,
+    ate: string,
+  ): Promise<Map<string, ExcecoesDoPeriodo>> {
+    return new Map(
+      await Promise.all(
+        ids.map(async (id) => [id, await this.ler(tx, barbeariaId, id, de, ate)] as const),
+      ),
+    );
+  }
   async ler(
     _tx: TransacaoBanco,
     barbeariaId: string,

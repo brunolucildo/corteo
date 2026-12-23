@@ -1,10 +1,15 @@
 import { ehUuid } from '../../../shared/uuid.js';
 import { MENSAGEM_ESTADO_INVALIDO, MENSAGEM_NOME_INVALIDO } from './categoria.js';
-import { DadosCatalogoInvalidosError, type ErroCampoDominio } from './erros.js';
+import {
+  DadosCatalogoInvalidosError,
+  IntervaloDeInicioInvalidoError,
+  type ErroCampoDominio,
+} from './erros.js';
 import { normalizarDescricao, normalizarNome, TAMANHO_MAXIMO_DESCRICAO } from './texto.js';
 
 export const PRECO_MAXIMO_CENTAVOS = 10_000_000;
 export const MINUTOS_MAXIMOS = 1440;
+export const INTERVALO_INICIO_PADRAO = 15;
 /** A mesma mensagem para id malformado, inexistente, de outra barbearia ou de categoria inativa. */
 export const MENSAGEM_CATEGORIA_INVALIDA = 'Escolha uma categoria ativa.';
 
@@ -15,6 +20,8 @@ export interface DadosServico {
   precoCentavos: number;
   duracaoMinutos: number;
   tempoAdicionalMinutos: number;
+  /** De quantos em quantos minutos os inícios são oferecidos (spec 0012). */
+  intervaloInicioMinutos: number;
 }
 
 export interface Servico extends Omit<DadosServico, 'categoriaId'> {
@@ -25,7 +32,10 @@ export interface Servico extends Omit<DadosServico, 'categoriaId'> {
   atualizadoEm: Date;
 }
 
-export type EntradaServico = { [campo in keyof DadosServico]: unknown };
+/** O intervalo de início é opcional na criação: ausente vale o padrão. */
+export type EntradaServico = {
+  [campo in Exclude<keyof DadosServico, 'intervaloInicioMinutos'>]: unknown;
+} & { intervaloInicioMinutos?: unknown };
 
 /** Só inteiro vindo do JSON: texto, decimal e fora da faixa são recusados (nada é convertido). */
 function inteiroEntre(valor: unknown, minimo: number, maximo: number): number | undefined {
@@ -64,6 +74,10 @@ const VALIDADORES: {
     validar: (valor) => inteiroEntre(valor, 0, MINUTOS_MAXIMOS),
     mensagem: `O tempo adicional deve ser um número inteiro de 0 a ${MINUTOS_MAXIMOS} minutos.`,
   },
+  intervaloInicioMinutos: {
+    validar: (valor) => inteiroEntre(valor, 1, MINUTOS_MAXIMOS),
+    mensagem: `O intervalo de início deve ser um número inteiro de 1 a ${MINUTOS_MAXIMOS} minutos.`,
+  },
 };
 
 /** Valida só os campos pedidos e devolve todos os erros de uma vez. */
@@ -80,7 +94,12 @@ function validarCampos(
     if (valor === undefined) erros.push({ campo, mensagem });
     else validos.push([campo, valor]);
   }
-  if (erros.length > 0) throw new DadosCatalogoInvalidosError(erros);
+  if (erros.length > 0) {
+    const soOIntervalo = erros.every((erro) => erro.campo === 'intervaloInicioMinutos');
+    throw soOIntervalo
+      ? new IntervaloDeInicioInvalidoError(erros)
+      : new DadosCatalogoInvalidosError(erros);
+  }
   return Object.fromEntries(validos);
 }
 
@@ -88,7 +107,12 @@ const CAMPOS = Object.keys(VALIDADORES) as Campo[];
 
 export function validarServico(entrada: EntradaServico): DadosServico {
   // Com todos os campos pedidos e sem erro, o resultado está completo.
-  return validarCampos(entrada, CAMPOS) as DadosServico;
+  const { intervaloInicioMinutos: intervalo } = entrada;
+  const completa = {
+    ...entrada,
+    intervaloInicioMinutos: intervalo === undefined ? INTERVALO_INICIO_PADRAO : intervalo,
+  };
+  return validarCampos(completa, CAMPOS) as DadosServico;
 }
 
 export type AlteracaoDeServico = Partial<DadosServico & { ativo: boolean }>;

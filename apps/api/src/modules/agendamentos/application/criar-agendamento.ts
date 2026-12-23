@@ -12,21 +12,22 @@ import type { ServicosDaBarbearia } from '../../servicos/index.js';
 import {
   calcularFim,
   lerPedidoDeCriacao,
+  QUALQUER_PROFISSIONAL,
   type EntradaAgendamento,
   type OrigemAgendamento,
   type PedidoDeAgendamento,
 } from '../domain/agendamento.js';
-import { AgendamentoNaoPermitidoError, RegraVioladaError } from '../domain/erros.js';
+import {
+  AgendamentoNaoPermitidoError,
+  ConflitoDeHorarioError,
+  ProfissionalIndisponivelError,
+  RegraVioladaError,
+} from '../domain/erros.js';
+import { conferirInicio, type EscolherProfissional } from './escolher-profissional.js';
 import { eventoDeAgendamento } from './eventos.js';
+import { CHAVE_REUTILIZADA, FORA_DO_HORARIO, INDISPONIVEL, NAO_EXECUTA } from './mensagens.js';
 import type { Agendamento, RepositorioAgendamento } from './portas.js';
 import type { AgendamentoDetalhado, VisaoDeAgendamentos } from './visao.js';
-
-const INDISPONIVEL = 'Cliente, profissional ou serviço indisponível.';
-const NAO_EXECUTA = 'O profissional não executa todos os serviços escolhidos.';
-/** Uma só mensagem para jornada, folga, ausência e bloqueio: a causa não é revelada. */
-const FORA_DO_HORARIO = 'O profissional não atende neste horário.';
-const NO_PASSADO = 'O horário precisa ser no futuro.';
-const CHAVE_REUTILIZADA = 'Esta Idempotency-Key já foi usada com outro conteúdo.';
 
 export interface PedidoDeCriacao {
   barbeariaId: string;
@@ -36,6 +37,12 @@ export interface PedidoDeCriacao {
 }
 
 type PedidoResolvido = PedidoDeAgendamento & { clienteId: string };
+
+interface Feito {
+  detalhe: AgendamentoDetalhado;
+  /** Ausente na repetição: nada foi criado. */
+  evento: AgendamentoCriado | undefined;
+}
 
 /** Identifica o conteúdo do pedido; a ordem dos serviços não o muda. */
 function resumoDe(p: PedidoResolvido): string {
@@ -52,6 +59,8 @@ function resumoDe(p: PedidoResolvido): string {
 /**
  * Criação numa transação só (spec 0011). Ordem: trava da chave → profissional → serviços → cliente
  * (ADR 0029) → relógio → regras → gravação. A sobreposição não é consultada antes: o banco decide.
+ * Com "qualquer profissional" (spec 0012), uma leitura escolhe os candidatos e cada um é tentado
+ * numa transação nova: o conflito aborta a transação.
  */
 export class CriarAgendamento {
   constructor(
@@ -63,6 +72,7 @@ export class CriarAgendamento {
     private readonly visao: VisaoDeAgendamentos,
     private readonly publicador: PublicadorEventos,
     private readonly relogio: Relogio,
+    private readonly escolha: EscolherProfissional,
   ) {}
 
   async executar({
@@ -73,29 +83,97 @@ export class CriarAgendamento {
   }: PedidoDeCriacao): Promise<AgendamentoDetalhado> {
     if (papel === 'barbeiro') throw new AgendamentoNaoPermitidoError();
     const pedido = lerPedidoDeCriacao(entrada, papel);
-    const { detalhe, evento } = await this.executor.comBarbearia(barbeariaId, async (tx) => {
-      // Antes de ler a chave: a repetição simultânea espera a primeira em vez de colidir com ela.
-      if (pedido.chave !== undefined) {
-        await this.agendamentos.travarChave(tx, barbeariaId, contaId, pedido.chave);
-      }
-      const clienteId = await this.resolverCliente(tx, barbeariaId, contaId, papel, pedido);
-      const resolvido = { ...pedido, clienteId };
+    const { detalhe, evento } =
+      pedido.profissionalId === QUALQUER_PROFISSIONAL
+        ? await this.comQualquer(barbeariaId, contaId, papel, pedido)
+        : await this.tentar(barbeariaId, contaId, papel, pedido, pedido.profissionalId);
+    // Só depois do commit.
+    if (evento) await this.publicador.publicar(evento);
+    return detalhe;
+  }
+
+  private async comQualquer(
+    barbeariaId: string,
+    contaId: string,
+    papel: OrigemAgendamento,
+    pedido: PedidoDeAgendamento,
+  ): Promise<Feito> {
+    type Escolha = { detalhe: AgendamentoDetalhado } | { candidatos: string[] };
+    const escolha = await this.executor.comBarbearia(barbeariaId, async (tx): Promise<Escolha> => {
+      const resolvido = await this.abrir(tx, barbeariaId, contaId, papel, pedido);
+      // Repetição: devolve o existente mesmo com o horário já ocupado ou vencido.
       const repetido = await this.repetido(tx, barbeariaId, contaId, resolvido);
-      const id = repetido ?? (await this.gravar(tx, barbeariaId, contaId, papel, resolvido));
+      if (repetido !== undefined) {
+        return { detalhe: await this.detalhar(tx, barbeariaId, papel, repetido) };
+      }
+      return {
+        candidatos: await this.escolha.candidatos(tx, barbeariaId, papel, resolvido),
+      };
+    });
+    if ('detalhe' in escolha) return { detalhe: escolha.detalhe, evento: undefined };
+    for (const profissionalId of escolha.candidatos) {
+      try {
+        return await this.tentar(barbeariaId, contaId, papel, pedido, profissionalId);
+      } catch (erro) {
+        const doProfissional =
+          erro instanceof ConflitoDeHorarioError || erro instanceof ProfissionalIndisponivelError;
+        if (!doProfissional) throw erro;
+      }
+    }
+    throw new ConflitoDeHorarioError();
+  }
+
+  /** Uma transação: grava com este profissional ou devolve o que a chave já criou. */
+  private tentar(
+    barbeariaId: string,
+    contaId: string,
+    papel: OrigemAgendamento,
+    pedido: PedidoDeAgendamento,
+    profissionalId: string,
+  ): Promise<Feito> {
+    return this.executor.comBarbearia(barbeariaId, async (tx) => {
+      const resolvido = await this.abrir(tx, barbeariaId, contaId, papel, pedido);
+      const repetido = await this.repetido(tx, barbeariaId, contaId, resolvido);
+      const id =
+        repetido ?? (await this.gravar(tx, barbeariaId, contaId, papel, resolvido, profissionalId));
+      // A repetição não é uma criação: nada a registrar nem a publicar.
+      if (repetido !== undefined) {
+        return { detalhe: await this.detalhar(tx, barbeariaId, papel, id), evento: undefined };
+      }
       const gravado = await this.agendamentos.buscar(tx, barbeariaId, id);
       if (!gravado) throw new Error('agendamento_gravado_ausente');
       return {
         detalhe: await this.visao.detalhar(tx, barbeariaId, papel, gravado),
-        // A repetição não é uma criação: nada a registrar nem a publicar.
-        evento:
-          repetido === undefined
-            ? await this.registrar(tx, barbeariaId, contaId, papel, gravado)
-            : undefined,
+        evento: await this.registrar(tx, barbeariaId, contaId, papel, gravado),
       };
     });
-    // Só depois do commit.
-    if (evento) await this.publicador.publicar(evento);
-    return detalhe;
+  }
+
+  /** Trava a chave e resolve o cliente. */
+  private async abrir(
+    tx: TransacaoBanco,
+    barbeariaId: string,
+    contaId: string,
+    papel: OrigemAgendamento,
+    pedido: PedidoDeAgendamento,
+  ): Promise<PedidoResolvido> {
+    // Antes de ler a chave: a repetição simultânea espera a primeira em vez de colidir com ela.
+    if (pedido.chave !== undefined) {
+      await this.agendamentos.travarChave(tx, barbeariaId, contaId, pedido.chave);
+    }
+    const clienteId = await this.resolverCliente(tx, barbeariaId, contaId, papel, pedido);
+    return { ...pedido, clienteId };
+  }
+
+  private async detalhar(
+    tx: TransacaoBanco,
+    barbeariaId: string,
+    papel: OrigemAgendamento,
+    id: string,
+  ): Promise<AgendamentoDetalhado> {
+    const gravado = await this.agendamentos.buscar(tx, barbeariaId, id);
+    if (!gravado) throw new Error('agendamento_gravado_ausente');
+    return this.visao.detalhar(tx, barbeariaId, papel, gravado);
   }
 
   /** Evento na mesma transação do dado; auditoria só quando quem cria é o administrador. */
@@ -158,28 +236,28 @@ export class CriarAgendamento {
     contaId: string,
     papel: OrigemAgendamento,
     pedido: PedidoResolvido,
+    profissionalId: string,
   ): Promise<string> {
-    const { clienteId, profissionalId, servicoIds, inicio, observacoes, chave } = pedido;
+    const { clienteId, servicoIds, inicio, observacoes, chave } = pedido;
     const profissional = await this.profissionais.travar(tx, barbeariaId, profissionalId);
     const ativos = await this.servicos.travarParaAgendar(tx, barbeariaId, servicoIds);
     const clienteAtivo = await this.clientes.travarAtivo(tx, barbeariaId, clienteId);
     const porId = new Map(ativos.map((servico) => [servico.id, servico]));
     const escolhidos = servicoIds.flatMap((id) => porId.get(id) ?? []);
-    if (!profissional?.ativo || !clienteAtivo || escolhidos.length !== servicoIds.length) {
+    if (!clienteAtivo || escolhidos.length !== servicoIds.length) {
       throw new RegraVioladaError(INDISPONIVEL);
     }
+    if (!profissional?.ativo) throw new ProfissionalIndisponivelError(INDISPONIVEL);
 
     // Depois das travas: a espera por elas não pode deixar passar um horário que já venceu.
     const agora = this.relogio.agora();
-    if (inicio <= agora) {
-      throw new RegraVioladaError(NO_PASSADO, [{ campo: 'inicio', mensagem: NO_PASSADO }]);
-    }
+    conferirInicio(inicio, agora, papel);
     if (!(await this.profissionais.executaTodos(tx, barbeariaId, profissionalId, servicoIds))) {
-      throw new RegraVioladaError(NAO_EXECUTA);
+      throw new ProfissionalIndisponivelError(NAO_EXECUTA);
     }
     const fim = calcularFim(inicio, escolhidos);
     if (!(await this.profissionais.estaDisponivel(tx, barbeariaId, profissionalId, inicio, fim))) {
-      throw new RegraVioladaError(FORA_DO_HORARIO);
+      throw new ProfissionalIndisponivelError(FORA_DO_HORARIO);
     }
 
     return this.agendamentos.inserir(tx, barbeariaId, {

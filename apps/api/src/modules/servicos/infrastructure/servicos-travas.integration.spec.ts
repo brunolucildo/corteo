@@ -105,6 +105,7 @@ describe('servicos: travas que serializam criação, reativação, movimento e d
         precoCentavos: 1000,
         duracaoMinutos: 10,
         tempoAdicionalMinutos: 0,
+        intervaloInicioMinutos: 15,
       },
       relogio.agora(),
     );
@@ -182,6 +183,7 @@ describe('servicos: travas que serializam criação, reativação, movimento e d
             precoCentavos: 1000,
             duracaoMinutos: 10,
             tempoAdicionalMinutos: 0,
+            intervaloInicioMinutos: 15,
           },
           relogio.agora(),
         ),

@@ -209,6 +209,18 @@ export function FormularioServico({ barbeariaId, servico, categorias, aoProibir 
         erro={erros.adicional}
         required
       />
+      <CampoTexto
+        nome="intervalo"
+        rotulo="Intervalo dos horários de início (minutos)"
+        type="text"
+        inputMode="numeric"
+        autoComplete="off"
+        ajuda="De quantos em quantos minutos os horários são oferecidos."
+        value={valores.intervalo}
+        onChange={mudar('intervalo')}
+        erro={erros.intervalo}
+        required
+      />
       <div className="acoes">
         <button type="submit" className="botao" aria-disabled={enviando}>
           {enviando ? 'Salvando…' : servico ? 'Salvar alterações' : 'Criar serviço'}

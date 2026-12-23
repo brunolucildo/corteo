@@ -22,6 +22,7 @@ import { objeto } from '../../../shared/corpo-requisicao.js';
 import { TAMANHO_PAGINA_MAXIMO, TAMANHO_PAGINA_PADRAO } from '../../../shared/paginacao.js';
 import { CancelarAgendamento } from '../application/cancelar-agendamento.js';
 import { ConsultarAgendamento, ListarAgendamentos } from '../application/consultar-agendamentos.js';
+import { ConsultarHorarios } from '../application/consultar-horarios.js';
 import { CriarAgendamento } from '../application/criar-agendamento.js';
 import { STATUS_AGENDAMENTO } from '../application/portas.js';
 import type { AgendamentoDetalhado, AgendamentoResumido } from '../application/visao.js';
@@ -31,8 +32,10 @@ import {
   AgendamentosDto,
   CancelarAgendamentoDto,
   CriarAgendamentoDto,
+  HorariosDisponiveisDto,
 } from './agendamentos.dto.js';
 import { lerConsultaDeAgendamentos } from './consulta-agendamentos.js';
+import { lerConsultaDeHorarios } from './consulta-horarios.js';
 import { traduzirErros } from './erros-http.js';
 
 function resumoParaDto(agendamento: AgendamentoResumido): AgendamentoDto {
@@ -85,6 +88,7 @@ export class AgendamentosController {
     private readonly cancelarAgendamento: CancelarAgendamento,
     private readonly consultarAgendamento: ConsultarAgendamento,
     private readonly listarAgendamentos: ListarAgendamentos,
+    private readonly consultarHorarios: ConsultarHorarios,
   ) {}
 
   @Papeis('administrador', 'barbeiro', 'cliente')
@@ -130,6 +134,54 @@ export class AgendamentosController {
       pedido,
     );
     return { ...pagina, itens: pagina.itens.map(resumoParaDto) };
+  }
+
+  // Antes de `:id`: senão o caminho seria lido como um id.
+  @Papeis('administrador', 'barbeiro', 'cliente')
+  @Get('horarios-disponiveis')
+  @Rota('consultarHorariosDisponiveis', 'Inícios livres de um dia')
+  @ApiQuery({ name: 'data', required: true, type: String, description: 'AAAA-MM-DD.' })
+  @ApiQuery({
+    name: 'servicoIds',
+    required: true,
+    type: String,
+    description: 'De 1 a 20 ids, por vírgula.',
+  })
+  @ApiQuery({
+    name: 'profissionalId',
+    required: true,
+    type: String,
+    description: 'Id do profissional ou "qualquer".',
+  })
+  @ApiQuery({
+    name: 'desconsiderarAgendamentoId',
+    required: false,
+    type: String,
+    description: 'Só o administrador e o dono do agendamento.',
+  })
+  @ApiOkResponse({ type: HorariosDisponiveisDto })
+  @ApiResponse({ status: 404, description: 'Agendamento a desconsiderar inexistente.' })
+  @ApiResponse({ status: 422, description: 'Data, serviço, profissional ou cliente recusado.' })
+  async horariosDisponiveis(
+    @Query() consulta: Record<string, unknown>,
+    @VinculoAutenticado() vinculo: VinculoResolvido,
+    @ContaAutenticada() autenticada: DadosContaAutenticada,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<HorariosDisponiveisDto> {
+    res.setHeader('Cache-Control', 'no-store');
+    const filtro = lerConsultaDeHorarios(consulta);
+    return traduzirErros(async () => {
+      const horarios = await this.consultarHorarios.executar({
+        barbeariaId: vinculo.barbeariaId,
+        contaId: autenticada.contaId,
+        papel: vinculo.papel,
+        filtro,
+      });
+      return {
+        ...horarios,
+        inicios: horarios.inicios.map((i) => ({ inicio: i.inicio.toISOString(), hora: i.hora })),
+      };
+    });
   }
 
   @Papeis('administrador', 'barbeiro', 'cliente')

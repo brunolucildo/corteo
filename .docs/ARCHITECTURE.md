@@ -169,6 +169,7 @@ Aprovada como **gate-alvo**. Ferramenta escolhida na spec 0001: **dependency-cru
 - Consome, sempre na transação de quem cria, `ServicosDaBarbearia.travarParaAgendar`, `ProfissionaisDaBarbearia` (trava, serviços executados, disponibilidade, nomes) e `ClientesDaBarbearia` (trava, nome). Sem JOIN entre módulos.
 - A sobreposição é decidida pela restrição do banco; a ordem das travas é agendamento, profissionais, serviços, cliente.
 - Grava `evento_dominio` (`src/infrastructure/registro-eventos.ts`) na transação e publica `AgendamentoCriado` e `AgendamentoCancelado` em processo após o commit. O job que consome a tabela é da spec 0020.
+- **Horários disponíveis (spec 0012, ADR 0034 `proposto`):** grade e janela são domínio puro em `domain/disponibilidade/`; a consulta e a escolha de "qualquer profissional" usam os contratos `ServicosDaBarbearia.lerParaConsulta`, `ProfissionaisDaBarbearia.consultar`, `candidatos` e `horariosDe` e `ClientesDaBarbearia.estaAtivo`, com leitura em lote, sem trava na consulta. Na criação, uma transação por candidato.
 
 ## 7. Fronteiras e contratos
 
@@ -222,8 +223,9 @@ Mercado Pago (gateway), Resend (e-mail), Supabase Storage (arquivos), Expo Notif
 | 0031 | Clientes: ligação com a conta, consumidor do evento, reconciliação e máscara | proposto |
 | 0032 | App mobile: navegação, armazenamento, testes e cliente em modo corpo | proposto |
 | 0033 | Agendamentos: restrição de exclusão, ordem das travas, idempotência, tabela de eventos e 400 x 422 | proposto |
+| 0034 | Horários disponíveis: grade de inícios, janela do cliente, "qualquer profissional" e leituras em lote | proposto |
 
-Os ADRs 0001 a 0015 foram aceitos no G4 do bloco 1 (2026-12-22). Os ADRs 0016 a 0033 estão `propostos`: só viram `aceito` com a decisão explícita do responsável.
+Os ADRs 0001 a 0015 foram aceitos no G4 do bloco 1 (2026-12-22). Os ADRs 0016 a 0034 estão `propostos`: só viram `aceito` com a decisão explícita do responsável.
 
 ## 11. Dívidas e lacunas conhecidas
 
@@ -262,6 +264,7 @@ Os ADRs 0001 a 0015 foram aceitos no G4 do bloco 1 (2026-12-22). Os ADRs 0016 a 
 | Módulo `profissionais` e contratos entre módulos que recebem a transação | premissa não confirmada (ADR 0029) | spec 0007 | estrutura das próximas specs | Bruno Lucildo |
 | Módulo `clientes` consumindo o evento de vínculo, contrato `ConsultarNomeDaConta` e reconciliação por CLI | premissa não confirmada (ADR 0031) | spec 0009 | estrutura e LGPD | Bruno Lucildo |
 | Módulo `agendamentos` sobre os contratos dos outros módulos, com tabela de eventos | premissa não confirmada (ADR 0033) | spec 0011 | specs 0012 a 0020 | Bruno Lucildo |
+| Grade de horários, escolha de "qualquer profissional" e leituras em lote pelos contratos | premissa não confirmada (ADR 0034) | spec 0012 | specs 0013 a 0019 | Bruno Lucildo |
 | Garantia de entrega dos eventos: tabela transacional + job; SSE em memória | decidido | quiz da Fase 2, 2026-12-22 | comissão e notificações | — |
 | Ferramenta de verificação de dependências: dependency-cruiser | premissa não confirmada (ADR 0016) | spec 0001 | QA | Bruno Lucildo |
 | Pacote `@corteo/cliente-api` e organização do monorepo | premissa não confirmada (ADR 0018) | spec 0001 | monorepo | Bruno Lucildo |

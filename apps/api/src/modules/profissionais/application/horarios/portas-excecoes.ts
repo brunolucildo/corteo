@@ -14,6 +14,14 @@ export abstract class ExcecoesNoPeriodo {
     de: string,
     ate: string,
   ): Promise<ExcecoesDoPeriodo>;
+  /** De vários profissionais numa leitura só; há uma entrada para cada id pedido. */
+  abstract lerEmLote(
+    tx: TransacaoBanco,
+    barbeariaId: string,
+    profissionalIds: readonly string[],
+    de: string,
+    ate: string,
+  ): Promise<Map<string, ExcecoesDoPeriodo>>;
 }
 
 /** Pelo fim de cada exceção em relação a hoje, no fuso da barbearia. */

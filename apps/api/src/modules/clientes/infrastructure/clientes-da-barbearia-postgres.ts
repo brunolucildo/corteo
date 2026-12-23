@@ -16,6 +16,14 @@ export class ClientesDaBarbeariaPostgres extends ClientesDaBarbearia {
     return linhas.length > 0;
   }
 
+  async estaAtivo(tx: TransacaoBanco, barbeariaId: string, id: string): Promise<boolean> {
+    const linhas = await tx
+      .select({ id: cliente.id })
+      .from(cliente)
+      .where(and(eq(cliente.tenantId, barbeariaId), eq(cliente.id, id), eq(cliente.ativo, true)));
+    return linhas.length > 0;
+  }
+
   async idDaConta(
     tx: TransacaoBanco,
     barbeariaId: string,

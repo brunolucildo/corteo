@@ -28,6 +28,8 @@ import {
 
 // Dados FICTÍCIOS. Regras de criação, idempotência, cancelamento e consulta com PostgreSQL real.
 const DIA = '2027-01-11';
+/** Seis dias antes de `DIA`: o cliente só agenda até 7 dias à frente (spec 0012). */
+const NA_JANELA = new Date('2027-01-05T12:00:00.000Z');
 const iso = (hora: string, dia = DIA, offset = '-03:00') => `${dia}T${hora}:00${offset}`;
 const INDISPONIVEL = 'Cliente, profissional ou serviço indisponível.';
 const FORA_DO_HORARIO = 'O profissional não atende neste horário.';
@@ -183,6 +185,7 @@ describe('agendamentos: regras, idempotência, cancelamento e consulta (PostgreS
 
     it('barbeiro não cria (403); cliente cria para si sem informar clienteId e não cria para outro (403)', async () => {
       const prof = await novoProfissional('Papeis');
+      m.relogio.definir(NA_JANELA);
       expect(
         await capturarErro(
           criar('barbeiro', c.contaBarbeiroA, {
@@ -314,6 +317,7 @@ describe('agendamentos: regras, idempotência, cancelamento e consulta (PostgreS
 
   describe('cancelamento', () => {
     async function agendadoParaCliente(prof: string, hora: string): Promise<string> {
+      m.relogio.definir(NA_JANELA);
       const criado = await criar('cliente', c.contaClienteA, {
         profissionalId: prof,
         servicoIds: [c.corteA],
@@ -461,6 +465,7 @@ describe('agendamentos: regras, idempotência, cancelamento e consulta (PostgreS
 
     it('consulta do cliente e do barbeiro não traz cliente.id, ator, motivo nem o histórico do ator', async () => {
       // O barbeiro da cena está associado a `profissionalA`: o agendamento é dele.
+      m.relogio.definir(NA_JANELA);
       const criado = await criar('cliente', c.contaClienteA, {
         profissionalId: c.profissionalA,
         servicoIds: [c.corteA],

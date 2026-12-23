@@ -38,6 +38,7 @@ function selecionar(tx: TransacaoBanco) {
       precoCentavos: servico.precoCentavos,
       duracaoMinutos: servico.duracaoMinutos,
       tempoAdicionalMinutos: servico.tempoAdicionalMinutos,
+      intervaloInicioMinutos: servico.intervaloInicioMinutos,
       ativo: servico.ativo,
       criadoEm: servico.criadoEm,
       atualizadoEm: servico.atualizadoEm,
@@ -104,6 +105,7 @@ export class RepositorioServicoPostgres extends RepositorioServico {
               precoCentavos: dados.precoCentavos,
               duracaoMinutos: dados.duracaoMinutos,
               tempoAdicionalMinutos: dados.tempoAdicionalMinutos,
+              intervaloInicioMinutos: dados.intervaloInicioMinutos,
               categoria,
               ativo: true,
               criadoEm: agora,
@@ -182,6 +184,7 @@ export class AlteracaoServicoPostgres extends AlteracaoServico {
               precoCentavos: servico.precoCentavos,
               duracaoMinutos: servico.duracaoMinutos,
               tempoAdicionalMinutos: servico.tempoAdicionalMinutos,
+              intervaloInicioMinutos: servico.intervaloInicioMinutos,
               ativo: servico.ativo,
             })
             .from(servico)

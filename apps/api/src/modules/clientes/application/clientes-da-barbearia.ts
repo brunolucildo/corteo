@@ -13,6 +13,8 @@ export interface ClienteParaAgenda {
 export abstract class ClientesDaBarbearia {
   /** `true` se o cliente existe e está ativo; a linha fica travada (`FOR SHARE`) até o fim. */
   abstract travarAtivo(tx: TransacaoBanco, barbeariaId: string, id: string): Promise<boolean>;
+  /** Como `travarAtivo`, sem trava: para consultas (spec 0012). */
+  abstract estaAtivo(tx: TransacaoBanco, barbeariaId: string, id: string): Promise<boolean>;
   /** O cadastro ligado à conta, ativo ou não. */
   abstract idDaConta(
     tx: TransacaoBanco,

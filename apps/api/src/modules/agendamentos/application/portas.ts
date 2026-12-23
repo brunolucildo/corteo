@@ -4,7 +4,12 @@ import type { TransacaoBanco } from '../../../shared/executor-transacional.js';
 import type { OrigemAgendamento, StatusAgendamento } from '../domain/agendamento.js';
 import type { Paginacao } from '../../../shared/paginacao.js';
 
-export { STATUS_AGENDAMENTO, type StatusAgendamento } from '../domain/agendamento.js';
+export {
+  MAXIMO_SERVICOS,
+  QUALQUER_PROFISSIONAL,
+  STATUS_AGENDAMENTO,
+  type StatusAgendamento,
+} from '../domain/agendamento.js';
 
 export interface ItemAgendado {
   servicoId: string;
@@ -87,6 +92,13 @@ export type RecorteDeAgendamentos = Paginacao & {
   escopo: Escopo;
 };
 
+/** Só o que a disponibilidade precisa: nada de quem é o agendamento. */
+export interface OcupacaoDoProfissional {
+  profissionalId: string;
+  inicio: Date;
+  fim: Date;
+}
+
 /** Grupo `agendamentos`: só identificadores, sem detalhes. */
 export interface AuditoriaAgendamento {
   acao: 'agendamento.criado' | 'agendamento.cancelado';
@@ -142,6 +154,26 @@ export abstract class RepositorioAgendamento {
     barbeariaId: string,
     recorte: RecorteDeAgendamentos,
   ): Promise<{ itens: AgendamentoDaLista[]; total: number }>;
+  /**
+   * Períodos dos agendamentos não cancelados que alcançam `[de, ate)`, sem trava. `exceto` é o
+   * agendamento a desconsiderar.
+   */
+  abstract ocupacoes(
+    tx: TransacaoBanco,
+    barbeariaId: string,
+    profissionalIds: string[],
+    de: Date,
+    ate: Date,
+    exceto?: string,
+  ): Promise<OcupacaoDoProfissional[]>;
+  /** Agendamentos não cancelados com início em `[de, ate)`, por profissional. */
+  abstract cargaDoDia(
+    tx: TransacaoBanco,
+    barbeariaId: string,
+    profissionalIds: string[],
+    de: Date,
+    ate: Date,
+  ): Promise<Map<string, number>>;
   /** Grava na tabela de eventos, na transação do dado. */
   abstract registrarEvento(
     tx: TransacaoBanco,

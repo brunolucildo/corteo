@@ -53,6 +53,7 @@ function reiniciar(): void {
     precoCentavos: 3000,
     duracaoMinutos: 30,
     tempoAdicionalMinutos: 0,
+    intervaloInicioMinutos: 15,
     ativo: true,
     criadoEm: AGORA,
     atualizadoEm: AGORA,
@@ -242,6 +243,26 @@ describe('PATCH de serviços e categorias: HTTP (app, sem Docker)', () => {
       expect((r.body as { erros: { campo: string }[] }).erros).toEqual([
         { campo: 'categoriaId', mensagem: 'Escolha uma categoria ativa.' },
       ]);
+    });
+  });
+
+  describe('intervalo de início (spec 0012)', () => {
+    it('grava 60; só ele inválido é 422 no campo; com outro inválido é 400 com os dois', async () => {
+      const ok = await patchServico({ intervaloInicioMinutos: 60 });
+      expect(ok.status).toBe(200);
+      expect((ok.body as { intervaloInicioMinutos: number }).intervaloInicioMinutos).toBe(60);
+      for (const intervaloInicioMinutos of [0, -1, 1.5, '30', null]) {
+        const r = await patchServico({ intervaloInicioMinutos });
+        expect(r.status).toBe(422);
+        expect((r.body as { erros: { campo: string }[] }).erros.map((e) => e.campo)).toEqual([
+          'intervaloInicioMinutos',
+        ]);
+      }
+      const misto = await patchServico({ intervaloInicioMinutos: 0, precoCentavos: -1 });
+      expect(misto.status).toBe(400);
+      expect((misto.body as { erros: unknown[] }).erros).toHaveLength(2);
+      expect((await patchServico({ intervaloInicioMinutos: 30 }, barbeiro)).status).toBe(403);
+      expect(estado.servico.intervaloInicioMinutos).toBe(60);
     });
   });
 

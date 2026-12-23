@@ -12,6 +12,7 @@ export const CAMPOS = [
   'preco',
   'duracao',
   'adicional',
+  'intervalo',
 ] as const;
 export type Campo = (typeof CAMPOS)[number];
 export type Valores = Record<Campo, string>;
@@ -24,6 +25,7 @@ export const CAMPO_DA_API: Record<string, Campo> = {
   precoCentavos: 'preco',
   duracaoMinutos: 'duracao',
   tempoAdicionalMinutos: 'adicional',
+  intervaloInicioMinutos: 'intervalo',
 };
 
 export function valoresIniciais(servico: Servico | null): Valores {
@@ -34,6 +36,7 @@ export function valoresIniciais(servico: Servico | null): Valores {
     preco: servico ? textoDeCentavos(servico.precoCentavos) : '',
     duracao: servico ? String(servico.duracaoMinutos) : '',
     adicional: servico ? String(servico.tempoAdicionalMinutos) : '0',
+    intervalo: servico ? String(servico.intervaloInicioMinutos) : '15',
   };
 }
 
@@ -58,7 +61,17 @@ export function lerFormulario(valores: Valores): { dados: DadosServico } | { err
   if (adicional === null) {
     erros.adicional = `Informe o tempo adicional em minutos, de 0 a ${MINUTOS_MAXIMOS}.`;
   }
-  if (Object.keys(erros).length > 0 || preco === null || duracao === null || adicional === null) {
+  const intervalo = lerMinutos(valores.intervalo, 1);
+  if (intervalo === null) {
+    erros.intervalo = `Informe o intervalo em minutos, de 1 a ${MINUTOS_MAXIMOS}.`;
+  }
+  if (
+    Object.keys(erros).length > 0 ||
+    preco === null ||
+    duracao === null ||
+    adicional === null ||
+    intervalo === null
+  ) {
     return { erros };
   }
   const descricao = valores.descricao.trim();
@@ -70,6 +83,7 @@ export function lerFormulario(valores: Valores): { dados: DadosServico } | { err
       precoCentavos: preco,
       duracaoMinutos: duracao,
       tempoAdicionalMinutos: adicional,
+      intervaloInicioMinutos: intervalo,
     },
   };
 }
@@ -83,6 +97,7 @@ export function alteracoes(atual: Servico, dados: DadosServico): MudancaServico 
     precoCentavos: atual.precoCentavos,
     duracaoMinutos: atual.duracaoMinutos,
     tempoAdicionalMinutos: atual.tempoAdicionalMinutos,
+    intervaloInicioMinutos: atual.intervaloInicioMinutos,
   };
   return Object.fromEntries(
     Object.entries(dados).filter(([campo, valor]) => antes[campo as keyof DadosServico] !== valor),
