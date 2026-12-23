@@ -44,7 +44,7 @@ Logs de requisição e de erro não têm e-mail, senha, token, cookie, IP, chave
 > ⚠ A DEFINIR: retenção de `sessao`, `sessao_refresh`, `limite_tentativa` e `consentimento` (hoje nada é apagado) — impacto: jobs de limpeza — dono: Bruno Lucildo (validar com profissional jurídico)
 > ⚠ A DEFINIR: texto e versão definitivos dos termos e da privacidade; base legal do tratamento da conta e dos registros de segurança — impacto: cadastro — dono: Bruno Lucildo
 
-### 3.2 Vínculos, auditoria e profissionais (specs 0005 e 0007, implementado)
+### 3.2 Vínculos, auditoria, profissionais e horários (specs 0005, 0007 e 0008, implementado)
 
 | Dado | Onde | Observação |
 | --- | --- | --- |
@@ -55,12 +55,16 @@ Logs de requisição e de erro não têm e-mail, senha, token, cookie, IP, chave
 | E-mail informado para associar | não é gravado | usado só para localizar a conta; não é devolvido nem logado |
 | Conta associada ou removida | `auditoria` (`detalhes.contaId`) | só identificadores; sem consulta pela API |
 | HMAC da conta do ator e contador de buscas | `limite_tentativa` | segurança (enumeração de e-mails) |
+| Jornada e exceções do profissional (datas e horas em que não trabalha) | `jornada_faixa`, `jornada_intervalo`, `folga`, `ausencia`, `bloqueio` | rotina de uma pessoa; as regras são só do administrador; os demais vínculos veem apenas as janelas livres, sem a causa |
+| Motivo de ausência ou bloqueio (texto livre, 1 a 200) | `ausencia.motivo`, `bloqueio.motivo` | **só o administrador lê**; nunca em log, erro, auditoria ou disponibilidade; a tela pede para não informar dados de saúde (dado sensível), mas nada impede o texto; apagado junto com a regra |
 | Id da barbearia escolhida | `localStorage` do navegador (`corteo.barbearia`) | só o id; apagado ao sair pela interface |
 
 A CLI `vinculo:criar-administrador` recebe o e-mail como argumento e nunca o imprime; o argumento pode ficar no histórico do terminal de quem a executa.
 
 > ⚠ A DEFINIR: retenção de `vinculo` e `auditoria` e efeito da anonimização (ADR 0014) sobre eles — impacto: LGPD — dono: Bruno Lucildo (validar com profissional jurídico)
 > ⚠ A DEFINIR: retenção de `profissional` e efeito da anonimização (ADR 0014) sobre nome de exibição e ligação à conta — impacto: LGPD — dono: Bruno Lucildo (validar com profissional jurídico)
+
+> ⚠ A DEFINIR: retenção das regras de horário (hoje as passadas permanecem até serem removidas), tratamento de um motivo que contenha dado sensível e efeito da anonimização (ADR 0014) sobre `motivo` — impacto: LGPD — dono: Bruno Lucildo (validar com profissional jurídico)
 
 ## 4. Pontos que precisam de parecer ou de decisão do responsável
 
@@ -80,6 +84,7 @@ A CLI `vinculo:criar-administrador` recebe o e-mail como argumento e nunca o imp
 | Anonimização na exclusão | sugestão aprovada | R5C, 2026-12-22 | modelo de dados | — |
 | Lista de acessos sem e-mail e auditoria só com identificadores | premissa não confirmada (ADRs 0025 e 0026) | spec 0005 | LGPD | Bruno Lucildo |
 | Nome de exibição e ligação à conta; e-mail usado só para localizar | premissa não confirmada (ADR 0029) | spec 0007 | LGPD | Bruno Lucildo |
+| Motivo livre opcional ou obrigatório conforme o tipo, só para o administrador, fora de logs e da disponibilidade | premissa não confirmada (ADR 0030) | spec 0008 | LGPD | Bruno Lucildo |
 | Consentimento com data e versão | sugestão aprovada | R5C, 2026-12-22 | cadastro | — |
 | Recuperação de senha: e-mail só com o link, token só como hash, sem e-mail/token/corpo em log, limite por origem 10/h e texto do e-mail provisórios | premissa não confirmada (ADR 0024) | spec 0004 | recuperação | Bruno Lucildo |
 | Dados da conta, aceite versionado provisório e minimização da sessão (sem IP nem origem) | premissa não confirmada (ADRs 0021 e 0022) | spec 0003 | cadastro | Bruno Lucildo |

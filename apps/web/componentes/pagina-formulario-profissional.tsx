@@ -55,6 +55,11 @@ function Conteudo({ barbearia, id }: { barbearia: Vinculo; id: string | null }) 
   const profissional = carga.dados;
   return (
     <>
+      {profissional && (
+        <p className="filtros">
+          <Link href={`/area/profissionais/${profissional.id}/horarios`}>Horários</Link>
+        </p>
+      )}
       <FormularioProfissional
         barbeariaId={barbeariaId}
         profissional={profissional}

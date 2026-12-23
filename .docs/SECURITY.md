@@ -52,7 +52,7 @@ Login: 5 falhas em 15 min por **e-mail + IP**, bloqueio de 15 min; cadastro: 5 r
 
 Guardas globais que negam por padrão (`GuardaAutenticacao` e depois `GuardaBarbearia`); contrato de marcações e respostas em `API.md` §2.1. O vínculo é conferido a cada requisição: desativar ou rebaixar vale na hora, sem encerrar sessões. O último administrador ativo não pode ser desativado nem rebaixado. A entrada por código tem resposta única para código inválido e limite por conta (5 tentativas sem vínculo criado em 15 min). Antes de haver barbearia, a leitura de vínculos usa uma política RLS só de `SELECT` por `conta_id` do token (`DATA.md` §8).
 
-**Matriz de permissões da Fase 1** (serviços e categorias aplicados na spec 0006 e profissionais na 0007; as linhas seguintes virão nas specs 0008 e 0009; alterá-la exige confirmação):
+**Matriz de permissões da Fase 1** (serviços e categorias aplicados na spec 0006, profissionais na 0007 e horários na 0008; a linha de clientes virá na spec 0009; alterá-la exige confirmação):
 
 | Capacidade | Cliente | Barbeiro | Administrador |
 | --- | --- | --- | --- |
@@ -68,6 +68,8 @@ A web esconde o que o papel não permite, mas quem decide é a API.
 **Catálogo (spec 0006):** escrita só com `@Papeis('administrador')`; cliente e barbeiro veem apenas ativos (id inativo responde `404`, filtro `estado` responde `403`). Toda consulta filtra por `tenant_id` além da RLS; categoria de outra barbearia recebe a mesma resposta de inexistente, e a FK composta a barra no banco. Busca e ordenação são parametrizadas, com lista permitida de campos. Sem dado pessoal; alterações do catálogo não são auditadas.
 
 **Profissionais (spec 0007, ADR 0029 `proposto`):** escrita, inclusive associar e remover conta, só com `@Papeis('administrador')`, e o ator é reconfirmado sob trava na mesma transação da mudança de vínculo. Cliente e barbeiro veem só ativos, sem `contaAssociada` e sem serviços inativos. O e-mail serve só para localizar a conta: não é devolvido, gravado nem logado. A resposta de "sem conta" revela ao administrador se um e-mail tem cadastro (risco aceito como premissa, limitado em §2.2). Remover a conta encerra o acesso de barbeiro na hora; desativar o profissional não.
+
+**Horários (spec 0008, ADR 0030 `proposto`):** regras (ler e gravar) só com `@Papeis('administrador')`; a disponibilidade é dos três papéis e devolve apenas janelas. Regra é buscada por barbearia **e** profissional, com `404` único, o que impede alterar regra alheia trocando o id; FK composta barra no banco a referência a profissional de outra barbearia. Entradas limitadas (10 trechos por lista, 7 dias por consulta, motivo de 200). O `motivo` não vai para log, erro, auditoria nem disponibilidade. O ator não é reconfirmado dentro da transação (diferente da associação de conta) e horários não são auditados (premissas).
 
 ## 3. Segredos
 
@@ -132,6 +134,7 @@ Registro de operações administrativas relevantes (contexto §7), nos grupos ap
 | Retenção da auditoria e campos adicionais | A DEFINIR | R5C | LGPD | Bruno Lucildo |
 | Guardas por padrão, leitura por conta, matriz da Fase 1, limite da entrada por código por conta e campos da auditoria | premissa não confirmada (ADRs 0025 e 0026) | spec 0005 | autorização | Bruno Lucildo |
 | Conta por e-mail (limite por conta do ator), acesso encerrado ao remover a conta e auditoria do grupo `profissionais` | premissa não confirmada (ADR 0029) | spec 0007 | autorização e LGPD | Bruno Lucildo |
+| Horários só do administrador, disponibilidade para os três papéis, motivo restrito, sem auditoria | premissa não confirmada (ADR 0030) | spec 0008 | autorização e LGPD | Bruno Lucildo |
 | Atualização de dependências e incidentes | A DEFINIR | — | CI e LGPD | Bruno Lucildo |
 | Argon2id m=19456 KiB, t=2, p=1 | decidido (confirmado pelo responsável) | spec 0003, 2026-12-22 | senhas | — |
 | Argon2id por `node:crypto` (maturidade da API no Node 24; `@node-rs/argon2` como alternativa), JWT HS256 com `jose`, `sessao` e `sessao_refresh`, tabelas globais com grants por coluna | premissa não confirmada (ADR 0021) | spec 0003 | autenticação | Bruno Lucildo |

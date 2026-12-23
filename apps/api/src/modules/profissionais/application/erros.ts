@@ -1,4 +1,8 @@
-export { DadosProfissionalInvalidosError, type ErroCampoDominio } from '../domain/erros.js';
+export {
+  DadosProfissionalInvalidosError,
+  FolgaRepetidaError,
+  type ErroCampoDominio,
+} from '../domain/erros.js';
 
 /** Inexistente, de outra barbearia, id malformado ou inativo para quem não é administrador. */
 export class ProfissionalNaoEncontradoError extends Error {

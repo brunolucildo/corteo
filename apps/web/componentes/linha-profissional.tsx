@@ -34,6 +34,12 @@ export function LinhaProfissional({ profissional, ocupado, aoAlternar }: Proprie
         <Link href={`/area/profissionais/${id}`} aria-label={`Editar profissional ${nomeExibicao}`}>
           Editar
         </Link>
+        <Link
+          href={`/area/profissionais/${id}/horarios`}
+          aria-label={`Horários de ${nomeExibicao}`}
+        >
+          Horários
+        </Link>
         <Ativacao
           ativo={ativo}
           ocupado={ocupado}

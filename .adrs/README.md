@@ -33,3 +33,4 @@ O modelo está em `.docs/RULES.md`, seção 5. Crie ADR quando a decisão mudar 
 | 0027 | Dinheiro em inteiro de centavos | proposto |
 | 0028 | Convenção de listagem: paginação, busca, filtros e ordenação | proposto |
 | 0029 | Associação conta–profissional e contratos entre módulos na mesma transação | proposto |
+| 0030 | Horários recorrentes em minutos locais e disponibilidade configurada | proposto |
