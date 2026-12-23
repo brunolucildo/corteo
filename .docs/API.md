@@ -2,7 +2,7 @@
 
 > **Público:** agentes de código e pessoas que vão atuar no projeto.
 > **Fonte de verdade:** este arquivo (alvo); depois, o OpenAPI gerado pela API.
-> **Status:** alvo; implementado até aqui: `GET /v1/saude`, `problem+json`, correlação, CORS e geração do OpenAPI (spec 0001), autenticação e sessões (specs 0003 e 0004), vínculos, acessos e auditoria de acesso (spec 0005), categorias e serviços com a convenção de listagem (spec 0006), profissionais (spec 0007), horários dos profissionais (spec 0008) e clientes (spec 0009)
+> **Status:** alvo; implementado até aqui: `GET /v1/saude`, `problem+json`, correlação, CORS e geração do OpenAPI (spec 0001), autenticação e sessões (specs 0003 e 0004), vínculos, acessos e auditoria de acesso (spec 0005), categorias e serviços com a convenção de listagem (spec 0006), profissionais (spec 0007), horários dos profissionais (spec 0008), clientes (spec 0009) e núcleo do agendamento (spec 0011)
 > **Última revisão aprovada por:** Bruno Lucildo em 2026-12-22
 
 ## 1. Estilo e contrato
@@ -138,6 +138,33 @@ Todas exigem `Authorization: Bearer` e `X-Barbearia`, são **só do administrado
 - **Busca:** trecho literal do nome ou e-mail (sem diferenciar caixa; acento importa) e, se o texto tiver só dígitos e pontuação com 3 ou mais dígitos, do telefone. **Não busca CPF.**
 - **Erros:** `400` por campo (`nome`, `telefone`, `email`, `cpf`, `dataNascimento`, `ativo`); `404` único (malformado, inexistente ou de outra barbearia); `409` em `cpf` (CPF já usado, inclusive por inativo), sem dizer de quem. Mensagens não repetem o valor enviado.
 
+### Rotas de agendamentos (spec 0011, ADR 0033 `proposto`)
+
+Todas exigem `Authorization: Bearer` e `X-Barbearia` e respondem `Cache-Control: no-store`. Não há exclusão. Editar e reagendar chegam na spec 0014.
+
+| Método e caminho | Acesso | Resposta | `operationId` |
+| --- | --- | --- | --- |
+| `POST /v1/agendamentos` `{ clienteId?, profissionalId, servicoIds, inicio, observacoes? }` | administrador, cliente | `201` detalhe; `400`; `403`; `409`; `422`; `503` | `criarAgendamento` |
+| `GET /v1/agendamentos` | os três papéis | `200` lista (§1.3); `400`; `403` | `listarAgendamentos` |
+| `GET /v1/agendamentos/{id}` | os três papéis | `200` detalhe; `403`; `404` | `consultarAgendamento` |
+| `POST /v1/agendamentos/{id}/cancelar` `{ motivo? }` | administrador, cliente | `200` detalhe; `400`; `403`; `404`; `422` | `cancelarAgendamento` |
+
+- **Criação:** `clienteId` é obrigatório para o administrador; para o cliente vem do cadastro da conta (enviar outro é `403`). `inicio` é ISO 8601 com fuso (`Z` ou `±hh:mm`), em minuto inteiro, entre 2000 e 2100; `servicoIds` de 1 a 20, sem repetição; `observacoes` até 300. O fim é o início mais a soma das durações e o **maior** tempo adicional, e o intervalo inteiro precisa caber numa janela da data local do início.
+- **Lacuna temporária:** a janela em que o cliente pode marcar (de 1 h a 7 dias) só chega na spec 0012. Até lá a API aceita o cliente fora dela; só o passado é recusado.
+- **`Idempotency-Key`** (opcional, `^[A-Za-z0-9._-]{8,64}$`): única por barbearia e conta, **sem expirar**. Repetir o mesmo pedido devolve `201` com o mesmo agendamento no estado atual, sem novo evento; a mesma chave com outro conteúdo é `422`. Recusa (`409`, `422`) não prende a chave. Depois de um `503`, repetir com a mesma chave é seguro.
+- **Lista:** filtros `de` e `ate` (`AAAA-MM-DD`, dias inclusivos no fuso da barbearia, pelo início; `de` depois de `ate` dá lista vazia), `profissionalId`, `clienteId`, `servicoId` e `status` (um ou mais, por vírgula); `ordenar=inicio` (padrão) ou `-inicio`; `pagina` e `tamanho`. O escopo do papel se soma aos filtros: cliente vê os seus, barbeiro os do seu profissional (sem profissional, lista vazia).
+- **Item:** `{ id, inicio, fim, status, origem, cliente, profissional, itens, criadoEm, atualizadoEm }`. `cliente` é `{ id, nome }` para o administrador e `{ nome }` para os demais. O detalhe acrescenta `observacoes` (para quem pode ver o agendamento), `motivoCancelamento` (só administrador) e `historico` (o ator só para o administrador). A lista não traz observações, motivo nem histórico.
+- **Status:** `agendado`, `confirmado`, `em_atendimento`, `concluido`, `cancelado`, `cliente_ausente`. Nesta spec só há criação (`agendado`) e cancelamento.
+- **Cancelamento:** de `agendado` ou `confirmado`; o cliente até 2 h antes do início (exatamente 2 h vale), o administrador antes do início. `motivo` (até 200) é só do administrador. Já cancelado responde `200` sem mudança.
+
+| Status | Quando |
+| --- | --- |
+| `400` | pedido malformado: campo ausente, tipo, UUID, data, serviço repetido, filtro ou chave fora do formato |
+| `403` | papel sem permissão (barbeiro não cria nem cancela); cliente agindo sobre outro cliente ou agendamento |
+| `404` | consulta de agendamento inexistente ou fora do escopo do papel; outra barbearia, também no cancelamento |
+| `409` | só sobreposição: `Este horário não está mais disponível.`, sem dado do outro agendamento |
+| `422` | regra: observações ou motivo longos, motivo do cliente, passado, fora da jornada, folga, ausência ou bloqueio (mensagem única), serviço não executado, cliente, profissional ou serviço inativo ou inexistente (mesma mensagem), prazo, situação, chave reutilizada |
+
 ### Erros das rotas de autenticação (spec 0003)
 
 | Status | Quando | Corpo e cabeçalhos |
@@ -152,7 +179,7 @@ Todas exigem `Authorization: Bearer` e `X-Barbearia`, são **só do administrado
 
 Todos os erros têm `correlationId` e nenhum eco de e-mail, senha ou token.
 
-A guarda global nega por padrão; rotas abertas usam `@Publica()`. Respostas com token levam `Cache-Control: no-store`. CORS: origem `WEB_ORIGEM`, com credenciais, métodos `GET`, `HEAD`, `POST`, `PATCH`, `DELETE`; cabeçalhos permitidos `Content-Type`, `Authorization`, `X-Correlation-Id`, `X-Corteo-Requisicao` e `X-Barbearia`; expõe `X-Correlation-Id` e `Retry-After` (a web mostra o tempo do bloqueio). **Limite de tentativas (R8):** login com 5 falhas em 15 min por e-mail + IP, e cadastro com 5 respostas `409` em 15 min por IP, bloqueiam por 15 min com `429` `application/problem+json` e cabeçalho `Retry-After` (segundos), idêntico para conta existente ou não. A origem é o IP da requisição; `TRUST_PROXY` fica **desligado** por padrão (o `X-Forwarded-For` é forjável) e só deve ser ligado atrás de proxy conhecido (inteiro = nº de proxies confiáveis). Premissas não confirmadas (ADRs 0021 a 0023, `proposto`): refresh de 30 dias absoluto; limite por e-mail + IP; limite do cadastro 5/15 min por origem; renovação simultânea com o mesmo refresh encerra a sessão. As respostas 400, 409 e 429 ainda não têm schema `Problema` no OpenAPI (o contrato gerado só descreve os sucessos); dívida registrada.
+A guarda global nega por padrão; rotas abertas usam `@Publica()`. Respostas com token levam `Cache-Control: no-store`. CORS: origem `WEB_ORIGEM`, com credenciais, métodos `GET`, `HEAD`, `POST`, `PATCH`, `DELETE`; cabeçalhos permitidos `Content-Type`, `Authorization`, `X-Correlation-Id`, `X-Corteo-Requisicao`, `X-Barbearia` e `Idempotency-Key` (spec 0011); expõe `X-Correlation-Id` e `Retry-After` (a web mostra o tempo do bloqueio). **Limite de tentativas (R8):** login com 5 falhas em 15 min por e-mail + IP, e cadastro com 5 respostas `409` em 15 min por IP, bloqueiam por 15 min com `429` `application/problem+json` e cabeçalho `Retry-After` (segundos), idêntico para conta existente ou não. A origem é o IP da requisição; `TRUST_PROXY` fica **desligado** por padrão (o `X-Forwarded-For` é forjável) e só deve ser ligado atrás de proxy conhecido (inteiro = nº de proxies confiáveis). Premissas não confirmadas (ADRs 0021 a 0023, `proposto`): refresh de 30 dias absoluto; limite por e-mail + IP; limite do cadastro 5/15 min por origem; renovação simultânea com o mesmo refresh encerra a sessão. As respostas 400, 409 e 429 ainda não têm schema `Problema` no OpenAPI (o contrato gerado só descreve os sucessos); dívida registrada.
 
 O prefixo global `v1` é aplicado a todas as rotas; a rota sem prefixo (`/saude`) devolve 404.
 
@@ -161,7 +188,8 @@ O prefixo global `v1` é aplicado a todas as rotas; a rota sem prefixo (`/saude`
 - **Erro:** `application/problem+json` com `type` (`about:blank`), `title`, `status`, `detail`, `instance` (sem query string) e `correlationId`; no 503, também `componentes`. Erros 5xx não expõem mensagem nem stack.
 - **Correlação:** `X-Correlation-Id` aceito se casar `^[A-Za-z0-9._-]{8,64}$`, senão a API gera um UUID; sempre devolvido no cabeçalho da resposta e no `correlationId`.
 - **CORS:** apenas a origem da variável `WEB_ORIGEM` (métodos e cabeçalhos em §1.1, com credenciais desde a spec 0003); sem a variável, nenhum cabeçalho CORS é enviado.
-- **Erro por campo:** `erros: [{ campo, mensagem }]` nas respostas `400` e `409` (spec 0003).
+- **Erro por campo:** `erros: [{ campo, mensagem }]` nas respostas `400` e `409` (spec 0003) e, quando há campo a apontar, `422` (spec 0011).
+- **`400` x `422` (spec 0011):** `400` é pedido malformado; `422` é pedido bem formado que uma regra de negócio recusa (ADR 0033).
 
 ## 1.3 Convenção de listagem (spec 0006, ADR 0028 `proposto`)
 
@@ -176,7 +204,7 @@ O prefixo global `v1` é aplicado a todas as rotas; a rota sem prefixo (`/saude`
 | `categoriaId` | só em `/v1/servicos` |
 | `servicoId` | só em `/v1/profissionais`; serviço inativo filtrado por quem não é administrador devolve lista vazia |
 
-**Campos de `ordenar`:** serviços: `nome`, `precoCentavos`, `duracaoMinutos`, `atualizadoEm`; categorias: `nome`, `atualizadoEm`; profissionais: `nomeExibicao` (padrão, no lugar de `nome`), `atualizadoEm`; clientes: `nome`, `atualizadoEm` (a `busca` cobre nome, e-mail e telefone, ver as rotas de clientes). Valor inválido ou parâmetro repetido é `400` com `erros` por campo; parâmetro desconhecido é ignorado. As listas de acessos e auditoria (spec 0005) só paginam.
+**Campos de `ordenar`:** serviços: `nome`, `precoCentavos`, `duracaoMinutos`, `atualizadoEm`; categorias: `nome`, `atualizadoEm`; profissionais: `nomeExibicao` (padrão, no lugar de `nome`), `atualizadoEm`; clientes: `nome`, `atualizadoEm` (a `busca` cobre nome, e-mail e telefone, ver as rotas de clientes). Valor inválido ou parâmetro repetido é `400` com `erros` por campo; parâmetro desconhecido é ignorado. As listas de acessos e auditoria (spec 0005) só paginam. A de agendamentos (spec 0011) não tem `busca` nem `estado`: ordena por `inicio` (padrão) e tem filtros próprios (ver as rotas).
 
 ## 2. Autenticação
 
@@ -198,6 +226,7 @@ Autenticação própria: token de acesso curto (JWT, 15 min) e refresh com rota�
 
 ## 4. Idempotência e webhooks
 
+- A criação de agendamento aceita `Idempotency-Key` (spec 0011, ver as rotas de agendamentos).
 - O webhook do Mercado Pago **não pode gerar processamento duplicado de pagamento** (`BUSINESS.md` 6.4). O evento recebido é registrado para garantir isso.
 - Payloads completos de webhooks não são logados.
 
@@ -230,4 +259,5 @@ Autenticação própria: token de acesso curto (JWT, 15 min) e refresh com rota�
 | Rotas de profissionais, conta por e-mail, erros 400/404/409/429 e filtro `servicoId` | premissa não confirmada (ADR 0029) | spec 0007 | web, mobile e specs 0008 e Fase 2 | Bruno Lucildo |
 | Rotas de horários, erros 400/403/404/409, `periodo` e disponibilidade configurada | premissa não confirmada (ADR 0030) | spec 0008 | web, mobile e Fase 2 | Bruno Lucildo |
 | Rotas de clientes, CPF mascarado e só no detalhe, erros 400/404/409 e busca sem CPF | premissa não confirmada (ADR 0031) | spec 0009 | web, mobile e Fase 2 | Bruno Lucildo |
+| Rotas de agendamentos, `422`, `Idempotency-Key` sem expirar; janela do cliente só na spec 0012 | premissa não confirmada (ADR 0033) | spec 0011 | web, mobile e specs 0012 a 0019 | Bruno Lucildo |
 | SSE no React Native e em várias instâncias | A DEFINIR | R5A | mobile e escala | Bruno Lucildo |

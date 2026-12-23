@@ -1,13 +1,13 @@
 # Plano — Núcleo do agendamento
 
-- **Status:** pronto para implementar
+- **Status:** implementado (aguarda PR e revisão)
 - **Slug:** agendamentos-nucleo
 - **Spec:** `.specs/0011-agendamentos-nucleo.md`
 - **Data:** 2026-12-22
 - **Fase:** 2 — Agendamentos (spec habilitadora; mapa em `.plans/fase-2-agendamentos-breakdown.md`)
 - **Branch sugerida:** feat/0011-agendamentos-nucleo
 - **Depende de (planos):** planos da Fase 1: 0005-identidade-vinculos-papeis, 0006-servicos-cadastro, 0007-profissionais-cadastro, 0008-profissionais-horarios, 0009-clientes-cadastro (e, por eles, 0001 e 0002)
-- **Bloqueios herdados da spec:** nenhuma pergunta bloqueante na spec. Bloqueios do plano: comandos de gate A DEFINIR (0001); validação do Advisor pendente.
+- **Bloqueios herdados da spec:** nenhuma pergunta bloqueante na spec. Os bloqueios antigos do plano (gates e validação do Advisor) foram resolvidos em 2026-12-23.
 
 ## Reconciliação com o Advisor (2026-12-23)
 **Prevalece** sobre as seções seguintes (rotas, caminhos, fatias, riscos e perguntas antigas).
@@ -193,7 +193,7 @@ Sem sistema externo. Internas: módulos `servicos`, `profissionais` (jornada/blo
 - Decisão (spec/mapa): só Cancelado libera o horário; tempo adicional é o maior, uma vez; cliente pode ter agendamentos sobrepostos em profissionais diferentes; prazo de 2 h é constante; eventos híbridos (tabela transacional + job; SSE em memória após commit).
 - Decisão (spec §11): motivo de cancelamento do administrador opcional, invisível ao cliente.
 - Premissa (reversível): intervalos semiabertos `[início, fim)`. Impacto: horários oferecidos na 0012.
-- Premissa (reversível): cabeçalho `Idempotency-Key` gerado por tentativa; chave guardada por `(tenant_id, conta, chave)` por 24 h; reuso da chave com conteúdo diferente → 422. Impacto: 0014 e 0015; registrar em `API.md`.
+- Premissa (reversível): cabeçalho `Idempotency-Key` gerado por tentativa; chave guardada por `(tenant_id, conta, chave)` por 24 h (**substituído** pela premissa 7 da Reconciliação: a chave não expira); reuso da chave com conteúdo diferente → 422. Impacto: 0014 e 0015; registrar em `API.md`.
 - Premissa (reversível): limite do motivo de cancelamento 200 caracteres; observações do administrador também ≤300.
 - Premissa (reversível): a 0011 entrega um publicador com dois efeitos: grava `evento_dominio` na transação e dispara, após o commit, um barramento em memória (consumido pela 0013). O despacho por job (pg-boss) fica para a 0017/0020 (ver Perguntas abertas).
 - Dúvida em aberto: divisão da spec (13 Must) — fatias do plano já a quebram em 6; sem novo PR.
@@ -209,13 +209,13 @@ Sem sistema externo. Internas: módulos `servicos`, `profissionais` (jornada/blo
 ## Fatias de implementação
 | # | Fatia | Requisitos | Testes | Status |
 | - | ----- | ---------- | ------ | ------ |
-| 1 | Caminho mais fino: migration com `agendamento`+`agendamento_item`+restrição de exclusão; `POST /v1/agendamentos` do administrador com profissional e horário explícitos, cálculo do fim e 409 em sobreposição | R1, R3, R4 | Unitário (TDD): fim com serviços 30+20 e adicional 10; integração (PostgreSQL real): sobreposição recusada, intervalos semiabertos, Cancelado libera; E2E API Playwright: criar e conflito | pendente |
-| 2 | Snapshot e concorrência | R2, R5 | Integração: alterar serviço não muda o item; duas criações simultâneas (Promise.all) → 201 e 409 | pendente |
-| 3 | Validações de criação e permissões de criação | R6, R1 (422 observações), R12 | Integração: folga/ausência/férias/bloqueio → 422, serviço não executado → 422, cliente/profissional inativo; barbeiro 403; cliente só para si; teste de isolamento A×B | pendente |
-| 4 | Idempotência da criação | R13 | Integração: mesma chave+conteúdo → um só registro e mesma resposta; chave com conteúdo diferente → 422; E2E de repetição | pendente |
-| 5 | Cancelamento, histórico, motivo | R7, R8, R9 | Unitário: matriz papel×prazo×status; integração: 90 min → 422, administrador após início → 422, barbeiro 403, alheio 403, repetição idempotente (200, sem novo histórico), motivo não vaza ao cliente; E2E API | pendente |
-| 6 | Eventos transacionais e auditoria | R10 | Integração: evento e auditoria gravados na transação e ausentes no rollback; payload sem PII; E2E API cobre criar→conflito→cancelar | pendente |
-| 7 | Consulta e listagem por papel | R11, R12 | Integração: filtros (período, profissional, cliente, serviço, status), ordem, paginação; barbeiro só os seus e só o nome do cliente; barbeiro sem profissional → vazio; RLS A×B | pendente |
+| 1 | Caminho mais fino: migration com `agendamento`+`agendamento_item`+restrição de exclusão; `POST /v1/agendamentos` do administrador com profissional e horário explícitos, cálculo do fim e 409 em sobreposição | R1, R3, R4 | Unitário (TDD): fim com serviços 30+20 e adicional 10; integração (PostgreSQL real): sobreposição recusada, intervalos semiabertos, Cancelado libera; E2E API Playwright: criar e conflito | feita |
+| 2 | Snapshot e concorrência | R2, R5 | Integração: alterar serviço não muda o item; duas criações simultâneas (Promise.all) → 201 e 409 | feita |
+| 3 | Validações de criação e permissões de criação | R6, R1 (422 observações), R12 | Integração: folga/ausência/férias/bloqueio → 422, serviço não executado → 422, cliente/profissional inativo; barbeiro 403; cliente só para si; teste de isolamento A×B | feita |
+| 4 | Idempotência da criação | R13 | Integração: mesma chave+conteúdo → um só registro e mesma resposta; chave com conteúdo diferente → 422; E2E de repetição | feita |
+| 5 | Cancelamento, histórico, motivo | R7, R8, R9 | Unitário: matriz papel×prazo×status; integração: 90 min → 422, administrador após início → 422, barbeiro 403, alheio 403, repetição idempotente (200, sem novo histórico), motivo não vaza ao cliente; E2E API | feita |
+| 6 | Eventos transacionais e auditoria | R10 | Integração: evento e auditoria gravados na transação e ausentes no rollback; payload sem PII; E2E API cobre criar→conflito→cancelar | feita |
+| 7 | Consulta e listagem por papel | R11, R12 | Integração: filtros (período, profissional, cliente, serviço, status), ordem, paginação; barbeiro só os seus e só o nome do cliente; barbeiro sem profissional → vazio; RLS A×B | feita |
 
 ## Arquivos previstos
 - `apps/api/src/modules/agendamentos/{domain,application,infrastructure,presentation}/` — entidade, casos de uso, repositório Drizzle, controller
@@ -239,18 +239,21 @@ Sem sistema externo. Internas: módulos `servicos`, `profissionais` (jornada/blo
 - Rollback: migration reversível (drop das 5 tabelas e das políticas) enquanto não há dados reais; revert do PR.
 
 ## Critério de pronto
-- [ ] R1–R13 e os 8 critérios da §6 da spec verificados por teste.
-- [ ] Testes obrigatórios de `TESTING.md` §5 (isolamento, conflito de agenda) na suíte.
-- [ ] Gates de `QA.md` §3 passando (comandos A DEFINIR na 0001).
-- [ ] `DATA.md` (modelo), `API.md` (rotas, `Idempotency-Key`, catálogo de eventos) e `SECURITY.md` §6 atualizados.
-- [ ] ADR da restrição de exclusão/eventos criado.
-- [ ] Sem PII em log, evento, auditoria ou erro.
+
+Evidências de 2026-12-23. Contagens finais de teste informadas na aprovação do Tester: 879 unitários e de app (740 na API, 39 web, 31 cliente-api, 69 mobile) e 435 de integração.
+
+- [x] R1–R13 e os 8 critérios da §6 da spec verificados por teste (unitário, app, integração e E2E).
+- [x] Testes obrigatórios de `TESTING.md` §5 (isolamento, conflito de agenda) na suíte: integração, grupos "sobreposição", "concorrência" e "grants, RLS e chaves estrangeiras".
+- [x] Gates de `QA.md` §3 passando: `lint`, `format:check`, `typecheck`, `build`, `test` (740 API, 39 web, 31 cliente-api, 69 mobile), `test:integration` (435), `deps:verificar`, `verificar:contrato` e `test:e2e` (193).
+- [x] `DATA.md` (§13), `API.md` (rotas, `Idempotency-Key`, lacuna da janela do cliente), `SECURITY.md` (matriz e §6), `COMPLIANCE.md`, `ARCHITECTURE.md`, `AGENTS.md`, `QA.md` e `TESTING.md` atualizados.
+- [x] ADR 0033 (`proposto`) criado; reversão das migrations `0014` e `0015` exercitada em contêiner descartável.
+- [x] Sem PII em log, evento, auditoria ou erro: sentinelas em `agendamentos.app.spec.ts` (inclusive no 500) e na integração (evento e auditoria).
 
 ## Perguntas abertas
 | Pergunta | Impacto | Bloqueante? | Quem decide |
 | -------- | ------- | ----------- | ----------- |
-| Validação do plano pelo Advisor (Opus) pendente | liberar código | Sim (para implementar) | Bruno Lucildo / Advisor |
-| Comandos dos gates de `QA.md` "A DEFINIR" até a 0001 | gates | Sim (até a 0001) | Bruno Lucildo |
+| Validação do plano pelo Advisor (Opus) pendente | liberar código | Resolvida (2026-12-23) | Bruno Lucildo / Advisor |
+| Comandos dos gates de `QA.md` "A DEFINIR" até a 0001 | gates | Resolvida (2026-12-23) | Bruno Lucildo |
 | Nome do cabeçalho e retenção da chave de idempotência | `API.md`, 0014/0015 | Não (premissa acima) | Bruno Lucildo |
 | Retenção de `evento_dominio` processado (definida no plano da 0020) | operação | Não | Bruno Lucildo |
 | Retenção de agendamentos e observações (LGPD) | `DATA.md` §4 | Não | Bruno Lucildo |

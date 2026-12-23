@@ -23,6 +23,11 @@ type AssuntoAuditoria =
       grupo: 'clientes';
       acao: 'cliente.criado' | 'cliente.alterado' | 'cliente.ativado' | 'cliente.desativado';
       alvo: { tipo: 'cliente'; id: string };
+    }
+  | {
+      grupo: 'agendamentos';
+      acao: 'agendamento.criado' | 'agendamento.cancelado';
+      alvo: { tipo: 'agendamento'; id: string };
     };
 
 export type RegistroAuditoria = AssuntoAuditoria & {

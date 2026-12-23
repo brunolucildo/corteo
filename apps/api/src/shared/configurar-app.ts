@@ -36,6 +36,7 @@ export function configurarApp(app: INestApplication): void {
         'X-Correlation-Id',
         'X-Corteo-Requisicao',
         CABECALHO_BARBEARIA,
+        'Idempotency-Key',
       ],
       exposedHeaders: ['X-Correlation-Id', 'Retry-After'],
     });

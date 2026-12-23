@@ -6,11 +6,13 @@ import { ExecutorTransacional } from '../../shared/executor-transacional.js';
 import { Relogio } from '../../shared/relogio.js';
 import { ConsultarNomeDaConta, IdentidadeAcessoModule } from '../identidade-acesso/index.js';
 import { AlterarCliente } from './application/alterar-cliente.js';
+import { ClientesDaBarbearia } from './application/clientes-da-barbearia.js';
 import { ConsultarCliente } from './application/consultar-cliente.js';
 import { CriarCliente } from './application/criar-cliente.js';
 import { GarantirClienteDaConta } from './application/garantir-cliente-da-conta.js';
 import { ListarClientes } from './application/listar-clientes.js';
 import { RepositorioCliente } from './application/portas.js';
+import { ClientesDaBarbeariaPostgres } from './infrastructure/clientes-da-barbearia-postgres.js';
 import { RepositorioClientePostgres } from './infrastructure/repositorio-cliente-postgres.js';
 import { ClientesController } from './presentation/clientes.controller.js';
 
@@ -20,6 +22,7 @@ import { ClientesController } from './presentation/clientes.controller.js';
   controllers: [ClientesController],
   providers: [
     { provide: RepositorioCliente, useFactory: () => new RepositorioClientePostgres() },
+    { provide: ClientesDaBarbearia, useFactory: () => new ClientesDaBarbeariaPostgres() },
     {
       provide: CriarCliente,
       useFactory: (
@@ -65,6 +68,7 @@ import { ClientesController } from './presentation/clientes.controller.js';
       inject: [ExecutorTransacional, RepositorioCliente, ConsultarNomeDaConta, Relogio],
     },
   ],
+  exports: [ClientesDaBarbearia],
 })
 export class ClientesModule implements OnModuleInit {
   constructor(

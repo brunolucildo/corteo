@@ -81,3 +81,26 @@ export function calcularDisponibilidadeConfigurada(
     ];
   });
 }
+
+/**
+ * `[inicio, fim)` cabe inteiro nas janelas? Compara instantes, nunca `HH:MM`. Janelas encostadas são
+ * unidas antes: um bloqueio dentro do salto de horário de verão as produz (ADR 0030).
+ */
+export function intervaloCabeNasJanelas(
+  janelas: readonly Pick<Janela, 'inicioEm' | 'fimEm'>[],
+  inicio: Date,
+  fim: Date,
+): boolean {
+  const unidas: { inicioEm: Date; fimEm: Date }[] = [];
+  for (const { inicioEm, fimEm } of [...janelas].sort(
+    (a, b) => a.inicioEm.getTime() - b.inicioEm.getTime(),
+  )) {
+    const ultima = unidas.at(-1);
+    if (ultima && inicioEm <= ultima.fimEm) {
+      if (fimEm > ultima.fimEm) ultima.fimEm = fimEm;
+    } else {
+      unidas.push({ inicioEm, fimEm });
+    }
+  }
+  return unidas.some((janela) => janela.inicioEm <= inicio && fim <= janela.fimEm);
+}

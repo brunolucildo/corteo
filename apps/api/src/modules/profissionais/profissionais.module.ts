@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { ConsultarFusoDaBarbearia } from '../../nucleo/barbearia/application/consultar-fuso-da-barbearia.js';
 import { BarbeariaModule } from '../../nucleo/barbearia/barbearia.module.js';
 import { ExecutorTransacional } from '../../shared/executor-transacional.js';
 import { Relogio } from '../../shared/relogio.js';
@@ -14,10 +15,14 @@ import { AlterarProfissional } from './application/alterar-profissional.js';
 import { ConsultarProfissional } from './application/consultar-profissional.js';
 import { CriarProfissional } from './application/criar-profissional.js';
 import { ListarProfissionais } from './application/listar-profissionais.js';
+import { ExcecoesNoPeriodo } from './application/horarios/portas-excecoes.js';
+import { RepositorioJornada } from './application/horarios/portas.js';
 import { ContaDoProfissional, RepositorioProfissional } from './application/portas.js';
+import { ProfissionaisDaBarbearia } from './application/profissionais-da-barbearia.js';
 import { RemoverConta } from './application/remover-conta.js';
 import { VisaoDeProfissionais } from './application/visao.js';
 import { ContaDoProfissionalPostgres } from './infrastructure/conta-do-profissional-postgres.js';
+import { ProfissionaisDaBarbeariaPostgres } from './infrastructure/profissionais-da-barbearia-postgres.js';
 import { RepositorioProfissionalPostgres } from './infrastructure/repositorio-profissional-postgres.js';
 import { PROVIDERS_DE_HORARIOS } from './horarios.providers.js';
 import { ExcecoesController } from './presentation/horarios/excecoes.controller.js';
@@ -93,6 +98,22 @@ import { ProfissionaisController } from './presentation/profissionais.controller
       ): ConsultarProfissional => new ConsultarProfissional(executor, profissionais, visao),
       inject: [ExecutorTransacional, RepositorioProfissional, VisaoDeProfissionais],
     },
+    {
+      provide: ProfissionaisDaBarbearia,
+      useFactory: (
+        profissionais: RepositorioProfissional,
+        jornadas: RepositorioJornada,
+        excecoes: ExcecoesNoPeriodo,
+        fuso: ConsultarFusoDaBarbearia,
+      ): ProfissionaisDaBarbearia =>
+        new ProfissionaisDaBarbeariaPostgres(profissionais, jornadas, excecoes, fuso),
+      inject: [
+        RepositorioProfissional,
+        RepositorioJornada,
+        ExcecoesNoPeriodo,
+        ConsultarFusoDaBarbearia,
+      ],
+    },
     { provide: ContaDoProfissional, useFactory: () => new ContaDoProfissionalPostgres() },
     {
       provide: AssociarConta,
@@ -143,5 +164,6 @@ import { ProfissionaisController } from './presentation/profissionais.controller
       ],
     },
   ],
+  exports: [ProfissionaisDaBarbearia],
 })
 export class ProfissionaisModule {}

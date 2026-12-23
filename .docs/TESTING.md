@@ -121,6 +121,13 @@ As regras de agenda dependem de data e hora; nenhum código de negócio deve cha
 - **E2E (`e2e/api/cliente-modo-corpo.spec.ts`):** o cliente em modo `corpo` contra a API real, sem o app.
 - **Limites:** o Jest não calcula layout nem roda o app nativo; execução em aparelho fica no checklist manual (plano 0010 §6).
 
+### 4.10 Agendamentos (spec 0011, implementado; ADR 0033)
+
+- **Unitário:** fim e leitura do pedido, matriz de cancelamento (limites exatos), contenção em janelas (inclusive horário de verão), erro de exclusão, casos de uso e filtros da listagem.
+- **App (`agendamentos.app.spec.ts`, sem Docker):** `400`/`403`/`404`/`409`/`422`, chaves da resposta por papel, CORS com `Idempotency-Key` e sentinelas de texto livre em erro e log (inclusive no `500`).
+- **Integração (`agendamentos-persistencia` e `agendamentos-regras`; apoio em `apps/api/test/agendamentos-integracao.ts`):** restrição sozinha com SQL direto, criações e cancelamentos simultâneos, idempotência, grants, RLS, FKs entre barbearias, evento e auditoria no commit e no rollback.
+- **E2E (`e2e/api/agendamentos.spec.ts`):** criar, conflito, cancelar e permissões; **escrito, ainda não executado**.
+
 > ⚠ A DEFINIR: dublês de Mercado Pago, Supabase Storage e Expo Push (fake, sandbox ou dublê) — impacto: specs de integração — dono: Bruno Lucildo
 
 ## 5. Testes que o projeto exige por decisão
@@ -128,7 +135,7 @@ As regras de agenda dependem de data e hora; nenhum código de negócio deve cha
 Aprovados pelo responsável em 2026-12-22 (G4 do bloco 2):
 
 - **Isolamento entre tenants:** provar que uma barbearia não lê nem escreve dados de outra (ADR 0004). Implementado na spec 0002 (§4.3).
-- **Conflito de agenda:** provar que dois agendamentos simultâneos no mesmo horário não coexistem (ADR 0009).
+- **Conflito de agenda:** provar que dois agendamentos simultâneos no mesmo horário não coexistem (ADR 0009). Implementado na spec 0011 (§4.10).
 - **Idempotência de pagamento:** o mesmo evento do gateway não é processado duas vezes (`BUSINESS.md` 6.4).
 
 Esses testes são obrigatórios na suíte, mas **não** são gate de merge (`QA.md` seção 3).

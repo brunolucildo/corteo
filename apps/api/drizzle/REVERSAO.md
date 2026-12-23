@@ -147,3 +147,29 @@ DROP TABLE IF EXISTS cliente;
 -- Só insere em `cliente` e em `auditoria`: não há esquema a desfazer. Remover a tabela (0012) apaga os
 -- cadastros criados. Para reaplicar só a 0013, remova o registro dela: repetir não duplica cliente.
 ```
+
+## 0014_tabelas_agendamento
+
+Exercitada em 2026-12-23 num contêiner descartável, junto com a 0015: reverter, remover os dois registros
+e reaplicar.
+
+```sql
+-- Apaga TODOS os agendamentos, itens e históricos. A restrição de exclusão, a política, os índices e os
+-- privilégios somem com as tabelas; a extensão `btree_gist` (0000) fica. Reverta antes o código que as
+-- usa. Precisa vir antes de reverter a 0012, a 0010 e a 0009 (referenciam `cliente`, `profissional` e
+-- `servico`).
+DROP TABLE IF EXISTS agendamento_historico_status;
+DROP TABLE IF EXISTS agendamento_item;
+DROP TABLE IF EXISTS agendamento;
+```
+
+## 0015_tabela_evento_dominio
+
+Exercitada em 2026-12-23 num contêiner descartável, junto com a 0014: reverter, remover os dois registros
+e reaplicar.
+
+```sql
+-- Apaga TODOS os eventos ainda não consumidos. Política, índice e privilégios somem com a tabela.
+-- Reverta antes o código que grava nela. Não depende da 0014.
+DROP TABLE IF EXISTS evento_dominio;
+```
