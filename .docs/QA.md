@@ -9,13 +9,13 @@
 
 ## 1. Baseline
 
-Medido em 2026-12-22 (Windows 11, Node 24.20.0): esqueleto da spec 0001, atualizado ao fim da spec 0003 (fatia 8):
+Medido em 2026-12-22 (Windows 11, Node 24.20.0): esqueleto da spec 0001, atualizado ao fim da spec 0005:
 
 | Suíte | Comando | Resultado |
 | --- | --- | --- |
-| Unitário e de app (sem Docker) | `pnpm test` | 247 testes (só `apps/api`; a web ainda não tem testes de componente), todos passando (spec 0004) |
-| Integração (exige Docker) | `pnpm test:integration` | 129 testes, todos passando (spec 0004) |
-| E2E Playwright (chromium) | `pnpm test:e2e` | 75 testes (API e web), todos passando (spec 0004) |
+| Unitário e de app (sem Docker) | `pnpm test` | 326 testes (só `apps/api`; a web ainda não tem testes de componente), todos passando (spec 0005) |
+| Integração (exige Docker) | `pnpm test:integration` | 194 testes, todos passando (spec 0005) |
+| E2E Playwright (chromium) | `pnpm test:e2e` | 100 testes (API e web), todos passando (spec 0005) |
 
 Cobertura e tempo de CI não foram medidos. `QUALITY.md` não existe e deve nascer quando houver a primeira medição de cobertura.
 
@@ -76,7 +76,7 @@ pnpm --filter @corteo/api run build && pnpm --filter @corteo/api run start
 pnpm --filter @corteo/web run dev
 ```
 
-Ordem obrigatória: `db:up` → `db:papeis` → `db:migrate`. Um `.env` criado antes da spec 0002 precisa ser refeito a partir de `.env.example` (nova `DATABASE_ADMIN_URL`; `DATABASE_URL` passa a usar `corteo_app`). Para criar uma barbearia: `pnpm --filter @corteo/api run barbearia:criar --nome <nome> --fuso <IANA>`. O app mobile ainda não existe (Fase 4).
+Ordem obrigatória: `db:up` → `db:papeis` → `db:migrate`. Um `.env` criado antes da spec 0002 precisa ser refeito a partir de `.env.example` (nova `DATABASE_ADMIN_URL`; `DATABASE_URL` passa a usar `corteo_app`). Para criar uma barbearia: `pnpm --filter @corteo/api run barbearia:criar --nome <nome> --fuso <IANA>`. Para o primeiro administrador (a conta precisa já estar cadastrada): `pnpm --filter @corteo/api run vinculo:criar-administrador --email <e-mail> --codigo <código>`. O app mobile ainda não existe (Fase 4).
 
 ## 5. Checklist manual
 

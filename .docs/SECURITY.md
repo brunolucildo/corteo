@@ -2,7 +2,7 @@
 
 > **Público:** agentes de código e pessoas que vão atuar no projeto.
 > **Fonte de verdade:** este arquivo.
-> **Status:** alvo; autenticação implementada na spec 0003 (login, sessões, limite de tentativas); recuperação de senha implementada na spec 0004 (ADR 0024); permissões por papel ainda não
+> **Status:** alvo; autenticação implementada na spec 0003 (login, sessões, limite de tentativas), recuperação de senha na spec 0004 (ADR 0024) e vínculos, permissões por papel e auditoria de acesso na spec 0005 (ADRs 0025 e 0026)
 > **Última revisão aprovada por:** Bruno Lucildo em 2026-12-22
 
 ## 1. Ameaças identificadas a partir dos requisitos
@@ -46,6 +46,23 @@ Login: 5 falhas em 15 min por **e-mail + IP**, bloqueio de 15 min; cadastro: 5 r
 
 > **Decidido (2026-12-22, spec 0005):** três papéis fixos (cliente, barbeiro, administrador), um por vínculo; permissões granulares configuráveis ficam fora.
 
+### 2.3 Autorização por barbearia (spec 0005, ADR 0025 `proposto`)
+
+Guardas globais que negam por padrão (`GuardaAutenticacao` e depois `GuardaBarbearia`); contrato de marcações e respostas em `API.md` §2.1. O vínculo é conferido a cada requisição: desativar ou rebaixar vale na hora, sem encerrar sessões. O último administrador ativo não pode ser desativado nem rebaixado. A entrada por código tem resposta única para código inválido e limite por conta (5 tentativas sem vínculo criado em 15 min). Antes de haver barbearia, a leitura de vínculos usa uma política RLS só de `SELECT` por `conta_id` do token (`DATA.md` §8).
+
+**Matriz de permissões da Fase 1** (as linhas além das duas primeiras serão aplicadas nas specs 0006 a 0009; alterá-la exige confirmação):
+
+| Capacidade | Cliente | Barbeiro | Administrador |
+| --- | --- | --- | --- |
+| Consultar os próprios vínculos e entrar por código | sim | sim | sim |
+| Gerenciar acessos e ler a auditoria de acesso | não | não | sim |
+| Serviços e categorias: consultar ativos / alterar (0006) | sim / não | sim / não | sim / sim |
+| Profissionais: consultar ativos / alterar (0007) | sim / não | sim / não | sim / sim |
+| Horários: consultar / configurar (0008) | sim / não | sim / não | sim / sim |
+| Clientes: consultar e alterar (0009) | não | não | sim |
+
+A web esconde o que o papel não permite, mas quem decide é a API.
+
 ## 3. Segredos
 
 - Nunca commitar `.env`, chave, token ou credencial (`RULES.md`).
@@ -77,7 +94,9 @@ Registro de operações administrativas relevantes (contexto §7), nos grupos ap
 - acesso: ativar e desativar contas, mudar permissões;
 - planos: alterar, suspender, cancelar assinatura.
 
-> ⚠ A DEFINIR: campos do registro, retenção e quem pode consultar — impacto: `identidade-acesso` — dono: Bruno Lucildo
+**Implementado (spec 0005, ADR 0026 `proposto`):** grupo `acesso` (vínculo criado, papel alterado, ativado, desativado). Registro por barbearia com ator (`conta` ou `cli`), ação, alvo, data e, quando cabe, papel anterior e novo; **sem dado pessoal**. Gravado na mesma transação da mudança; a aplicação só insere e lê. Consulta só pelo administrador da barbearia (`GET /v1/acessos/auditoria`). Os outros três grupos chegam nas Fases 2 e 3.
+
+> ⚠ A DEFINIR: retenção da auditoria e campos adicionais (os atuais são premissa) — impacto: LGPD — dono: Bruno Lucildo
 
 ## 7. Dependências e resposta a incidentes
 
@@ -102,7 +121,8 @@ Registro de operações administrativas relevantes (contexto §7), nos grupos ap
 | Modelo de permissões: três papéis fixos | decidido | quiz da Fase 1, 2026-12-22 | autorização | — |
 | Validação do webhook | A DEFINIR | contexto §5.4 | financeiro | Bruno Lucildo |
 | Segredos por ambiente | A DEFINIR | R5B | infraestrutura | Bruno Lucildo |
-| Campos e retenção da auditoria | A DEFINIR | R5C | LGPD | Bruno Lucildo |
+| Retenção da auditoria e campos adicionais | A DEFINIR | R5C | LGPD | Bruno Lucildo |
+| Guardas por padrão, leitura por conta, matriz da Fase 1, limite da entrada por código por conta e campos da auditoria | premissa não confirmada (ADRs 0025 e 0026) | spec 0005 | autorização | Bruno Lucildo |
 | Atualização de dependências e incidentes | A DEFINIR | — | CI e LGPD | Bruno Lucildo |
 | Argon2id m=19456 KiB, t=2, p=1 | decidido (confirmado pelo responsável) | spec 0003, 2026-12-22 | senhas | — |
 | Argon2id por `node:crypto` (maturidade da API no Node 24; `@node-rs/argon2` como alternativa), JWT HS256 com `jose`, `sessao` e `sessao_refresh`, tabelas globais com grants por coluna | premissa não confirmada (ADR 0021) | spec 0003 | autenticação | Bruno Lucildo |

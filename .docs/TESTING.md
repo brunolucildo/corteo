@@ -63,7 +63,7 @@ As regras de agenda dependem de data e hora; nenhum código de negócio deve cha
 
 - **Helper de ambiente** (`apps/api/test/ambiente-banco.ts`, `subirAmbienteBanco(opcoes?)`): sobe o contêiner; provisiona os papéis com a mesma função do `pnpm db:papeis` (`provisionarPapeis`), com senhas aleatórias; aplica as migrations como `corteo_admin` (`migrar: false` pula isto; `preparar` roda como superusuário antes dos papéis); devolve `urlSuper`, `urlApp` (`corteo_app`), `urlAdmin` (`corteo_admin`), `poolAdmin` e `parar()`. A conexão da aplicação é sempre a do papel `corteo_app`; o superusuário só prepara cenário.
 - **Verificação de isolamento** (`apps/api/test/verificar-isolamento.ts`): `medirVazamento(executor, barbeariaId, tabela)` conta linhas de outras barbearias visíveis no escopo de uma barbearia e linhas visíveis sem barbearia; `houveVazamento` é verdadeiro se qualquer contagem for maior que zero. É a base da **prova de sensibilidade**: o teste desabilita a RLS e exige que a verificação detecte o vazamento (se a RLS for removida, a prova falha).
-- **Verificação de catálogo** (`apps/api/test/verificar-catalogo.ts`, `auditarCatalogo`): toda tabela de `public` com `tenant_id` precisa de `ENABLE`, `FORCE` e ao menos uma política; tabelas sem `tenant_id` só podem estar em `TABELAS_SEM_TENANT` (hoje `barbearia`). Tabela de negócio nova sem RLS quebra o teste.
+- **Verificação de catálogo** (`apps/api/test/verificar-catalogo.ts`, `auditarCatalogo`): toda tabela de `public` com `tenant_id` precisa de `ENABLE`, `FORCE` e ao menos uma política; tabelas sem `tenant_id` só podem estar em `TABELAS_SEM_TENANT` (`barbearia` e as tabelas globais de identidade). Só a política padrão é aceita, salvo `leitura_dos_proprios_vinculos` em `vinculo` (permissiva, só `SELECT`, só `corteo_app`, por `app.conta_id`). Tabela de negócio nova sem RLS quebra o teste.
 - **Catálogo dos testes de integração do isolamento** (todos com PostgreSQL real, `*.integration.spec.ts`):
 
 | Arquivo | O que prova |
@@ -77,6 +77,13 @@ As regras de agenda dependem de data e hora; nenhum código de negócio deve cha
 
 - **Convenção para tabelas de negócio novas:** a spec que cria a tabela chama `habilitar_isolamento_por_barbearia` na migration, e a verificação de catálogo e um teste de leitura/escrita cruzada com dois tenants entram na mesma spec.
 - **Gate:** esses testes rodam em `pnpm test:integration`, no job `complementar` do CI, **fora do gate de merge** (risco em `QA.md` §3).
+
+### 4.4 Vínculos, guardas e auditoria (spec 0005, implementado)
+
+- **Marcação de rotas** (`apps/api/test/verificar-marcacoes.ts`, usado por `src/shared/autenticacao/marcacoes.app.spec.ts`): toda rota tem exatamente uma marcação entre `@Publica()`, `@SemBarbearia()` e `@Papeis(...)`, somando handler e classe; controllers fictícios provam que a falta e o excesso são acusados.
+- **Sem Docker:** testes de domínio (último administrador), de casos de uso e de app (`src/modules/identidade-acesso/*.app.spec.ts`), guarda, paginação e publicador de eventos.
+- **Integração:** `catalogo-vinculo` (exceção de política), `vinculo-isolamento` (leitura por conta e privilégios), `criar-administrador` (CLI), `leitura-vinculos-proprios`, `entrada-por-codigo` (simultâneas, evento, limite), `alteracao-acesso` (corrida entre administradores) e `vinculo-barbeiro-auditoria`.
+- **E2E:** `e2e/api/{acessos,vinculos,entrada-codigo,alteracao-acessos,auditoria-acessos}.spec.ts` e `e2e/web/barbearias.spec.ts`. A preparação (`e2e/web/auxiliar-barbearias.ts` e os specs de API) cria barbearia e administrador pelas CLIs compiladas de `apps/api/dist/cli/`, com `DATABASE_ADMIN_URL` no ambiente.
 
 > ⚠ A DEFINIR: dublês de Mercado Pago, Supabase Storage e Expo Push (fake, sandbox ou dublê) — impacto: specs de integração — dono: Bruno Lucildo
 
@@ -118,4 +125,5 @@ O OpenAPI é gerado do código (`@nestjs/swagger`) e o cliente tipado é gerado 
 | Dublês em memória de conta, sessão e limite; helpers de E2E de autenticação; E2E de API e de web da 0003 | premissa não confirmada (ADRs 0021 a 0023) | spec 0003 | testes de identidade | Bruno Lucildo |
 | Verificação do contrato (`verificar:contrato`) | premissa não confirmada (ADR 0018) | spec 0001 | web e mobile | Bruno Lucildo |
 | Dublê de e-mail: captura em arquivo e `fetch` simulado para o Resend | premissa não confirmada (ADR 0024) | spec 0004 | testes de recuperação | Bruno Lucildo |
+| Verificação de marcação de rotas, exceção de catálogo e E2E preparado pelas CLIs | premissa não confirmada (ADR 0025) | spec 0005 | testes de autorização | Bruno Lucildo |
 | Dublês de integrações (gateway, arquivos, push) | A DEFINIR | R5A | specs de integração | Bruno Lucildo |

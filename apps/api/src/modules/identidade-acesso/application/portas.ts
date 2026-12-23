@@ -1,3 +1,4 @@
+import type { TransacaoBanco } from '../../../shared/executor-transacional.js';
 export abstract class HashSenha {
   /** PHC `$argon2id$...` com sal aleatório. */
   abstract gerar(senha: string): Promise<string>;
@@ -61,4 +62,20 @@ export abstract class GeradorTokenRedefinicao {
   abstract hashDe(token: string): string;
   /** Formato esperado do token (descarta lixo antes de ir ao banco). */
   abstract formatoValido(token: string): boolean;
+}
+
+export interface NovoVinculoBarbeiro {
+  contaId: string;
+  barbeariaId: string;
+  /** Administrador que pediu a criação (vai para a auditoria). */
+  atorContaId: string;
+  criadoEm: Date;
+}
+
+export abstract class CadastroVinculoBarbeiro {
+  /** `undefined` quando a conta já tem vínculo na barbearia (qualquer papel ou estado). */
+  abstract criar(
+    tx: TransacaoBanco,
+    novo: NovoVinculoBarbeiro,
+  ): Promise<{ id: string } | undefined>;
 }

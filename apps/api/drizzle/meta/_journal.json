@@ -57,6 +57,13 @@
       "when": 1797980000000,
       "tag": "0007_tabela_redefinicao_senha",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797994253271,
+      "tag": "0008_tabelas_vinculo_auditoria",
+      "breakpoints": true
     }
   ]
 }

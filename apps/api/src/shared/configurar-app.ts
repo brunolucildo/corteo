@@ -1,4 +1,5 @@
 import type { INestApplication } from '@nestjs/common';
+import { CABECALHO_BARBEARIA } from './autenticacao/guarda-barbearia.js';
 import { lerTrustProxy } from './configuracao.js';
 import { middlewareCorrelacao } from './correlacao.js';
 import { FiltroProblema } from './filtro-problema.js';
@@ -28,8 +29,14 @@ export function configurarApp(app: INestApplication): void {
         resposta: (erro: Error | null, permitir?: boolean) => void,
       ) => resposta(null, origem === origemWeb),
       credentials: true,
-      methods: ['GET', 'HEAD', 'POST', 'DELETE'],
-      allowedHeaders: ['Content-Type', 'Authorization', 'X-Correlation-Id', 'X-Corteo-Requisicao'],
+      methods: ['GET', 'HEAD', 'POST', 'PATCH', 'DELETE'],
+      allowedHeaders: [
+        'Content-Type',
+        'Authorization',
+        'X-Correlation-Id',
+        'X-Corteo-Requisicao',
+        CABECALHO_BARBEARIA,
+      ],
       exposedHeaders: ['X-Correlation-Id', 'Retry-After'],
     });
   }

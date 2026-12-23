@@ -1,10 +1,11 @@
 'use client';
 
 import type { ContaAtual } from '@corteo/cliente-api';
-import { usePathname, useRouter } from 'next/navigation';
-import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { MenuLinks } from '../componentes/menu-links';
 import { cliente } from './cliente';
+import { esquecerBarbearia, ProvedorBarbearia } from './provedor-barbearia';
 
 type EstadoSessao =
   { tipo: 'carregando' } | { tipo: 'indisponivel' } | { tipo: 'autenticada'; conta: ContaAtual };
@@ -18,18 +19,12 @@ export function useConta(): ContaAtual {
   return conta;
 }
 
-const LINKS = [
-  { href: '/area', rotulo: 'Minha conta' },
-  { href: '/area/sessoes', rotulo: 'Sessões' },
-] as const;
-
 /**
  * Protege a área: ao carregar (ou recarregar) renova o acesso pelo cookie; sem sessão, vai ao login.
  * O token fica só em memória, então cada carregamento completo passa por aqui.
  */
 export function ProtecaoArea({ children }: { children: ReactNode }) {
   const roteador = useRouter();
-  const caminho = usePathname();
   const [estado, setEstado] = useState<EstadoSessao>({ tipo: 'carregando' });
   const [saindo, setSaindo] = useState(false);
   const [erroSair, setErroSair] = useState(false);
@@ -71,6 +66,7 @@ export function ProtecaoArea({ children }: { children: ReactNode }) {
       setSaindo(false);
       return;
     }
+    esquecerBarbearia();
     roteador.replace('/entrar?motivo=saiu');
   }
 
@@ -96,17 +92,9 @@ export function ProtecaoArea({ children }: { children: ReactNode }) {
 
   return (
     <ContextoConta.Provider value={estado.conta}>
-      <div>
+      <ProvedorBarbearia>
         <nav className="menu-area" aria-label="Área da conta">
-          <ul>
-            {LINKS.map((link) => (
-              <li key={link.href}>
-                <Link href={link.href} aria-current={caminho === link.href ? 'page' : undefined}>
-                  {link.rotulo}
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <MenuLinks />
           <button
             type="button"
             className="botao botao-secundario"
@@ -125,7 +113,7 @@ export function ProtecaoArea({ children }: { children: ReactNode }) {
           </div>
         ) : null}
         {children}
-      </div>
+      </ProvedorBarbearia>
     </ContextoConta.Provider>
   );
 }

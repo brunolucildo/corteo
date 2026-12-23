@@ -28,3 +28,5 @@ O modelo está em `.docs/RULES.md`, seção 5. Crie ADR quando a decisão mudar 
 | 0022 | Limite de requisições em tabela, com chave por HMAC e reserva atômica | proposto |
 | 0023 | Token na web e proteção contra CSRF | proposto |
 | 0024 | E-mail transacional e redefinição de senha | proposto |
+| 0025 | Vínculos, cabeçalho `X-Barbearia`, leitura por conta e guardas | proposto |
+| 0026 | Auditoria das operações administrativas | proposto |

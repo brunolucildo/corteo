@@ -30,6 +30,15 @@ interface LinhaCatalogo {
 export const POLITICA_ISOLAMENTO = 'isolamento_por_barbearia';
 export const PAPEL_APLICACAO = 'corteo_app';
 
+/**
+ * ÚNICA política extra permitida (spec 0005): só `vinculo`, só leitura, pela conta da transação.
+ * Qualquer outra tabela ou formato é acusado.
+ */
+export const POLITICA_LEITURA_PROPRIA = {
+  tabela: 'vinculo',
+  nome: 'leitura_dos_proprios_vinculos',
+} as const;
+
 interface LinhaPolitica {
   nome: string;
   permissiva: boolean;
@@ -39,7 +48,10 @@ interface LinhaPolitica {
   com_check: string | null;
 }
 
-/** Exige EXATAMENTE a política padrão (permissiva, ALL, só corteo_app, USING e WITH CHECK por app.tenant_id). */
+/**
+ * Exige a política padrão (permissiva, ALL, só corteo_app, USING e WITH CHECK por app.tenant_id) e
+ * nenhuma outra, salvo a exceção acima (permissiva, SELECT, só corteo_app, USING por app.conta_id).
+ */
 async function auditarPoliticas(
   cliente: pg.Pool | pg.Client,
   tabela: string,
@@ -65,8 +77,23 @@ async function auditarPoliticas(
     problemas.push({ tabela, problema: `falta a política ${POLITICA_ISOLAMENTO}` });
   }
   for (const p of r.rows) {
-    if (p.nome !== POLITICA_ISOLAMENTO) {
+    if (p.nome === POLITICA_ISOLAMENTO) continue;
+    if (tabela !== POLITICA_LEITURA_PROPRIA.tabela || p.nome !== POLITICA_LEITURA_PROPRIA.nome) {
       problemas.push({ tabela, problema: `política extra não permitida: ${p.nome}` });
+      continue;
+    }
+    const soLeituraDaConta =
+      p.permissiva &&
+      p.comando === 'r' &&
+      p.papeis.length === 1 &&
+      p.papeis[0] === PAPEL_APLICACAO &&
+      (p.usando ?? '').includes('app.conta_id') &&
+      p.com_check === null;
+    if (!soLeituraDaConta) {
+      problemas.push({
+        tabela,
+        problema: `política ${p.nome} fora do padrão (permissiva, SELECT, só ${PAPEL_APLICACAO}, USING por app.conta_id)`,
+      });
     }
   }
   if (padrao) {

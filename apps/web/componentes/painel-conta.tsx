@@ -1,12 +1,19 @@
 'use client';
 
+import { useState } from 'react';
 import { useConta } from '../sessao/provedor-sessao';
+import { SecaoBarbearia } from './secao-barbearia';
 
 export function PainelConta() {
   const conta = useConta();
+  const [aviso, setAviso] = useState<string | null>(null);
   return (
     <main id="conteudo" className="principal">
       <h1>Olá, {conta.nome}</h1>
+      <div role="status" aria-live="polite" className={aviso ? 'aviso' : 'aviso-vazio'}>
+        {aviso}
+      </div>
+      <SecaoBarbearia aoAvisar={setAviso} />
       <section className="cartao" aria-labelledby="titulo-conta">
         <h2 id="titulo-conta">Sua conta</h2>
         <dl className="componentes">

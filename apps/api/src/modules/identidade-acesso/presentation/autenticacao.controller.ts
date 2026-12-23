@@ -26,6 +26,7 @@ import type { Request, Response } from 'express';
 import {
   ContaAutenticada,
   Publica,
+  SemBarbearia,
   type DadosContaAutenticada,
 } from '../../../shared/autenticacao/index.js';
 import {
@@ -207,6 +208,7 @@ export class AutenticacaoController {
     if (!modoCorpo) res.clearCookie(NOME_COOKIE_REFRESH, opcoesLimpezaCookie);
   }
 
+  @SemBarbearia()
   @Get('sessoes')
   @ApiBearerAuth()
   @ApiOperation({ operationId: 'listarSessoes', summary: 'Sessões ativas da própria conta' })
@@ -228,6 +230,7 @@ export class AutenticacaoController {
     };
   }
 
+  @SemBarbearia()
   @Delete('sessoes/:id')
   @HttpCode(204)
   @ApiBearerAuth()
@@ -242,6 +245,7 @@ export class AutenticacaoController {
     await this.traduzir(() => this.encerrarSessao.executar(autenticada.contaId, id));
   }
 
+  @SemBarbearia()
   @Get('conta')
   @ApiBearerAuth()
   @ApiOperation({ operationId: 'obterContaAtual', summary: 'Dados da conta autenticada' })
