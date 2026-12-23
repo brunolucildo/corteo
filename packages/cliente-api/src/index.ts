@@ -26,6 +26,28 @@ export type Profissional = components['schemas']['ProfissionalDto'];
 export type PaginaProfissionais = components['schemas']['ProfissionaisDto'];
 export type DadosProfissional = components['schemas']['CriarProfissionalDto'];
 export type MudancaProfissional = components['schemas']['AlterarProfissionalDto'];
+export type Jornada = components['schemas']['JornadaDto'];
+export type DiaDaJornada = components['schemas']['DiaDaJornadaDto'];
+export type MudancaDoDia = components['schemas']['AlterarDiaDto'];
+export type Disponibilidade = components['schemas']['DisponibilidadeDto'];
+export type Folga = components['schemas']['FolgaDto'];
+export type PaginaFolgas = components['schemas']['FolgasDto'];
+export type DadosFolga = components['schemas']['CriarFolgaDto'];
+export type MudancaFolga = components['schemas']['AlterarFolgaDto'];
+export type Ausencia = components['schemas']['AusenciaDto'];
+export type PaginaAusencias = components['schemas']['AusenciasDto'];
+export type DadosAusencia = components['schemas']['CriarAusenciaDto'];
+export type MudancaAusencia = components['schemas']['AlterarAusenciaDto'];
+export type Bloqueio = components['schemas']['BloqueioDto'];
+export type PaginaBloqueios = components['schemas']['BloqueiosDto'];
+export type DadosBloqueio = components['schemas']['CriarBloqueioDto'];
+export type MudancaBloqueio = components['schemas']['AlterarBloqueioDto'];
+export type ConsultaExcecoes = NonNullable<
+  paths['/v1/profissionais/{id}/folgas']['get']['parameters']['query']
+>;
+export type ConsultaDisponibilidade = NonNullable<
+  paths['/v1/profissionais/{id}/disponibilidade-configurada']['get']['parameters']['query']
+>;
 export type ConsultaProfissionais = NonNullable<
   paths['/v1/profissionais']['get']['parameters']['query']
 >;
@@ -542,6 +564,217 @@ export function criarClienteApi(baseUrl: string) {
         (cabecalhos) =>
           cliente.DELETE('/v1/profissionais/{id}/conta', {
             params: { header: { 'X-Barbearia': barbeariaId }, path: { id } },
+            headers: cabecalhos,
+          }),
+        true,
+      );
+      return resultado.ok ? { ok: true, dados: null } : resultado;
+    },
+
+    consultarJornada(barbeariaId: string, id: string): Promise<Resultado<Jornada>> {
+      return comAcesso((cabecalhos) =>
+        cliente.GET('/v1/profissionais/{id}/jornada', {
+          params: { header: { 'X-Barbearia': barbeariaId }, path: { id } },
+          headers: cabecalhos,
+        }),
+      );
+    },
+
+    /** Cada lista enviada substitui a do dia; `[]` limpa. */
+    alterarDiaDaJornada(
+      barbeariaId: string,
+      id: string,
+      diaSemana: number,
+      mudanca: MudancaDoDia,
+    ): Promise<Resultado<DiaDaJornada>> {
+      return comAcesso((cabecalhos) =>
+        cliente.PATCH('/v1/profissionais/{id}/jornada/{diaSemana}', {
+          params: {
+            header: { 'X-Barbearia': barbeariaId },
+            path: { id, diaSemana: String(diaSemana) },
+          },
+          body: mudanca,
+          headers: cabecalhos,
+        }),
+      );
+    },
+
+    consultarDisponibilidade(
+      barbeariaId: string,
+      id: string,
+      consulta: ConsultaDisponibilidade,
+    ): Promise<Resultado<Disponibilidade>> {
+      return comAcesso((cabecalhos) =>
+        cliente.GET('/v1/profissionais/{id}/disponibilidade-configurada', {
+          params: { header: { 'X-Barbearia': barbeariaId }, path: { id }, query: consulta },
+          headers: cabecalhos,
+        }),
+      );
+    },
+
+    listarFolgas(
+      barbeariaId: string,
+      id: string,
+      consulta: ConsultaExcecoes,
+    ): Promise<Resultado<PaginaFolgas>> {
+      return comAcesso((cabecalhos) =>
+        cliente.GET('/v1/profissionais/{id}/folgas', {
+          params: { header: { 'X-Barbearia': barbeariaId }, path: { id }, query: consulta },
+          headers: cabecalhos,
+        }),
+      );
+    },
+
+    /** `conflito`: já há folga na data. */
+    criarFolga(barbeariaId: string, id: string, dados: DadosFolga): Promise<Resultado<Folga>> {
+      return comAcesso((cabecalhos) =>
+        cliente.POST('/v1/profissionais/{id}/folgas', {
+          params: { header: { 'X-Barbearia': barbeariaId }, path: { id } },
+          body: dados,
+          headers: cabecalhos,
+        }),
+      );
+    },
+
+    /** Só o enviado muda. `conflito`: já há folga na data. */
+    alterarFolga(
+      barbeariaId: string,
+      id: string,
+      regraId: string,
+      mudanca: MudancaFolga,
+    ): Promise<Resultado<Folga>> {
+      return comAcesso((cabecalhos) =>
+        cliente.PATCH('/v1/profissionais/{id}/folgas/{regraId}', {
+          params: { header: { 'X-Barbearia': barbeariaId }, path: { id, regraId } },
+          body: mudanca,
+          headers: cabecalhos,
+        }),
+      );
+    },
+
+    async removerFolga(barbeariaId: string, id: string, regraId: string): Promise<Resultado<null>> {
+      const resultado = await comAcesso(
+        (cabecalhos) =>
+          cliente.DELETE('/v1/profissionais/{id}/folgas/{regraId}', {
+            params: { header: { 'X-Barbearia': barbeariaId }, path: { id, regraId } },
+            headers: cabecalhos,
+          }),
+        true,
+      );
+      return resultado.ok ? { ok: true, dados: null } : resultado;
+    },
+
+    listarAusencias(
+      barbeariaId: string,
+      id: string,
+      consulta: ConsultaExcecoes,
+    ): Promise<Resultado<PaginaAusencias>> {
+      return comAcesso((cabecalhos) =>
+        cliente.GET('/v1/profissionais/{id}/ausencias', {
+          params: { header: { 'X-Barbearia': barbeariaId }, path: { id }, query: consulta },
+          headers: cabecalhos,
+        }),
+      );
+    },
+
+    criarAusencia(
+      barbeariaId: string,
+      id: string,
+      dados: DadosAusencia,
+    ): Promise<Resultado<Ausencia>> {
+      return comAcesso((cabecalhos) =>
+        cliente.POST('/v1/profissionais/{id}/ausencias', {
+          params: { header: { 'X-Barbearia': barbeariaId }, path: { id } },
+          body: dados,
+          headers: cabecalhos,
+        }),
+      );
+    },
+
+    /** Só o enviado muda. */
+    alterarAusencia(
+      barbeariaId: string,
+      id: string,
+      regraId: string,
+      mudanca: MudancaAusencia,
+    ): Promise<Resultado<Ausencia>> {
+      return comAcesso((cabecalhos) =>
+        cliente.PATCH('/v1/profissionais/{id}/ausencias/{regraId}', {
+          params: { header: { 'X-Barbearia': barbeariaId }, path: { id, regraId } },
+          body: mudanca,
+          headers: cabecalhos,
+        }),
+      );
+    },
+
+    async removerAusencia(
+      barbeariaId: string,
+      id: string,
+      regraId: string,
+    ): Promise<Resultado<null>> {
+      const resultado = await comAcesso(
+        (cabecalhos) =>
+          cliente.DELETE('/v1/profissionais/{id}/ausencias/{regraId}', {
+            params: { header: { 'X-Barbearia': barbeariaId }, path: { id, regraId } },
+            headers: cabecalhos,
+          }),
+        true,
+      );
+      return resultado.ok ? { ok: true, dados: null } : resultado;
+    },
+
+    listarBloqueios(
+      barbeariaId: string,
+      id: string,
+      consulta: ConsultaExcecoes,
+    ): Promise<Resultado<PaginaBloqueios>> {
+      return comAcesso((cabecalhos) =>
+        cliente.GET('/v1/profissionais/{id}/bloqueios', {
+          params: { header: { 'X-Barbearia': barbeariaId }, path: { id }, query: consulta },
+          headers: cabecalhos,
+        }),
+      );
+    },
+
+    criarBloqueio(
+      barbeariaId: string,
+      id: string,
+      dados: DadosBloqueio,
+    ): Promise<Resultado<Bloqueio>> {
+      return comAcesso((cabecalhos) =>
+        cliente.POST('/v1/profissionais/{id}/bloqueios', {
+          params: { header: { 'X-Barbearia': barbeariaId }, path: { id } },
+          body: dados,
+          headers: cabecalhos,
+        }),
+      );
+    },
+
+    /** Só o enviado muda. */
+    alterarBloqueio(
+      barbeariaId: string,
+      id: string,
+      regraId: string,
+      mudanca: MudancaBloqueio,
+    ): Promise<Resultado<Bloqueio>> {
+      return comAcesso((cabecalhos) =>
+        cliente.PATCH('/v1/profissionais/{id}/bloqueios/{regraId}', {
+          params: { header: { 'X-Barbearia': barbeariaId }, path: { id, regraId } },
+          body: mudanca,
+          headers: cabecalhos,
+        }),
+      );
+    },
+
+    async removerBloqueio(
+      barbeariaId: string,
+      id: string,
+      regraId: string,
+    ): Promise<Resultado<null>> {
+      const resultado = await comAcesso(
+        (cabecalhos) =>
+          cliente.DELETE('/v1/profissionais/{id}/bloqueios/{regraId}', {
+            params: { header: { 'X-Barbearia': barbeariaId }, path: { id, regraId } },
             headers: cabecalhos,
           }),
         true,

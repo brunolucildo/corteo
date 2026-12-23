@@ -25,7 +25,7 @@
 | `identidade-acesso` | usuário (conta global), vínculo com barbearia e papel, sessão, redefinição de senha, consentimento, registro de auditoria; **implementados** conta, consentimento, sessão, refresh da sessão, redefinição de senha e limite de tentativas (§7), vínculo e auditoria (§8) |
 | Núcleo | barbearia (tenant), com fuso, código ou link de entrada e identidade visual (logo e cores); **implementado** nome, código, fuso e estado (seção 6), sem identidade visual ainda |
 | `clientes` | cliente (por barbearia) |
-| `profissionais` | profissional e serviços executados (**implementados**, §10), jornada, intervalo, folga/férias/ausência, bloqueio, percentual de comissão |
+| `profissionais` | profissional e serviços executados (**implementados**, §10), jornada, intervalo, folga/férias/ausência e bloqueio (**implementados**, §11), percentual de comissão |
 | `servicos` | serviço, categoria (**implementados**, §9), exceção de percentual de comissão por serviço |
 | `agendamentos` | agendamento, itens de serviço (com **preço e duração no momento da criação**), histórico de status |
 | `assinaturas` | plano, serviços incluídos e utilizações, assinatura, consumo de benefício |
@@ -165,6 +165,21 @@ O teto de 120 no nome e de 200 serviços vale no domínio, não no banco. Trocar
 
 **Concorrência:** quem altera trava o profissional e depois os serviços (`FOR SHARE`, em ordem de id) ou os vínculos. A unicidade da conta é do índice parcial.
 
+## 11. Horários dos profissionais (spec 0008, implementado)
+
+Premissas não confirmadas até a aceitação do ADR 0030. Migration `0011`; reversão em `apps/api/drizzle/REVERSAO.md`. As cinco tabelas têm `id`, `tenant_id`, `profissional_id` e `criado_em`, FK composta `(tenant_id, profissional_id)` para `profissional`, índice em `tenant_id`, RLS habilitada e forçada com a política padrão e `REVOKE ALL … FROM PUBLIC`. Horas são minutos locais (`integer`) e datas são `date`, sem fuso.
+
+| Tabela | Colunas próprias | `CHECK`, unicidade e índice | Privilégios de `corteo_app` além de `SELECT`, `INSERT` e `DELETE` |
+| --- | --- | --- | --- |
+| `jornada_faixa`, `jornada_intervalo` | `dia_semana`, `inicio_minuto`, `fim_minuto` | dia 0 a 6; `0 <= inicio < fim <= 1440`; índice `(tenant_id, profissional_id, dia_semana)` | nenhum (sem `UPDATE`: o dia é apagado e inserido) |
+| `folga` | `data`, `atualizado_em` | único `(tenant_id, profissional_id, data)` | `UPDATE (data, atualizado_em)` |
+| `ausencia` | `tipo`, `data_inicio`, `data_fim`, `motivo`, `atualizado_em` | tipo `ferias` ou `ausencia`; início até o fim; motivo obrigatório em `ausencia`; índice `(tenant_id, profissional_id, data_fim)` | `UPDATE` das colunas editáveis |
+| `bloqueio` | `data`, `inicio_minuto`, `fim_minuto`, `motivo`, `atualizado_em` | minutos como na jornada; índice `(tenant_id, profissional_id, data)` | `UPDATE` das colunas editáveis |
+
+Não há restrição de exclusão: sobreposição, contenção e tetos valem no domínio, com o profissional travado. Exceção removida é apagada; nada expira e a jornada não é versionada. `motivo` é texto livre e pode conter dado pessoal (`COMPLIANCE.md` §3.2).
+
+**Concorrência:** toda escrita trava o profissional (`FOR NO KEY UPDATE`) antes de ler e validar. A spec 0011 deve usar a mesma trava ao criar agendamentos (ADR 0030).
+
 ## Decisões e premissas
 
 | Item | Estado | Origem | Impacto | Dono (se pendente) |
@@ -174,6 +189,7 @@ O teto de 120 no nome e de 200 serviços vale no domínio, não no banco. Trocar
 | `vinculo` com política extra de leitura por conta, `auditoria` só de inserção e leitura | premissa não confirmada (ADRs 0025 e 0026) | spec 0005 | autorização e LGPD | Bruno Lucildo |
 | `categoria_servico` e `servico`: nome único entre ativos, FK composta, sem `DELETE` | premissa não confirmada (ADRs 0027 e 0028) | spec 0006 | catálogo e agenda | Bruno Lucildo |
 | `profissional` e `profissional_servico`: conta ligada ao vínculo por FK composta, única por barbearia; só a ligação com serviço é apagável | premissa não confirmada (ADR 0029) | spec 0007 | agenda e LGPD | Bruno Lucildo |
+| Horários: minutos locais e datas sem fuso, cinco tabelas com FK composta, sem restrição de exclusão nem versionamento | premissa não confirmada (ADR 0030) | spec 0008 | agenda e LGPD | Bruno Lucildo |
 | Retenção de `redefinicao_senha`, `sessao`, `sessao_refresh`, `limite_tentativa` e `consentimento` | A DEFINIR | spec 0003 | LGPD e jobs | Bruno Lucildo |
 | PostgreSQL | decidido (confirmado) | confirmação 2026-12-22 | todo o projeto | — |
 | Drizzle | decidido | R3, 2026-12-22 | acesso a dados | — |

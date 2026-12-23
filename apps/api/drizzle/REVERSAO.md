@@ -112,3 +112,18 @@ Exercitada em 2026-12-23 num contêiner descartável: reverter, remover o regist
 DROP TABLE IF EXISTS profissional_servico;
 DROP TABLE IF EXISTS profissional;
 ```
+
+## 0011_tabelas_horarios
+
+Exercitada em 2026-12-23 num contêiner descartável: reverter, remover o registro e reaplicar.
+
+```sql
+-- Apaga TODAS as jornadas, intervalos, folgas, férias, ausências e bloqueios. Política, índices e
+-- privilégios somem com as tabelas. Reverta antes o código que as usa. Precisa vir antes de reverter a
+-- 0010 (as cinco referenciam `profissional`).
+DROP TABLE IF EXISTS bloqueio;
+DROP TABLE IF EXISTS ausencia;
+DROP TABLE IF EXISTS folga;
+DROP TABLE IF EXISTS jornada_intervalo;
+DROP TABLE IF EXISTS jornada_faixa;
+```

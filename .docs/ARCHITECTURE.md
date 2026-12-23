@@ -147,6 +147,14 @@ Aprovada como **gate-alvo**. Ferramenta escolhida na spec 0001: **dependency-cru
 - **Travas:** profissional, depois vínculos ou serviços.
 - **Compartilhado:** o SQL de listagem subiu para `src/infrastructure/listagem-sql.ts` e a normalização de nome para `src/shared/texto.ts`.
 
+### 6.6 Horários no módulo `profissionais` e fuso no núcleo (spec 0008, ADR 0030 `proposto`)
+
+- **Dentro de `profissionais`**, em subpastas `horarios/` das quatro camadas; composição em `horarios.providers.ts`; nada novo em `index.ts`.
+- **Domínio puro:** `calcularDisponibilidadeConfigurada(regras, data, fuso)` e as validações; a Fase 2 reutiliza a função.
+- **Fuso:** o núcleo ganhou a porta `FusoDaBarbearia` e o contrato `ConsultarFusoDaBarbearia.executar(tx, barbeariaId)`, exportado por `BarbeariaModule`, que lê na transação de quem chama. As conversões ficam em `src/shared/fuso.ts`, só com `Intl`.
+- **Tabelas** `jornada_faixa`, `jornada_intervalo`, `folga`, `ausencia` e `bloqueio` (`DATA.md` §11).
+- **Travas:** toda escrita trava o profissional antes de validar; a spec 0011 deve fazer o mesmo.
+
 ## 7. Fronteiras e contratos
 
 - API REST; OpenAPI gerado do NestJS; cliente tipado gerado para web e mobile (ADR 0011). Detalhes em `API.md`.
@@ -195,8 +203,9 @@ Mercado Pago (gateway), Resend (e-mail), Supabase Storage (arquivos), Expo Notif
 | 0027 | Dinheiro em inteiro de centavos | proposto |
 | 0028 | Convenção de listagem: paginação, busca, filtros e ordenação | proposto |
 | 0029 | Associação conta–profissional e contratos entre módulos na mesma transação | proposto |
+| 0030 | Horários recorrentes em minutos locais e disponibilidade configurada | proposto |
 
-Os ADRs 0001 a 0015 foram aceitos no G4 do bloco 1 (2026-12-22). Os ADRs 0016 a 0029 estão `propostos`: só viram `aceito` com a decisão explícita do responsável.
+Os ADRs 0001 a 0015 foram aceitos no G4 do bloco 1 (2026-12-22). Os ADRs 0016 a 0030 estão `propostos`: só viram `aceito` com a decisão explícita do responsável.
 
 ## 11. Dívidas e lacunas conhecidas
 

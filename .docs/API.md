@@ -2,7 +2,7 @@
 
 > **Público:** agentes de código e pessoas que vão atuar no projeto.
 > **Fonte de verdade:** este arquivo (alvo); depois, o OpenAPI gerado pela API.
-> **Status:** alvo; implementado até aqui: `GET /v1/saude`, `problem+json`, correlação, CORS e geração do OpenAPI (spec 0001), autenticação e sessões (specs 0003 e 0004), vínculos, acessos e auditoria de acesso (spec 0005), categorias e serviços com a convenção de listagem (spec 0006), e profissionais (spec 0007)
+> **Status:** alvo; implementado até aqui: `GET /v1/saude`, `problem+json`, correlação, CORS e geração do OpenAPI (spec 0001), autenticação e sessões (specs 0003 e 0004), vínculos, acessos e auditoria de acesso (spec 0005), categorias e serviços com a convenção de listagem (spec 0006), profissionais (spec 0007) e horários dos profissionais (spec 0008)
 > **Última revisão aprovada por:** Bruno Lucildo em 2026-12-22
 
 ## 1. Estilo e contrato
@@ -100,6 +100,28 @@ Todas exigem `Authorization: Bearer` e `X-Barbearia` (§2.1) e respondem `Cache-
 
 A busca por e-mail acontece antes de conferir o profissional: um id inexistente também consome uma tentativa.
 
+### Rotas de horários dos profissionais (spec 0008, ADR 0030 `proposto`)
+
+Sob `/v1/profissionais/{id}`; todas exigem `Authorization: Bearer` e `X-Barbearia` e respondem `Cache-Control: no-store`. **Só o administrador** lê e grava as regras, inclusive de profissional inativo; a disponibilidade é de **qualquer vínculo ativo** (profissional inativo: `404` para quem não é administrador).
+
+| Método e caminho | Resposta | `operationId` |
+| --- | --- | --- |
+| `GET …/jornada` | `200` `{ dias: [{ diaSemana, faixas, intervalos }] }`, sempre os 7 (0 é domingo) | `consultarJornada` |
+| `PATCH …/jornada/{diaSemana}` `{ faixas?, intervalos? }` | `200` o dia | `alterarDiaDaJornada` |
+| `GET …/folgas`, `…/ausencias`, `…/bloqueios` `?pagina&tamanho&periodo` | `200` `{ itens, pagina, tamanho, total }` | `listarFolgas`, `listarAusencias`, `listarBloqueios` |
+| `POST …/folgas` `{ data }` | `201`; `409` (campo `data`) | `criarFolga` |
+| `POST …/ausencias` `{ tipo, dataInicio, dataFim, motivo? }` | `201` | `criarAusencia` |
+| `POST …/bloqueios` `{ data, inicio, fim, motivo? }` | `201` | `criarBloqueio` |
+| `PATCH …/{folgas,ausencias,bloqueios}/{regraId}` | `200` (também sem mudança); folga: `409` | `alterarFolga`, `alterarAusencia`, `alterarBloqueio` |
+| `DELETE …/{folgas,ausencias,bloqueios}/{regraId}` | `204` | `removerFolga`, `removerAusencia`, `removerBloqueio` |
+| `GET …/disponibilidade-configurada?data&dias` | `200` `{ fuso, dias: [{ data, janelas: [{ inicio, fim, inicioEm, fimEm }] }] }` | `consultarDisponibilidadeConfigurada` |
+
+- **Horas e datas:** `HH:MM` local da barbearia (o fim aceita `24:00`) e `AAAA-MM-DD`, de 2000-01-01 a 2100-12-31. `inicioEm` e `fimEm` são instantes UTC.
+- **Jornada:** cada lista enviada **substitui** a do dia e `[]` limpa; até 10 por lista, sem sobreposição (tocar na borda pode); intervalo dentro das faixas contíguas. Vale o estado resultante: encolher a jornada deixando um intervalo de fora é `400`.
+- **Exceções:** `tipo` é `ferias` ou `ausencia`; `motivo` de 1 a 200, obrigatório em `ausencia`, só o administrador o lê; no `PATCH`, `motivo: null` apaga. `periodo`: `atuais` (padrão; termina hoje ou depois, crescente), `passados` ou `todos` (decrescentes), com "hoje" no fuso da barbearia. `DELETE` apaga de fato.
+- **Disponibilidade:** `data` padrão é hoje no fuso; `dias` de 1 a 7 (padrão 1). Não traz motivo nem a causa da ausência de janelas e não considera agendamentos.
+- **Erros:** `400` por campo (`faixas`, `intervalos`, `diaSemana`, `data`, `dataInicio`, `dataFim`, `inicio`, `fim`, `tipo`, `motivo`, `periodo`, `dias`, `pagina`, `tamanho`); `PATCH` sem campo é `400`; `403` por papel; `404` único para profissional ou regra inexistente, de outra barbearia ou de outro profissional.
+
 ### Erros das rotas de autenticação (spec 0003)
 
 | Status | Quando | Corpo e cabeçalhos |
@@ -190,4 +212,5 @@ Autenticação própria: token de acesso curto (JWT, 15 min) e refresh com rota�
 | Autenticidade do webhook e idempotência | A DEFINIR | contexto §5.4 | financeiro | Bruno Lucildo |
 | Rotas do catálogo, erros 400/404/409 e convenção de listagem | premissa não confirmada (ADRs 0027 e 0028) | spec 0006 | web, mobile e specs 0007 e 0009 | Bruno Lucildo |
 | Rotas de profissionais, conta por e-mail, erros 400/404/409/429 e filtro `servicoId` | premissa não confirmada (ADR 0029) | spec 0007 | web, mobile e specs 0008 e Fase 2 | Bruno Lucildo |
+| Rotas de horários, erros 400/403/404/409, `periodo` e disponibilidade configurada | premissa não confirmada (ADR 0030) | spec 0008 | web, mobile e Fase 2 | Bruno Lucildo |
 | SSE no React Native e em várias instâncias | A DEFINIR | R5A | mobile e escala | Bruno Lucildo |

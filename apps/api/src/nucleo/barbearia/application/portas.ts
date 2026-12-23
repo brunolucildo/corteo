@@ -1,3 +1,4 @@
+import type { TransacaoBanco } from '../../../shared/executor-transacional.js';
 import type { NovaBarbearia } from '../domain/barbearia.js';
 
 /** Contrato interno de R8 (sem tenant, sem rota pública): o mínimo para a entrada de clientes. */
@@ -17,4 +18,9 @@ export abstract class LeituraBarbearia {
 export abstract class CadastroBarbearia {
   /** Lança `CodigoEntradaDuplicadoError` quando o código já existe, sem efeito colateral. */
   abstract criar(barbearia: NovaBarbearia): Promise<{ id: string }>;
+}
+
+/** Fuso IANA lido na transação do chamador (nunca abre outra conexão dentro de `comBarbearia`). */
+export abstract class FusoDaBarbearia {
+  abstract ler(tx: TransacaoBanco, barbeariaId: string): Promise<string | undefined>;
 }

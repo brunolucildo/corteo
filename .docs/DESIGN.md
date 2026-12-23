@@ -90,6 +90,14 @@ Web (spec 0003, sem Tailwind nem shadcn por ora): telas de cadastro, entrar, ár
 - **Formulário:** nome e caixas de seleção dos serviços ativos, mais os inativos que o profissional já tem; envia só o que mudou; avisa antes de descartar; sem serviços, aponta para "Serviços".
 - **Conta de acesso:** seção própria na edição, fora do formulário: associar por e-mail (erro no campo) ou remover com confirmação que avisa a perda de acesso; aviso em região de status e foco que acompanha a troca de controles.
 
+**Horários (spec 0008, premissas não confirmadas):**
+
+- **Tela** `/area/profissionais/[id]/horarios`, só para administrador, com link "Horários" na lista e na edição do profissional. Ordem: disponibilidade da semana, jornada semanal e exceções.
+- **Jornada:** um cartão por dia, com salvar e descartar próprios; campos `time` (`00:00` no fim significa meia-noite); envia só as listas alteradas; erro da API no grupo (faixas ou intervalos) e foco nele; aviso de saída com alteração pendente. Sem nenhuma faixa: "Sem horário configurado".
+- **Exceções:** três seções (folgas, férias e ausências, bloqueios), cada uma com cadastro, lista, edição na própria linha, remoção confirmada, filtro de período e página na URL; o campo de motivo orienta "Não informe dados de saúde.".
+- **Semana:** 7 dias a partir de hoje no fuso da barbearia (mostrado na tela), navegação de 7 em 7 com a data na URL, recarga depois de cada gravação.
+- **Datas:** formatadas como calendário, sem o fuso do navegador.
+
 Mobile e demais telas: nada implementado.
 
 ## Decisões e premissas
@@ -106,4 +114,5 @@ Mobile e demais telas: nada implementado.
 | Padrões de escolha de barbearia e de lista administrativa com confirmação na linha | premissa não confirmada | spec 0005 | UI | Bruno Lucildo |
 | Padrões de filtros na URL, ativação na linha, campo de dinheiro e aviso de descarte | premissa não confirmada | spec 0006 | UI | Bruno Lucildo |
 | Seletor de serviços por caixas de seleção e conta de acesso em seção separada com confirmação | premissa não confirmada | spec 0007 | UI | Bruno Lucildo |
+| Horários: cartão por dia com salvar próprio, exceções em três seções editadas na linha e semana navegável na URL | premissa não confirmada | spec 0008 | UI | Bruno Lucildo |
 | Caixa de títulos e botões em pt-BR | A DEFINIR | skill `web-design-guidelines` | textos da UI | Bruno Lucildo |

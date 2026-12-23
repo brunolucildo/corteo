@@ -78,6 +78,13 @@
       "when": 1798033504627,
       "tag": "0010_tabelas_profissional",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798038145492,
+      "tag": "0011_tabelas_horarios",
+      "breakpoints": true
     }
   ]
 }

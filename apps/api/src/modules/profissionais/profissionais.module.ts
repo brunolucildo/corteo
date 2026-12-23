@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { BarbeariaModule } from '../../nucleo/barbearia/barbearia.module.js';
 import { ExecutorTransacional } from '../../shared/executor-transacional.js';
 import { Relogio } from '../../shared/relogio.js';
 import {
@@ -18,13 +19,17 @@ import { RemoverConta } from './application/remover-conta.js';
 import { VisaoDeProfissionais } from './application/visao.js';
 import { ContaDoProfissionalPostgres } from './infrastructure/conta-do-profissional-postgres.js';
 import { RepositorioProfissionalPostgres } from './infrastructure/repositorio-profissional-postgres.js';
+import { PROVIDERS_DE_HORARIOS } from './horarios.providers.js';
+import { ExcecoesController } from './presentation/horarios/excecoes.controller.js';
+import { HorariosController } from './presentation/horarios/horarios.controller.js';
 import { ProfissionaisController } from './presentation/profissionais.controller.js';
 
 /** Raiz de composição do módulo `profissionais` (spec 0007). */
 @Module({
-  imports: [IdentidadeAcessoModule, ServicosModule],
-  controllers: [ProfissionaisController],
+  imports: [BarbeariaModule, IdentidadeAcessoModule, ServicosModule],
+  controllers: [ProfissionaisController, HorariosController, ExcecoesController],
   providers: [
+    ...PROVIDERS_DE_HORARIOS,
     { provide: RepositorioProfissional, useFactory: () => new RepositorioProfissionalPostgres() },
     {
       provide: VisaoDeProfissionais,

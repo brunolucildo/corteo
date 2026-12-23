@@ -99,6 +99,13 @@ As regras de agenda dependem de data e hora; nenhum código de negócio deve cha
 - **Integração:** `modules/profissionais/infrastructure/profissionais{,-alteracao,-conta,-listagem,-servicos}.integration.spec.ts`; `vinculo-barbeiro-auditoria` (§4.4) passou a exercitar os contratos novos. As implementações reais dos contratos entre módulos são montadas por `apps/api/test/contrato-identidade.ts` e `contrato-servicos.ts`.
 - **E2E:** `e2e/api/profissionais.spec.ts`, `e2e/api/profissionais-vinculo.spec.ts` e `e2e/web/profissionais.spec.ts`.
 
+### 4.7 Horários dos profissionais (spec 0008, implementado)
+
+- **Unitário (TDD):** `modules/profissionais/domain/horarios/{disponibilidade,jornada,excecoes}.spec.ts`, `shared/fuso.spec.ts` (America/New_York, America/Santiago e America/Sao_Paulo) e, na web, `componentes/horarios.spec.ts`.
+- **App (sem Docker):** `modules/profissionais/horarios.app.spec.ts`: papéis, `404` único, `400` por campo, `no-store` e motivo fora de resposta e de log.
+- **Integração:** `modules/profissionais/infrastructure/horarios/horarios.integration.spec.ts`: catálogo, grants, FK, `CHECK`, A×B, concorrência, `periodo` perto da meia-noite UTC com relógio fixo e datas de transição.
+- **E2E:** `e2e/api/profissionais-horarios.spec.ts` e `e2e/web/profissionais-horarios.spec.ts`, incluindo o navegador em outro fuso.
+
 > ⚠ A DEFINIR: dublês de Mercado Pago, Supabase Storage e Expo Push (fake, sandbox ou dublê) — impacto: specs de integração — dono: Bruno Lucildo
 
 ## 5. Testes que o projeto exige por decisão

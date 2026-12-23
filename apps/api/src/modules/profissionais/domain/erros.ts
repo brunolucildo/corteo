@@ -10,3 +10,11 @@ export class DadosProfissionalInvalidosError extends Error {
     this.name = 'DadosProfissionalInvalidosError';
   }
 }
+
+/** Já existe folga deste profissional na data. */
+export class FolgaRepetidaError extends Error {
+  constructor() {
+    super('folga_repetida');
+    this.name = 'FolgaRepetidaError';
+  }
+}
