@@ -22,6 +22,34 @@
       "when": 1797971805236,
       "tag": "0002_funcao_isolamento_por_barbearia",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797974304537,
+      "tag": "0003_tabelas_conta_consentimento",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797974309896,
+      "tag": "0004_tabela_sessao",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797974318312,
+      "tag": "0005_tabela_sessao_refresh",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797975165291,
+      "tag": "0006_tabela_limite_tentativa",
+      "breakpoints": true
     }
   ]
 }

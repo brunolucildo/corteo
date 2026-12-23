@@ -1,9 +1,46 @@
 import { drizzle } from 'drizzle-orm/node-postgres';
 import type pg from 'pg';
-import { ExecutorTransacional, type TransacaoBanco } from '../shared/executor-transacional.js';
+import {
+  BancoIndisponivelError,
+  ExecutorTransacional,
+  type TransacaoBanco,
+} from '../shared/executor-transacional.js';
 
 /** Nome da configuração de sessão lida pela política de RLS (ADR 0020, proposto). */
 export const CONFIGURACAO_BARBEARIA = 'app.tenant_id';
+
+const CODIGOS_INDISPONIVEL = new Set([
+  'ECONNREFUSED',
+  'ECONNRESET',
+  'ETIMEDOUT',
+  'ENOTFOUND',
+  'EAI_AGAIN',
+  'EPIPE',
+  '57P01', // admin_shutdown
+  '57P02', // crash_shutdown
+  '57P03', // cannot_connect_now
+  '57014', // query_canceled (statement_timeout)
+  '53300', // too_many_connections
+]);
+const MENSAGEM_INDISPONIVEL =
+  /timeout exceeded when trying to connect|connection terminated|query read timeout|connection timeout|terminating connection/i;
+
+/** Falha de conexão ou de tempo (inclusive embrulhada em `cause`/`errors`), não erro de SQL. */
+export function ehBancoIndisponivel(erro: unknown, profundidade = 0): boolean {
+  if (profundidade > 4 || typeof erro !== 'object' || erro === null) return false;
+  const { code, message, cause, errors } = erro as {
+    code?: unknown;
+    message?: unknown;
+    cause?: unknown;
+    errors?: unknown;
+  };
+  if (typeof code === 'string' && (CODIGOS_INDISPONIVEL.has(code) || code.startsWith('08'))) {
+    return true;
+  }
+  if (typeof message === 'string' && MENSAGEM_INDISPONIVEL.test(message)) return true;
+  if (ehBancoIndisponivel(cause, profundidade + 1)) return true;
+  return Array.isArray(errors) && errors.some((e) => ehBancoIndisponivel(e, profundidade + 1));
+}
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -56,7 +93,26 @@ export class ExecutorTransacionalPostgres extends ExecutorTransacional {
     barbearia: string,
     trabalho: (transacao: TransacaoBanco) => Promise<T>,
   ): Promise<T> {
-    const cliente = await this.pool.connect();
+    try {
+      return await this.executarNaTransacao(barbearia, trabalho);
+    } catch (erro) {
+      // Ponto único: qualquer falha de conexão ou de tempo vira "banco indisponível" (503).
+      if (ehBancoIndisponivel(erro)) throw new BancoIndisponivelError();
+      throw erro;
+    }
+  }
+
+  private async executarNaTransacao<T>(
+    barbearia: string,
+    trabalho: (transacao: TransacaoBanco) => Promise<T>,
+  ): Promise<T> {
+    let cliente: pg.PoolClient;
+    try {
+      cliente = await this.pool.connect();
+    } catch {
+      // Qualquer falha ao obter conexão (recusada, tempo esgotado, DNS) é indisponibilidade.
+      throw new BancoIndisponivelError();
+    }
     // Conexão derrubada durante a transação emite 'error' no cliente; sem ouvinte derrubaria o processo.
     // O erro chega ao chamador pela consulta em andamento e a conexão é descartada abaixo.
     const ignorarErroDeConexao = (): void => undefined;
@@ -125,10 +181,10 @@ export class ExecutorTransacionalPostgres extends ExecutorTransacional {
 /** Usado quando `DATABASE_URL` não está definida: a API sobe, mas qualquer acesso falha. */
 export class ExecutorTransacionalIndisponivel extends ExecutorTransacional {
   comBarbearia<T>(): Promise<T> {
-    return Promise.reject(new Error('banco_nao_configurado'));
+    return Promise.reject(new BancoIndisponivelError());
   }
 
   semBarbearia<T>(): Promise<T> {
-    return Promise.reject(new Error('banco_nao_configurado'));
+    return Promise.reject(new BancoIndisponivelError());
   }
 }

@@ -40,14 +40,24 @@ Quanto mais alto o teste, mais componentes reais. Banco, RLS e restrição de ex
 - **E2E:** Playwright (chromium) em `e2e/api` e `e2e/web`, configuração em `playwright.config.ts`. Portas fixas em `e2e/portas.ts` (API 3100, API com banco fora 3101, porta sem servidor 3102, web 3200). Pré-requisito: `pnpm db:up` e migrations aplicadas; `pnpm test:e2e` faz o build antes (a URL da API é embutida no build da web).
 - **Contrato:** `pnpm verificar:contrato` altera o OpenAPI, regenera o cliente e exige que o typecheck da web falhe; depois restaura e exige que passe. Responde ao item da seção 6.
 
-### 4.2 Relógio injetável (porta `Relogio`) — definido aqui, a implementar na spec 0003
+### 4.2 Relógio injetável (porta `Relogio`) — implementado na spec 0003
 
-As regras de agenda dependem de data e hora; nenhum código de negócio deve chamar `Date.now()` ou `new Date()` diretamente. Contrato proposto (premissa não confirmada; **ainda não existe no código**, a spec 0003 o implementa):
+As regras de agenda dependem de data e hora; nenhum código de negócio deve chamar `Date.now()` ou `new Date()` diretamente. Contrato implementado na spec 0003 (premissa não confirmada):
 
-- Porta `Relogio` na camada `domain` (ou `shared`), com um único método `agora(): Date` (instante UTC).
-- Implementação de produção `RelogioSistema` em `infrastructure`, injetada pelo NestJS.
-- Implementação de teste `RelogioFixo` (instante fixo, avançável), usada nos testes unitários e de integração.
+- Porta `Relogio` em `apps/api/src/shared/relogio.ts`, com um único método `agora(): Date` (instante UTC); o domínio recebe `agora: Date` por parâmetro.
+- Implementação de produção `RelogioSistema` em `apps/api/src/infrastructure/relogio-sistema.ts`, injetada pelo NestJS.
+- Implementação de teste `RelogioFixo` (instante fixo, com `definir` e `avancarMs`) em `apps/api/test/relogio-fixo.ts`, usada nos testes unitários, de app e de integração (ex.: expiração do bloqueio de 15 min e da sessão de 30 dias).
+- `iat`/`exp` do JWT, expirações de sessão e janela do limite usam o relógio, nunca o `now()` do banco.
 - O fuso da barbearia é aplicado por quem consome o instante, nunca pelo relógio (datas em UTC, `ARCHITECTURE.md` §6).
+
+### 4.2.1 Dublês, helpers e testes de identidade (spec 0003, implementado)
+
+- **Dublês em `apps/api/test/`:** `RelogioFixo`, `RepositorioContaMemoria` e `RepositorioSessaoMemoria` (`repositorios-memoria.ts`), `LimiteMemoria` (`limite-memoria.ts`), `TokenAcessoFalso` e `GeradorRefreshFalso` (`identidade-dubles.ts`). Servem aos testes de app (`*.app.spec.ts`, sem Docker); a integração usa PostgreSQL real.
+- **Testes de app:** `src/modules/identidade-acesso/autenticacao.app.spec.ts` cobre cadastro, login, guarda, renovação, sair e sessões, limite, CORS e vazamento em logs (e-mail, senha, token, cookie, IP e agente bruto ausentes do stdout nos fluxos de cadastro, login, renovação, sair, listar e encerrar sessões, e limite).
+- **Integração** (`identidade.integration.spec.ts`, `limite-requisicoes.integration.spec.ts`): privilégios por coluna e catálogo das tabelas globais; cadastros simultâneos; Argon2 fora da transação; R5 (razão entre medianas ≤ 1,5 em 20 amostras); duas renovações simultâneas (uma passa, a outra é reuso); efeito antes do `401`; **isolamento de contas** (toda consulta de sessão filtra por `conta_id`, duas contas); 40 reservas paralelas deixam passar exatamente 5; chave só HMAC; expiração do bloqueio com `RelogioFixo`; banco indisponível (503). Rodam no job `complementar`, fora do gate.
+- **E2E de API** (`e2e/api/autenticacao.spec.ts`, `sessoes.spec.ts`, `limite.spec.ts`; Playwright): cadastro, login (modo cookie e `corpo`), renovação, reuso encerra a sessão, renovação sem `Origin` válido recusada, sair, sessões, sessão alheia 404, bloqueio 429 e login com banco fora (503). Helpers em `e2e/api/auxiliar-autenticacao.ts` (`emailUnico`, `ipUnico`, `CSRF`, `entrar`, `renovar`, `sair`, `criarSessao`): e-mail e IP fictícios únicos por teste, e o `Set-Cookie` é lido e reenviado à mão (o `Secure` não é desligado). O E2E liga `TRUST_PROXY=1` e escolhe a origem por `X-Forwarded-For`.
+- **E2E de web** (`e2e/web/autenticacao.spec.ts`, `auxiliar-web.ts`): cadastro, entrar, área, recarregar, sair, erros por campo, bloqueio 429 com o tempo, duas abas, sessões e estado de erro.
+- **Segredos nos testes:** valores fictícios em `ci.yml` e no `env` do `playwright.config.ts`.
 
 ### 4.3 Ambiente de banco, isolamento e catálogo (spec 0002, implementado)
 
@@ -104,6 +114,7 @@ O OpenAPI é gerado do código (`@nestjs/swagger`) e o cliente tipado é gerado 
 | Testes obrigatórios de isolamento, de agenda e de idempotência | decidido | G4 do bloco 2, 2026-12-22 | qualidade | — |
 | Executor Vitest + unplugin-swc, testcontainers, convenção `*.integration.spec.ts`, Playwright com portas fixas | premissa não confirmada (ADR 0016 e 0019) | spec 0001 | scripts | Bruno Lucildo |
 | Helper único de ambiente de banco, prova de sensibilidade, verificação de catálogo e catálogo de testes de isolamento | premissa não confirmada (ADR 0020) | spec 0002 | testes de integração | Bruno Lucildo |
-| Porta `Relogio` (`agora()`, `RelogioSistema`, `RelogioFixo`) | premissa não confirmada; a implementar na spec 0003 | plano da spec 0001 | testes de agenda | Bruno Lucildo |
+| Porta `Relogio` (`agora()`, `RelogioSistema`, `RelogioFixo`), implementada na spec 0003 | premissa não confirmada | plano da spec 0001 | testes de agenda | Bruno Lucildo |
+| Dublês em memória de conta, sessão e limite; helpers de E2E de autenticação; E2E de API e de web da 0003 | premissa não confirmada (ADRs 0021 a 0023) | spec 0003 | testes de identidade | Bruno Lucildo |
 | Verificação do contrato (`verificar:contrato`) | premissa não confirmada (ADR 0018) | spec 0001 | web e mobile | Bruno Lucildo |
 | Dublês de integrações (gateway, e-mail, arquivos, push) | A DEFINIR | R5A | specs de integração | Bruno Lucildo |

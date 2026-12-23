@@ -10,11 +10,11 @@
 Pré-requisitos e versões: `QA.md` §2 (Node 24.20.0, pnpm 12.18.0, Docker 29.10.1). Ferramentas e versões são **premissas não confirmadas** (ADRs 0016 a 0020, `proposto`).
 
 1. `pnpm install` (no CI: `pnpm install --frozen-lockfile`). O `prepare` instala os hooks do Husky.
-2. Crie o `.env` a partir do modelo e troque os placeholders (`POSTGRES_PASSWORD` e as senhas dentro de `DATABASE_URL` (papel `corteo_app`) e `DATABASE_ADMIN_URL` (papel `corteo_admin`); as senhas dos dois papéis são escolhidas por você). O `.env` é ignorado pelo Git: nunca o commite.
+2. Crie o `.env` a partir do modelo e troque os placeholders (`POSTGRES_PASSWORD` e as senhas dentro de `DATABASE_URL` (papel `corteo_app`) e `DATABASE_ADMIN_URL` (papel `corteo_admin`); as senhas dos dois papéis são escolhidas por você). Defina também `JWT_SEGREDO` e `LIMITE_SEGREDO` (mínimo de 32 bytes cada, aleatórios; a API não sobe sem eles). `TRUST_PROXY` (opcional) vem desligado: ligue só atrás de proxy conhecido, pois define de onde vem o IP usado no limite de tentativas. O `.env` é ignorado pelo Git: nunca o commite.
    - Bash: `cp .env.example .env`; PowerShell: `Copy-Item .env.example .env`.
 3. `pnpm db:up` sobe o PostgreSQL 18 (Docker Compose) e espera ficar saudável; `pnpm db:down` o derruba (o volume `corteo_pgdata` permanece).
 4. `pnpm db:papeis` cria/atualiza os papéis de banco `corteo_app` e `corteo_admin` (idempotente; conecta como o superusuário `POSTGRES_*`; deve vir **antes** das migrations). Depois, `pnpm db:migrate` aplica as migrations (drizzle-kit) com o `DATABASE_ADMIN_URL`. Um `.env` criado antes da spec 0002 tem só `DATABASE_URL` do superusuário: refaça-o a partir de `.env.example`. Em volume criado antes da spec 0002, o `db:papeis` transfere o schema `drizzle` ao papel administrativo (sem apagar o volume).
-5. API: `pnpm --filter @corteo/api run build` e depois `pnpm --filter @corteo/api run start` (lê `PORT`, `WEB_ORIGEM` e `DATABASE_URL` do `.env` da raiz; porta padrão 3000). Teste: `GET http://localhost:3000/v1/saude`.
+5. API: `pnpm --filter @corteo/api run build` e depois `pnpm --filter @corteo/api run start` (lê `PORT`, `WEB_ORIGEM`, `DATABASE_URL`, `JWT_SEGREDO`, `LIMITE_SEGREDO` e `TRUST_PROXY` do `.env` da raiz; porta padrão 3000; exige Node `>=24.7`, `engines` da API; sem os dois segredos a API não sobe). Teste: `GET http://localhost:3000/v1/saude`.
    - Criar barbearia (papel administrativo): `pnpm --filter @corteo/api run barbearia:criar --nome "<nome>" --fuso America/Sao_Paulo [--codigo <8 caracteres>]`; faz o build antes, imprime o código de entrada e sai com 0 (criada), 1 (erro de banco ou configuração), 2 (entrada inválida) ou 3 (código duplicado).
 6. Web: `pnpm --filter @corteo/web run dev` (porta 3001). O Next **não** lê o `.env` da raiz; a URL da API vem de `NEXT_PUBLIC_API_URL` do ambiente do processo e, se ausente, é `http://localhost:3000`.
 7. Antes de abrir PR, rode os gates de `QA.md` §3.
@@ -28,17 +28,17 @@ apps/
   api/                NestJS (@corteo/api), ESM
     src/
       main.ts, app.module.ts
-      modules/        vazio até a spec 0003 (nove módulos de ARCHITECTURE §5.1)
+      modules/        `identidade-acesso/` (spec 0003); os outros oito módulos de ARCHITECTURE §5.1 virão nas specs seguintes
       nucleo/         núcleo da plataforma fora dos nove módulos (spec 0002): barbearia/{domain,application,infrastructure}
       cli/            CLI com o papel administrativo (criar-barbearia, conexao-admin); a API nunca a importa
       saude/          GET /v1/saude (fora dos nove módulos)
-      shared/         logger JSON, correlação, filtro problem+json, configurar-app, porta ExecutorTransacional
-      infrastructure/ conexão com o banco (Drizzle + pg), executor transacional, sonda de saúde, esquema/ (barbearia e helper de tenant)
+      shared/         logger JSON, correlação, filtro problem+json, configurar-app, portas ExecutorTransacional, Relogio e LimiteRequisicoes, configuracao (segredos e TRUST_PROXY), autenticacao/ (guarda global, @Publica, @ContaAutenticada)
+      infrastructure/ conexão com o banco (Drizzle + pg), executor transacional, RelogioSistema, LimiteRequisicoesPostgres, sonda de saúde, esquema/ (barbearia, helper de tenant e tabelas de identidade)
       openapi/        geração do openapi.json (não versionado)
     scripts/          db-papeis.ts (provisiona os papéis de banco)
     test/             helpers dos testes de integração (ambiente de banco, isolamento, catálogo)
     drizzle/          migrations SQL e REVERSAO.md
-  web/                Next.js (@corteo/web); app/ e componentes/
+  web/                Next.js (@corteo/web); app/ (telas de cadastro, entrar, área e sessões, termos e privacidade provisórios), componentes/ e sessao/ (provedor e cliente de sessão)
 packages/
   cliente-api/        cliente tipado gerado do OpenAPI (src/gerado/ não versionado)
 e2e/                  Playwright (api/ e web/); playwright.config.ts na raiz

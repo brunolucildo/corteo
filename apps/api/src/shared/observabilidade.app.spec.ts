@@ -21,6 +21,8 @@ describe('erros e logs (R6)', () => {
   const saida: string[] = [];
 
   beforeAll(async () => {
+    // Segredo FICTÍCIO: o limite de tentativas chaveia por HMAC antes de tocar o banco indisponível.
+    process.env['LIMITE_SEGREDO'] = 'limite-segredo-ficticio-de-teste-com-mais-de-32-bytes';
     const modulo = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(SondaBanco)
       .useValue({ verificar: async (): Promise<void> => undefined })
@@ -36,6 +38,7 @@ describe('erros e logs (R6)', () => {
   });
 
   afterAll(async () => {
+    delete process.env['LIMITE_SEGREDO'];
     await app.close();
   });
 
@@ -111,5 +114,46 @@ describe('erros e logs (R6)', () => {
       correlationId: r.headers['x-correlation-id'],
     });
     expect(typeof registro?.['duracaoMs']).toBe('number');
+  });
+
+  it('JSON malformado com senha sentinela: 400 neutro, sem eco na resposta nem no log (R10)', async () => {
+    capturarLog();
+    const [email, , , senha] = SENTINELAS as [string, string, string, string];
+
+    const r = await request(app.getHttpServer())
+      .post('/v1/autenticacao/cadastro')
+      .set('Content-Type', 'application/json')
+      .send(`{"email":"${email}","senha":"${senha}",`);
+    const log = saida.join('');
+    vi.restoreAllMocks();
+
+    expect(r.status).toBe(400);
+    expect(JSON.parse(r.text)).toMatchObject({ detail: 'Corpo da requisição inválido.' });
+    for (const sentinela of [email, senha]) {
+      expect(r.text).not.toContain(sentinela);
+      expect(log).not.toContain(sentinela);
+    }
+  });
+
+  it('cadastro válido com o banco indisponível: 503 neutro, sem e-mail nem senha no log (R10)', async () => {
+    capturarLog();
+    const [email, , , senha] = SENTINELAS as [string, string, string, string];
+
+    const r = await request(app.getHttpServer()).post('/v1/autenticacao/cadastro').send({
+      nome: 'Pessoa Ficticia',
+      email,
+      senha,
+      termosVersao: '2026-12-22-provisorio',
+      privacidadeVersao: '2026-12-22-provisorio',
+    });
+    const log = saida.join('');
+    vi.restoreAllMocks();
+
+    expect(r.status).toBe(503);
+    expect(r.headers['content-type']).toContain('application/problem+json');
+    for (const sentinela of [email, senha]) {
+      expect(r.text).not.toContain(sentinela);
+      expect(log).not.toContain(sentinela);
+    }
   });
 });

@@ -11,6 +11,12 @@ const URL_BANCO_FORA = 'postgresql://usuario:senha@127.0.0.1:1/corteo';
 
 const comando = 'node apps/api/dist/main.js';
 
+// Segredos FICTÍCIOS só do E2E (a API recusa subir sem eles); nunca os do .env local.
+const SEGREDOS_E2E = {
+  JWT_SEGREDO: 'e2e-jwt-segredo-ficticio-nao-secreto-0123456789abcdef',
+  LIMITE_SEGREDO: 'e2e-limite-segredo-ficticio-nao-secreto-0123456789abcdef',
+};
+
 export default defineConfig({
   testDir: './e2e',
   fullyParallel: true,
@@ -26,7 +32,10 @@ export default defineConfig({
       port: PORTA_API,
       reuseExistingServer: false,
       env: {
+        ...SEGREDOS_E2E,
         PORT: String(PORTA_API),
+        // Um salto confiável: o E2E escolhe a origem do limite de tentativas por `X-Forwarded-For`.
+        TRUST_PROXY: '1',
         WEB_ORIGEM: ORIGEM_WEB,
         DATABASE_URL: process.env['DATABASE_URL'] ?? '',
       },
@@ -36,7 +45,9 @@ export default defineConfig({
       port: PORTA_API_BANCO_FORA,
       reuseExistingServer: false,
       env: {
+        ...SEGREDOS_E2E,
         PORT: String(PORTA_API_BANCO_FORA),
+        TRUST_PROXY: '1',
         WEB_ORIGEM: ORIGEM_WEB,
         DATABASE_URL: URL_BANCO_FORA,
       },

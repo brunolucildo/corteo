@@ -2,7 +2,7 @@
 
 > **Público:** agentes de código e pessoas que vão atuar no projeto.
 > **Fonte de verdade:** este arquivo.
-> **Status:** alvo (projeto novo: nada implementado)
+> **Status:** alvo; autenticação implementada na spec 0003 (login, sessões, limite de tentativas); recuperação de senha e permissões por papel ainda não
 > **Última revisão aprovada por:** Bruno Lucildo em 2026-12-22
 
 ## 1. Ameaças identificadas a partir dos requisitos
@@ -14,8 +14,10 @@
 | Pagamento processado em duplicidade | registro do evento do gateway com idempotência (`API.md` 4) | mecanismo: A DEFINIR |
 | Notificação de pagamento falsa | **A DEFINIR** | validação do webhook: A DEFINIR |
 | Acesso indevido por papel | autorização por perfis e permissões, papel no vínculo (ADR 0005) | modelo de permissões: três papéis fixos, um por vínculo (decidido em 2026-12-22) |
-| Roubo de sessão ou token | token de acesso curto, refresh com rotação, sessões em tabela (ADR 0006) | prazos: acesso 15 min, refresh 30 dias (decidido em 2026-12-22) |
-| Exposição de dados pessoais em logs | lista "nunca logar" (`OBSERVABILITY.md`) | — |
+| Roubo de sessão ou token | token de acesso curto, refresh com rotação, sessões em tabela (ADR 0006) | prazos: acesso 15 min, refresh 30 dias absolutos; reuso de refresh encerra a sessão (spec 0003, ADRs 0021 e 0023 `proposto`) |
+| Exposição de dados pessoais em logs | lista "nunca logar" (`OBSERVABILITY.md`) | teste de vazamento nos fluxos de conta e sessão (spec 0003) |
+| Força bruta e enumeração de contas | limite por e-mail + IP no login e por IP no cadastro, resposta neutra e mesmo trabalho com conta inexistente (ADR 0022 `proposto`) | premissas do limite não confirmadas (§2.2) |
+| CSRF no refresh por cookie | `SameSite=Strict`, `Origin` fixo e cabeçalho próprio (ADR 0023 `proposto`) | exige web e API no mesmo site |
 
 ## 2. Autenticação e autorização
 
@@ -23,13 +25,28 @@
 - Funcionalidades exigidas (contexto §3.1): login e logout, recuperação de senha (por e-mail), permissões por perfil, gerenciamento de usuários, ativação e desativação de contas, controle de sessões.
 - O **papel** vem do vínculo da conta com a barbearia.
 
-> **Decidido (2026-12-22, spec 0003):** hash Argon2id (parâmetros de custo definidos no plano da 0003); senha com no mínimo 8 caracteres, com maiúscula, número e símbolo; token de acesso de 15 minutos e refresh de 30 dias com rotação; na web, refresh em cookie `httpOnly` e token de acesso em memória; bloqueio de 15 minutos após 5 falhas em 15 minutos por conta e origem (recuperação de senha: 3 pedidos por hora por conta; link de redefinição válido por 1 hora). Confirmação de e-mail no cadastro fica fora da Fase 1.
+> **Decidido (2026-12-22, spec 0003):** hash Argon2id com custo m=19456 KiB, t=2, p=1 (perfil da OWASP; **confirmado pelo responsável**); senha com no mínimo 8 caracteres, com maiúscula, número e símbolo; token de acesso de 15 minutos e refresh de 30 dias com rotação; na web, refresh em cookie `httpOnly` e token de acesso em memória; bloqueio de 15 minutos após 5 falhas em 15 minutos por conta e origem (recuperação de senha: 3 pedidos por hora por conta; link de redefinição válido por 1 hora). Confirmação de e-mail no cadastro fica fora da Fase 1.
+### 2.1 Implementado na spec 0003 (ADRs 0021 a 0023, `proposto`)
+
+- **Senha:** Argon2id por `node:crypto` (`engines` `>=24.7`), sal de 16 bytes, formato PHC, `timingSafeEqual`; no máximo 128 caracteres (e-mail 254, nome 120). O hash roda fora da transação. Conta inexistente executa uma verificação com hash fictício de mesmos parâmetros, para igualar tempo e resposta (R5).
+- **Token de acesso:** JWT HS256 (`jose`) de 15 minutos com `sub`, `sid`, `iss`, `aud`, `iat`, `exp`; a guarda global (nega por padrão; `@Publica()` nas rotas abertas) confere se a sessão segue ativa, então sair ou encerrar uma sessão vale na hora.
+- **Sessões e refresh:** `sessao` e `sessao_refresh` guardam só o SHA-256 do refresh (token de 32 bytes aleatórios). Renovação sob `SELECT … FOR UPDATE`; reuso encerra a sessão inteira; prazo de 30 dias **absoluto** desde o login. Sessão de outra conta responde `404`. Tabelas globais sem RLS, com `REVOKE … FROM PUBLIC` e privilégio por coluna (`DATA.md` §7).
+- **Web:** refresh em cookie `HttpOnly; Secure; SameSite=Strict; Path=/v1/autenticacao`, acesso só em memória; CSRF por `Origin` = `WEB_ORIGEM` mais o cabeçalho `X-Corteo-Requisicao`; clientes não-web usam o modo `corpo`. Respostas com token levam `Cache-Control: no-store`.
+- **Erros e logs:** `403` (CSRF), `429` com `Retry-After`, `503` neutro com o banco fora; JSON malformado não ecoa o corpo. Os logs só têm método, caminho sem query, status, duração e `correlationId`; nunca e-mail, senha, token, cookie, IP, chave do limite nem `User-Agent`.
+
+### 2.2 Limite de tentativas (ADR 0022)
+
+Login: 5 falhas em 15 min por **e-mail + IP**, bloqueio de 15 min; cadastro: 5 respostas `409` em 15 min **por IP** (reserva atômica depois do conflito; o excedente concorrente vira `429`). Chave HMAC (`LIMITE_SEGREDO`), reserva atômica antes do Argon2, `429` idêntico para conta existente ou não. `TRUST_PROXY` desligado por padrão (o `X-Forwarded-For` é forjável). Falha fechada se o segredo faltar.
+
+> **Premissas não confirmadas (spec 0003):** (1) o refresh de 30 dias é prazo absoluto desde o login; (2) "por conta e origem" significa o par e-mail + IP; (3) o limite do cadastro é 5 em 15 min por origem; (4) renovação simultânea com o mesmo refresh é tratada como reuso e encerra a sessão, e uma resposta de renovação perdida obriga a novo login (sem janela de tolerância). Valem até o responsável aceitar os ADRs 0021 a 0023.
+
 > **Decidido (2026-12-22, spec 0005):** três papéis fixos (cliente, barbeiro, administrador), um por vínculo; permissões granulares configuráveis ficam fora.
 
 ## 3. Segredos
 
 - Nunca commitar `.env`, chave, token ou credencial (`RULES.md`).
 - Credenciais de Mercado Pago, Resend, Supabase e Expo ficam fora do repositório.
+- **Segredos de assinatura:** `JWT_SEGREDO` (assina o token de acesso) e `LIMITE_SEGREDO` (chave do HMAC do limite), cada um com no mínimo 32 bytes aleatórios; a API recusa subir sem eles (validação em `main.ts`, mensagem só com o nome da variável). `.env.example` traz placeholders; CI e E2E usam valores fictícios próprios. Trocar `JWT_SEGREDO` invalida todos os tokens de acesso em circulação; trocar `LIMITE_SEGREDO` zera na prática os contadores.
 - **Banco:** duas credenciais separadas, `DATABASE_URL` (papel `corteo_app`, usado pela API) e `DATABASE_ADMIN_URL` (papel `corteo_admin`, `BYPASSRLS`, só para migrations e CLI); a senha do superusuário `POSTGRES_PASSWORD` só serve ao Compose e ao `pnpm db:papeis`. A API nunca usa `DATABASE_ADMIN_URL` (regras do dependency-cruiser controlam os imports); no ambiente local ela chega ao processo pelo `.env` compartilhado, e em ambiente publicado essa variável não deve ser fornecida à API. Scripts e CLI não imprimem URL nem senha. `.env.example` só tem placeholders; o CI usa valores fictícios.
 
 > ⚠ A DEFINIR: onde os segredos ficam em cada ambiente — impacto: infraestrutura — dono: Bruno Lucildo
@@ -63,6 +80,12 @@ Registro de operações administrativas relevantes (contexto §7), nos grupos ap
 > ⚠ A DEFINIR: política de atualização de dependências e verificação de vulnerabilidades — impacto: CI — dono: Bruno Lucildo
 > ⚠ A DEFINIR: resposta a incidentes (por ser projeto de portfolio, definir o mínimo) — impacto: LGPD — dono: Bruno Lucildo
 
+### Dívidas de segurança registradas (spec 0003)
+
+- **Limite por IP no login para e-mails variados:** o limite é por e-mail + IP; um IP que tenta muitos e-mails diferentes não é bloqueado como um todo. Avaliar um segundo limite só por IP.
+- **Agrupamento de IPv6 por /64:** endereços IPv6 hoje contam individualmente; um atacante com um bloco /64 contorna o limite. Agrupar pelo prefixo /64.
+- **CSP e `frame-ancestors` na web:** a web ainda não envia `Content-Security-Policy` nem proteção contra enquadramento (clickjacking). Definir na hospedagem ou em `next.config.ts`.
+
 ## Decisões e premissas
 
 | Item | Estado | Origem | Impacto | Dono (se pendente) |
@@ -77,4 +100,10 @@ Registro de operações administrativas relevantes (contexto §7), nos grupos ap
 | Segredos por ambiente | A DEFINIR | R5B | infraestrutura | Bruno Lucildo |
 | Campos e retenção da auditoria | A DEFINIR | R5C | LGPD | Bruno Lucildo |
 | Atualização de dependências e incidentes | A DEFINIR | — | CI e LGPD | Bruno Lucildo |
+| Argon2id m=19456 KiB, t=2, p=1 | decidido (confirmado pelo responsável) | spec 0003, 2026-12-22 | senhas | — |
+| Argon2id por `node:crypto` (maturidade da API no Node 24; `@node-rs/argon2` como alternativa), JWT HS256 com `jose`, `sessao` e `sessao_refresh`, tabelas globais com grants por coluna | premissa não confirmada (ADR 0021) | spec 0003 | autenticação | Bruno Lucildo |
+| Limite: HMAC, reserva atômica, `trust proxy` desligado, falha fechada; "conta e origem" = e-mail + IP; cadastro 5/15 min por origem | premissa não confirmada (ADR 0022) | spec 0003 | força bruta | Bruno Lucildo |
+| Cookie `SameSite=Strict`, `Origin` + cabeçalho próprio, promessa única e `navigator.locks`; risco aceito de resposta de renovação perdida; mesmo site exigido | premissa não confirmada (ADR 0023) | spec 0003 | web e hospedagem | Bruno Lucildo |
+| Refresh de 30 dias absoluto desde o login; renovação simultânea encerra a sessão | premissa não confirmada (ADRs 0021 e 0023) | spec 0003 | sessões | Bruno Lucildo |
+| Retenção de `sessao`, `sessao_refresh` e `limite_tentativa` | A DEFINIR | spec 0003 | LGPD e jobs | Bruno Lucildo |
 | Papéis de banco, executor fail-closed e regras do código administrativo | premissa não confirmada (ADR 0020) | spec 0002 | segurança | Bruno Lucildo |

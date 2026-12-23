@@ -3,7 +3,7 @@
 > Spec executável. Preencha todas as seções; `TODO` é lacuna, não requisito.
 > Use `create-spec` para criar, `refine-spec` para auditar e `implement-me` para executar.
 
-- **Status:** rascunho
+- **Status:** pronta
 - **Slug:** identidade-login
 - **Data:** 2026-12-22
 - **Atualizado em:** 2026-12-22
@@ -113,7 +113,7 @@ Decisões compartilhadas: o token identifica a conta, não a barbearia (a barbea
 | Pergunta/Premissa | Impacto | Bloqueante? | Quem decide |
 | --- | --- | --- | --- |
 | Decidido (2026-12-22): hash Argon2id; senha de no mínimo 8 caracteres com maiúscula, número e símbolo; acesso 15 min e refresh 30 dias com rotação; web com refresh em cookie `httpOnly` (SameSite e proteção contra CSRF no refresh) e acesso em memória; limite de 5 falhas em 15 min por conta e origem, bloqueio de 15 min | segurança da autenticação (ADR 0006) | — | Bruno Lucildo |
-| Decidido (2026-12-22): custo do Argon2id (memória, iterações, paralelismo) segue a recomendação atual da OWASP, proposta no plano e confirmada pelo responsável antes de gravar | segurança e desempenho do login | — | Bruno Lucildo |
+| Decidido (2026-12-22): custo do Argon2id (memória, iterações, paralelismo) segue a recomendação atual da OWASP; confirmado em 2026-12-22: memória 19456 KiB, 2 iterações, paralelismo 1 | segurança e desempenho do login | — | Bruno Lucildo |
 | Decidido (2026-12-22): a conta guarda só nome, e-mail e senha; telefone, CPF e data de nascimento ficam no cadastro de cliente ou de profissional | minimização (LGPD) | — | Bruno Lucildo |
 | Decidido (2026-12-22): texto provisório, marcado e versionado; o texto definitivo e a versão inicial seguem A DEFINIR | consentimento | Não | Bruno Lucildo |
 | Decidido (2026-12-22): confirmação de e-mail no cadastro fica fora da Fase 1 (backlog); a conta vale logo após o cadastro | segurança do cadastro e escopo | — | Bruno Lucildo |

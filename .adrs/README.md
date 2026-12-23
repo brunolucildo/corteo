@@ -24,3 +24,6 @@ O modelo está em `.docs/RULES.md`, seção 5. Crie ADR quando a decisão mudar 
 | 0018 | Organização do monorepo | proposto |
 | 0019 | Migrations e contêiner próprio de teste | proposto |
 | 0020 | Propagação do tenant, papéis de banco e executor transacional | proposto |
+| 0021 | Autenticação: Argon2id, JWT de acesso, sessões e refresh em tabela | proposto |
+| 0022 | Limite de requisições em tabela, com chave por HMAC e reserva atômica | proposto |
+| 0023 | Token na web e proteção contra CSRF | proposto |
