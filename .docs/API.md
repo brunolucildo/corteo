@@ -2,7 +2,7 @@
 
 > **Público:** agentes de código e pessoas que vão atuar no projeto.
 > **Fonte de verdade:** este arquivo (alvo); depois, o OpenAPI gerado pela API.
-> **Status:** alvo; implementado até aqui: `GET /v1/saude`, `problem+json`, correlação, CORS e geração do OpenAPI (spec 0001), autenticação e sessões (specs 0003 e 0004), vínculos, acessos e auditoria de acesso (spec 0005), categorias e serviços com a convenção de listagem (spec 0006), profissionais (spec 0007), horários dos profissionais (spec 0008), clientes (spec 0009) e núcleo do agendamento (spec 0011)
+> **Status:** alvo; implementado até aqui: `GET /v1/saude`, `problem+json`, correlação, CORS e geração do OpenAPI (spec 0001), autenticação e sessões (specs 0003 e 0004), vínculos, acessos e auditoria de acesso (spec 0005), categorias e serviços com a convenção de listagem (spec 0006), profissionais (spec 0007), horários dos profissionais (spec 0008), clientes (spec 0009), núcleo do agendamento (spec 0011) e horários disponíveis com "qualquer profissional" (spec 0012)
 > **Última revisão aprovada por:** Bruno Lucildo em 2026-12-22
 
 ## 1. Estilo e contrato
@@ -59,8 +59,8 @@ Todas exigem `Authorization: Bearer` e `X-Barbearia` (§2.1) e respondem `Cache-
 | `PATCH /v1/servicos/{id}` | escrita | `200`; `400`; `403`; `404`; `409` | `alterarServico` |
 
 - **Categoria:** `{ id, nome, ativa, criadoEm, atualizadoEm }`.
-- **Serviço:** `{ id, nome, descricao, categoria: { id, nome }, precoCentavos, duracaoMinutos, tempoAdicionalMinutos, ativo, criadoEm, atualizadoEm }`. A consulta devolve os valores vigentes e a data da última alteração.
-- **Entrada do serviço:** `categoriaId`, `nome` (1 a 120), `descricao` (opcional, até 500; vazia vira `null`), `precoCentavos` (0 a 10.000.000), `duracaoMinutos` (1 a 1440), `tempoAdicionalMinutos` (0 a 1440). Números só inteiros do JSON.
+- **Serviço:** `{ id, nome, descricao, categoria: { id, nome }, precoCentavos, duracaoMinutos, tempoAdicionalMinutos, intervaloInicioMinutos, ativo, criadoEm, atualizadoEm }`. A consulta devolve os valores vigentes e a data da última alteração.
+- **Entrada do serviço:** `categoriaId`, `nome` (1 a 120), `descricao` (opcional, até 500; vazia vira `null`), `precoCentavos` (0 a 10.000.000), `duracaoMinutos` (1 a 1440), `tempoAdicionalMinutos` (0 a 1440), `intervaloInicioMinutos` (1 a 1440; opcional na criação, padrão 15; `null` é inválido; spec 0012). Números só inteiros do JSON.
 - **`PATCH`:** altera só os campos enviados (inclusive `ativo`/`ativa`); `null` vale apenas em `descricao`; sem nenhum campo editável é `400`; sem mudança real é `200` e `atualizadoEm` não muda. Vale a última gravação.
 
 | Status | Quando | `erros[].campo` |
@@ -71,6 +71,7 @@ Todas exigem `Authorization: Bearer` e `X-Barbearia` (§2.1) e respondem `Cache-
 | `409` | nome já usado entre os ativos (sem diferenciar maiúsculas), também ao reativar | `nome` |
 | `409` | desativar categoria com serviços ativos | `ativa` |
 | `409` | reativar serviço cuja categoria está inativa | `categoriaId` |
+| `422` | `intervaloInicioMinutos` inválido sendo o **único** campo inválido (junto com outro, `400` com todos; difere do `400` dos demais campos) | `intervaloInicioMinutos` |
 
 ### Rotas de profissionais (spec 0007, ADR 0029 `proposto`)
 
@@ -148,9 +149,11 @@ Todas exigem `Authorization: Bearer` e `X-Barbearia` e respondem `Cache-Control:
 | `GET /v1/agendamentos` | os três papéis | `200` lista (§1.3); `400`; `403` | `listarAgendamentos` |
 | `GET /v1/agendamentos/{id}` | os três papéis | `200` detalhe; `403`; `404` | `consultarAgendamento` |
 | `POST /v1/agendamentos/{id}/cancelar` `{ motivo? }` | administrador, cliente | `200` detalhe; `400`; `403`; `404`; `422` | `cancelarAgendamento` |
+| `GET /v1/agendamentos/horarios-disponiveis` (`data`, `servicoIds`, `profissionalId`, `desconsiderarAgendamentoId?`) | os três papéis | `200`; `400`; `403`; `404`; `422` | `consultarHorariosDisponiveis` (spec 0012) |
 
 - **Criação:** `clienteId` é obrigatório para o administrador; para o cliente vem do cadastro da conta (enviar outro é `403`). `inicio` é ISO 8601 com fuso (`Z` ou `±hh:mm`), em minuto inteiro, entre 2000 e 2100; `servicoIds` de 1 a 20, sem repetição; `observacoes` até 300. O fim é o início mais a soma das durações e o **maior** tempo adicional, e o intervalo inteiro precisa caber numa janela da data local do início.
-- **Lacuna temporária:** a janela em que o cliente pode marcar (de 1 h a 7 dias) só chega na spec 0012. Até lá a API aceita o cliente fora dela; só o passado é recusado.
+- **Janela do cliente (spec 0012):** o início fica entre `agora + 1 h` e `agora + 7 × 24 h`, limites inclusos; fora disso, `422`. O administrador não tem janela, mas não marca no passado. A criação não exige que o início esteja na grade oferecida pela consulta.
+- **"Qualquer profissional":** `profissionalId: "qualquer"` (omitir o campo continua `400`). O servidor escolhe, entre os ativos que executam todos os serviços e estão livres, quem tem menos agendamentos não cancelados na data (empate pela ordem de cadastro) e tenta o próximo se perder a corrida; a resposta traz o profissional. Ninguém executa ou todos fora da jornada: `422`; ocupados ou corrida perdida: `409`. A repetição com a mesma `Idempotency-Key` devolve o mesmo agendamento (ADR 0034).
 - **`Idempotency-Key`** (opcional, `^[A-Za-z0-9._-]{8,64}$`): única por barbearia e conta, **sem expirar**. Repetir o mesmo pedido devolve `201` com o mesmo agendamento no estado atual, sem novo evento; a mesma chave com outro conteúdo é `422`. Recusa (`409`, `422`) não prende a chave. Depois de um `503`, repetir com a mesma chave é seguro.
 - **Lista:** filtros `de` e `ate` (`AAAA-MM-DD`, dias inclusivos no fuso da barbearia, pelo início; `de` depois de `ate` dá lista vazia), `profissionalId`, `clienteId`, `servicoId` e `status` (um ou mais, por vírgula); `ordenar=inicio` (padrão) ou `-inicio`; `pagina` e `tamanho`. O escopo do papel se soma aos filtros: cliente vê os seus, barbeiro os do seu profissional (sem profissional, lista vazia).
 - **Item:** `{ id, inicio, fim, status, origem, cliente, profissional, itens, criadoEm, atualizadoEm }`. `cliente` é `{ id, nome }` para o administrador e `{ nome }` para os demais. O detalhe acrescenta `observacoes` (para quem pode ver o agendamento), `motivoCancelamento` (só administrador) e `historico` (o ator só para o administrador). A lista não traz observações, motivo nem histórico.
@@ -163,7 +166,17 @@ Todas exigem `Authorization: Bearer` e `X-Barbearia` e respondem `Cache-Control:
 | `403` | papel sem permissão (barbeiro não cria nem cancela); cliente agindo sobre outro cliente ou agendamento |
 | `404` | consulta de agendamento inexistente ou fora do escopo do papel; outra barbearia, também no cancelamento |
 | `409` | só sobreposição: `Este horário não está mais disponível.`, sem dado do outro agendamento |
-| `422` | regra: observações ou motivo longos, motivo do cliente, passado, fora da jornada, folga, ausência ou bloqueio (mensagem única), serviço não executado, cliente, profissional ou serviço inativo ou inexistente (mesma mensagem), prazo, situação, chave reutilizada |
+| `422` | regra: observações ou motivo longos, motivo do cliente, passado, janela do cliente, fora da jornada, folga, ausência ou bloqueio (mensagem única), serviço não executado, cliente, profissional ou serviço inativo ou inexistente (mesma mensagem), prazo, situação, chave reutilizada |
+
+#### Horários disponíveis (spec 0012, ADR 0034 `proposto`)
+
+`GET /v1/agendamentos/horarios-disponiveis`, `operationId` `consultarHorariosDisponiveis`, `Cache-Control: no-store`, sem efeito colateral.
+
+- **Parâmetros:** `data` (`AAAA-MM-DD`, local da barbearia); `servicoIds` (1 a 20 UUIDs separados por vírgula; parâmetro repetido é `400`); `profissionalId` (UUID ou `qualquer`); `desconsiderarAgendamentoId` (opcional, para editar ou reagendar).
+- **Resposta:** `{ data, fuso, inicios: [{ inicio, hora }], proximoDiaDisponivel }`, com `inicio` em UTC e `hora` em `HH:MM` da barbearia. `proximoDiaDisponivel` só vem quando a data não tem inícios: cliente, até hoje+7; administrador e barbeiro, nos 7 dias seguintes; senão `null`. A resposta não traz cliente, agendamento, causa da indisponibilidade nem quem está livre.
+- **Grade:** passos do maior `intervaloInicioMinutos` dos serviços a partir do começo de cada faixa da jornada; o período ocupado é a soma das durações mais o maior tempo adicional.
+- **Por papel:** o cliente vê só a janela de 1 h a 7 dias (data além de hoje+7 é `422`) e só desconsidera um agendamento seu (alheio `403`); o barbeiro não usa `desconsiderarAgendamentoId` (`403`); o administrador desconsidera qualquer um. Agendamento inexistente ou de outra barbearia: `404`.
+- **Erros:** `400` pedido malformado; `422` data passada ou fora da janela, cliente sem cadastro ou inativo, serviço ou profissional inativo ou inexistente, profissional que não executa o serviço. "Qualquer" sem ninguém que execute tudo responde `200` com lista vazia.
 
 ### Erros das rotas de autenticação (spec 0003)
 
@@ -259,5 +272,6 @@ Autenticação própria: token de acesso curto (JWT, 15 min) e refresh com rota�
 | Rotas de profissionais, conta por e-mail, erros 400/404/409/429 e filtro `servicoId` | premissa não confirmada (ADR 0029) | spec 0007 | web, mobile e specs 0008 e Fase 2 | Bruno Lucildo |
 | Rotas de horários, erros 400/403/404/409, `periodo` e disponibilidade configurada | premissa não confirmada (ADR 0030) | spec 0008 | web, mobile e Fase 2 | Bruno Lucildo |
 | Rotas de clientes, CPF mascarado e só no detalhe, erros 400/404/409 e busca sem CPF | premissa não confirmada (ADR 0031) | spec 0009 | web, mobile e Fase 2 | Bruno Lucildo |
-| Rotas de agendamentos, `422`, `Idempotency-Key` sem expirar; janela do cliente só na spec 0012 | premissa não confirmada (ADR 0033) | spec 0011 | web, mobile e specs 0012 a 0019 | Bruno Lucildo |
+| Rotas de agendamentos, `422`, `Idempotency-Key` sem expirar | premissa não confirmada (ADR 0033) | spec 0011 | web, mobile e specs 0012 a 0019 | Bruno Lucildo |
+| Horários disponíveis, `"qualquer"`, janela do cliente, `422` do intervalo de início e criação sem exigir a grade | premissa não confirmada (ADR 0034) | spec 0012 | web, mobile e specs 0013 a 0019 | Bruno Lucildo |
 | SSE no React Native e em várias instâncias | A DEFINIR | R5A | mobile e escala | Bruno Lucildo |

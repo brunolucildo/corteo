@@ -104,6 +104,7 @@ describe('servicos: alteração, unicidade e corridas no PostgreSQL real (spec 0
         precoCentavos: 3000,
         duracaoMinutos: 30,
         tempoAdicionalMinutos: 0,
+        intervaloInicioMinutos: 15,
         ...extra,
       } as Parameters<RepositorioServico['criar']>[1],
       relogio.agora(),
@@ -117,6 +118,41 @@ describe('servicos: alteração, unicidade e corridas no PostgreSQL real (spec 0
     const coluna = tabela === 'servico' ? 'ativo' : 'ativa';
     await ambiente.poolAdmin.query(`update ${tabela} set ${coluna} = false where id = $1`, [id]);
   }
+
+  it('a aplicação altera o intervalo de início (grant por coluna); repetir o valor não mexe na data', async () => {
+    const cat = await criarCategoria(BARBEARIA_A, 'Cat intervalo');
+    const id = await criarServico(BARBEARIA_A, cat, 'Com intervalo');
+    const antes = await alterarServico().executar(
+      BARBEARIA_A,
+      id,
+      alteracao({ intervaloInicioMinutos: 60 }),
+    );
+    expect(antes.intervaloInicioMinutos).toBe(60);
+    relogio.definir(new Date(antes.atualizadoEm.getTime() + 60_000));
+    const depois = await alterarServico().executar(
+      BARBEARIA_A,
+      id,
+      alteracao({ intervaloInicioMinutos: 60 }),
+    );
+    expect(depois.atualizadoEm).toEqual(antes.atualizadoEm);
+  });
+
+  it('linha gravada sem o campo (anterior à migration) vale 15; o banco recusa 0', async () => {
+    const cat = await criarCategoria(BARBEARIA_A, 'Cat padrao');
+    const r = await ambiente.poolAdmin.query<{ id: string; intervalo_inicio_minutos: number }>(
+      `insert into servico (tenant_id, categoria_id, nome, preco_centavos, duracao_minutos,
+         tempo_adicional_minutos, ativo, criado_em, atualizado_em)
+       values ($1, $2, 'Antigo', 1, 30, 0, true, now(), now())
+       returning id, intervalo_inicio_minutos`,
+      [BARBEARIA_A, cat],
+    );
+    expect(r.rows[0]?.intervalo_inicio_minutos).toBe(15);
+    await expect(
+      ambiente.poolAdmin.query('update servico set intervalo_inicio_minutos = 0 where id = $1', [
+        r.rows[0]?.id,
+      ]),
+    ).rejects.toMatchObject({ constraint: 'servico_intervalo_inicio_positivo' });
+  });
 
   it('o catálogo continua limpo depois da fatia 2 (RLS e política padrão)', async () => {
     await expect(auditarCatalogo(ambiente.poolAdmin)).resolves.toEqual([]);
@@ -172,6 +208,7 @@ describe('servicos: alteração, unicidade e corridas no PostgreSQL real (spec 0
           precoCentavos: 1000,
           duracaoMinutos: 10,
           tempoAdicionalMinutos: 0,
+          intervaloInicioMinutos: 15,
         },
         relogio.agora(),
       ),
@@ -184,6 +221,7 @@ describe('servicos: alteração, unicidade e corridas no PostgreSQL real (spec 0
           precoCentavos: 1000,
           duracaoMinutos: 10,
           tempoAdicionalMinutos: 0,
+          intervaloInicioMinutos: 15,
         },
         relogio.agora(),
       ),

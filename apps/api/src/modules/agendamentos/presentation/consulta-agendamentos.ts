@@ -9,7 +9,7 @@ import { STATUS_AGENDAMENTO, type StatusAgendamento } from '../application/porta
 
 const DATA = /^\d{4}-\d{2}-\d{2}$/;
 
-function lerDia(consulta: Record<string, unknown>, campo: string): string | undefined {
+export function lerDia(consulta: Record<string, unknown>, campo: string): string | undefined {
   const valor = consulta[campo];
   if (valor === undefined) return undefined;
   if (

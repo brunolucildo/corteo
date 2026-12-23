@@ -8,6 +8,7 @@ import { Test } from '@nestjs/testing';
 import pg from 'pg';
 import { AgendamentosModule } from '../src/modules/agendamentos/agendamentos.module.js';
 import { CancelarAgendamento } from '../src/modules/agendamentos/application/cancelar-agendamento.js';
+import { ConsultarHorarios } from '../src/modules/agendamentos/application/consultar-horarios.js';
 import {
   ConsultarAgendamento,
   ListarAgendamentos,
@@ -57,6 +58,7 @@ export interface Montagem {
   cancelar: CancelarAgendamento;
   consultar: ConsultarAgendamento;
   listar: ListarAgendamentos;
+  horarios: ConsultarHorarios;
   fechar(): Promise<void>;
 }
 
@@ -122,6 +124,7 @@ export async function montar(
     cancelar: modulo.get(CancelarAgendamento, { strict: false }),
     consultar: modulo.get(ConsultarAgendamento, { strict: false }),
     listar: modulo.get(ListarAgendamentos, { strict: false }),
+    horarios: modulo.get(ConsultarHorarios, { strict: false }),
     async fechar() {
       await modulo.close();
       await pool.end();
@@ -314,12 +317,19 @@ export async function criarServico(
   admin: pg.Pool,
   barbearia: string,
   categoria: string,
-  dados: { nome: string; preco?: number; duracao?: number; adicional?: number; ativo?: boolean },
+  dados: {
+    nome: string;
+    preco?: number;
+    duracao?: number;
+    adicional?: number;
+    intervalo?: number;
+    ativo?: boolean;
+  },
 ): Promise<string> {
   const r = await admin.query<{ id: string }>(
     `insert into servico (tenant_id, categoria_id, nome, preco_centavos, duracao_minutos,
-         tempo_adicional_minutos, ativo, criado_em, atualizado_em)
-     values ($1, $2, $3, $4, $5, $6, $7, now(), now()) returning id`,
+         tempo_adicional_minutos, ativo, intervalo_inicio_minutos, criado_em, atualizado_em)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, now(), now()) returning id`,
     [
       barbearia,
       categoria,
@@ -328,6 +338,7 @@ export async function criarServico(
       dados.duracao ?? 30,
       dados.adicional ?? 0,
       dados.ativo ?? true,
+      dados.intervalo ?? 15,
     ],
   );
   return r.rows[0]!.id;

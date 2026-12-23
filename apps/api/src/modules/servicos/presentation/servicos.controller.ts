@@ -146,14 +146,22 @@ export class ServicosController {
   @ApiResponse({ status: 401, description: 'Sem token de acesso válido.' })
   @ApiResponse({ status: 403, description: 'Sem vínculo ativo de administrador nesta barbearia.' })
   @ApiResponse({ status: 409, description: 'Nome já usado.' })
+  @ApiResponse({ status: 422, description: 'Só o intervalo de início é inválido.' })
   async criar(
     @Body() corpo: CriarServicoDto,
     @VinculoAutenticado() vinculo: VinculoResolvido,
     @Res({ passthrough: true }) res: Response,
   ): Promise<ServicoDto> {
     res.setHeader('Cache-Control', 'no-store');
-    const { categoriaId, nome, descricao, precoCentavos, duracaoMinutos, tempoAdicionalMinutos } =
-      objeto(corpo);
+    const {
+      categoriaId,
+      nome,
+      descricao,
+      precoCentavos,
+      duracaoMinutos,
+      tempoAdicionalMinutos,
+      intervaloInicioMinutos,
+    } = objeto(corpo);
     const entrada = {
       categoriaId,
       nome,
@@ -161,6 +169,7 @@ export class ServicosController {
       precoCentavos,
       duracaoMinutos,
       tempoAdicionalMinutos,
+      intervaloInicioMinutos,
     };
     return traduzirErros(MENSAGENS, async () =>
       paraDto(await this.criarServico.executar(vinculo.barbeariaId, entrada)),
@@ -181,6 +190,7 @@ export class ServicosController {
   @ApiResponse({ status: 403, description: 'Sem vínculo ativo de administrador nesta barbearia.' })
   @ApiResponse({ status: 404, description: 'Inexistente nesta barbearia.' })
   @ApiResponse({ status: 409, description: 'Nome já usado ou categoria inativa ao reativar.' })
+  @ApiResponse({ status: 422, description: 'Só o intervalo de início é inválido.' })
   async alterar(
     @Param('id') id: string,
     @Body() corpo: AlterarServicoDto,
@@ -195,6 +205,7 @@ export class ServicosController {
       precoCentavos,
       duracaoMinutos,
       tempoAdicionalMinutos,
+      intervaloInicioMinutos,
       ativo,
     } = objeto(corpo);
     const entrada = {
@@ -204,6 +215,7 @@ export class ServicosController {
       precoCentavos,
       duracaoMinutos,
       tempoAdicionalMinutos,
+      intervaloInicioMinutos,
       ativo,
     };
     return traduzirErros(MENSAGENS, async () =>

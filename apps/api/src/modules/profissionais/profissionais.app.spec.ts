@@ -203,6 +203,10 @@ class ServicosEmMemoria extends ServicosDaBarbearia {
     throw new Error('nao_usado_neste_teste');
   }
 
+  async lerParaConsulta(): Promise<never> {
+    throw new Error('nao_usado_neste_teste');
+  }
+
   async travarAtivos(_tx: TransacaoBanco, barbeariaId: string, ids: string[]) {
     return ids.filter((id) =>
       SERVICOS_FIXOS.some((s) => s.id === id && s.barbeariaId === barbeariaId && s.ativo),

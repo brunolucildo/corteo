@@ -1,5 +1,6 @@
 import { describe, expect, it, beforeAll, afterAll } from 'vitest';
 import {
+  AGORA,
   BARBEARIA_A,
   BARBEARIA_B,
   capturarErro,
@@ -501,6 +502,8 @@ describe('agendamentos: persistência, concorrência, grants, RLS, FKs, itens, e
 
     it('criação pelo cliente grava evento com ator cliente e NÃO audita', async () => {
       const prof = await novoProfissional('Evento cliente');
+      // Dentro da janela de 7 dias do cliente (spec 0012).
+      m.relogio.definir(new Date('2027-01-05T12:00:00.000Z'));
       const criado = await m.criar.executar({
         barbeariaId: BARBEARIA_A,
         contaId: c.contaClienteA,
@@ -515,6 +518,7 @@ describe('agendamentos: persistência, concorrência, grants, RLS, FKs, itens, e
       expect(
         await contar("auditoria where grupo = 'agendamentos' and alvo_id = $1", [criado.id]),
       ).toBe(0);
+      m.relogio.definir(AGORA);
     });
 
     it('falha no último passo (auditoria) desfaz agendamento, itens, histórico e evento; nada é publicado', async () => {

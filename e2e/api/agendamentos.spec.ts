@@ -20,9 +20,12 @@ import { administradorCli } from '../web/auxiliar-barbearias';
 // caso de data passada, que é fixa e antiga).
 const execFileAsync = promisify(execFile);
 const CABECALHO = 'X-Barbearia';
-/** Sete dias à frente (a jornada do cenário cobre a semana inteira), no fuso de São Paulo. */
-const DIA = diaEmSaoPaulo(7);
-const DIA_SEGUINTE = diaEmSaoPaulo(8);
+/**
+ * Dois dias à frente (a jornada do cenário cobre a semana inteira), no fuso de São Paulo: dentro da
+ * janela do cliente (1 h a 7 dias) a qualquer hora em que o teste rode.
+ */
+const DIA = diaEmSaoPaulo(2);
+const DIA_SEGUINTE = diaEmSaoPaulo(3);
 
 function diaEmSaoPaulo(daquiADias: number): string {
   const instante = new Date(Date.now() + daquiADias * 86_400_000);
@@ -837,5 +840,86 @@ test.describe('API: agendamentos (spec 0011)', () => {
     });
     expect(cancelaBarbeiro.status()).toBe(403);
     expect(await cancelaBarbeiro.text()).not.toContain(sentinelaMotivo);
+  });
+});
+
+test.describe('API: horários disponíveis e "qualquer profissional" (spec 0012)', () => {
+  function horarios(request: APIRequestContext, ator: Ator, consulta: string) {
+    return request.get(`${API}/v1/agendamentos/horarios-disponiveis?${consulta}`, {
+      headers: comoAtor(ator),
+    });
+  }
+
+  async function horasLivres(
+    request: APIRequestContext,
+    ator: Ator,
+    consulta: string,
+  ): Promise<string[]> {
+    const r = await horarios(request, ator, consulta);
+    expect(r.status()).toBe(200);
+    expect(r.headers()['cache-control']).toBe('no-store');
+    return ((await r.json()) as { inicios: { hora: string }[] }).inicios.map((i) => i.hora);
+  }
+
+  test('consulta, criação com profissional escolhido e com "qualquer"', async ({ request }) => {
+    const c = await criarCenario(request, 'Agenda Disponibilidade');
+    const ana = await clienteDaBarbearia(request, c, 'Ana');
+    const consulta = `data=${DIA}&servicoIds=${c.corte}&profissionalId=`;
+
+    const antes = await horasLivres(request, ana, `${consulta}${c.principal}`);
+    expect(antes.slice(0, 2)).toEqual(['09:00', '09:15']);
+    expect(antes.at(-1)).toBe('17:30');
+
+    const escolhido = await criarOk(request, ana, {
+      profissionalId: c.principal,
+      servicoIds: [c.corte],
+      inicio: horario('10:00'),
+    });
+    const depois = await horasLivres(request, ana, `${consulta}${c.principal}`);
+    expect(depois).not.toContain('09:45');
+    expect(depois).not.toContain('10:15');
+    expect(depois).toContain('10:30');
+
+    const desconsiderando = await horasLivres(
+      request,
+      ana,
+      `${consulta}${c.principal}&desconsiderarAgendamentoId=${escolhido.id}`,
+    );
+    expect(desconsiderando).toContain('10:15');
+
+    // "Qualquer": às 10:00 só o outro profissional está livre.
+    expect(await horasLivres(request, ana, `${consulta}qualquer`)).toContain('10:00');
+    const automatico = await criarOk(request, ana, {
+      profissionalId: 'qualquer',
+      servicoIds: [c.corte],
+      inicio: horario('10:00'),
+    });
+    expect(automatico.profissional.id).toBe(c.outro);
+    expect(await horasLivres(request, ana, `${consulta}qualquer`)).not.toContain('10:00');
+    const semVaga = await agendar(request, ana, {
+      profissionalId: 'qualquer',
+      servicoIds: [c.corte],
+      inicio: horario('10:00'),
+    });
+    expect(semVaga.status()).toBe(409);
+  });
+
+  test('além de 7 dias: cliente recebe 422 na consulta e na criação; administrador passa', async ({
+    request,
+  }) => {
+    const c = await criarCenario(request, 'Agenda Janela');
+    const ana = await clienteDaBarbearia(request, c, 'Ana');
+    const longe = diaEmSaoPaulo(10);
+    const consulta = `data=${longe}&servicoIds=${c.corte}&profissionalId=${c.principal}`;
+    const corpo = {
+      profissionalId: c.principal,
+      servicoIds: [c.corte],
+      inicio: `${longe}T10:00:00${OFFSET_SAO_PAULO}`,
+    };
+
+    expect((await horarios(request, ana, consulta)).status()).toBe(422);
+    expect((await agendar(request, ana, corpo)).status()).toBe(422);
+    expect((await horarios(request, c.admin, consulta)).status()).toBe(200);
+    await criarOk(request, c.admin, { ...corpo, clienteId: ana.clienteId });
   });
 });

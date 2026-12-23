@@ -2,6 +2,7 @@ import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { MENSAGEM_SEM_ACESSO } from '../../../shared/autenticacao/index.js';
 import {
   ConflitoDeCampoException,
+  RegraVioladaException,
   RequisicaoInvalidaException,
 } from '../../../shared/requisicao-invalida.js';
 import {
@@ -9,6 +10,7 @@ import {
   CategoriaInativaError,
   DadosCatalogoInvalidosError,
   FiltroRestritoError,
+  IntervaloDeInicioInvalidoError,
   ItemNaoEncontradoError,
   NomeDuplicadoError,
 } from '../application/erros.js';
@@ -29,6 +31,10 @@ export async function traduzirErros<T>(
   try {
     return await executar();
   } catch (erro) {
+    // Antes do 400: é uma especialização dele.
+    if (erro instanceof IntervaloDeInicioInvalidoError) {
+      throw new RegraVioladaException('O intervalo de início é inválido.', erro.erros);
+    }
     if (erro instanceof DadosCatalogoInvalidosError) {
       throw new RequisicaoInvalidaException(erro.erros);
     }

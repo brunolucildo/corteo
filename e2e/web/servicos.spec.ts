@@ -457,3 +457,42 @@ test.describe('web: criação de categoria pela tela de serviço', () => {
     await expect(page.getByRole('status').filter({ hasText: 'Serviço criado.' })).toBeVisible();
   });
 });
+
+test.describe('web: intervalo dos horários de início (spec 0012)', () => {
+  test('o campo começa em 15; editar para 60 persiste ao reabrir', async ({ page, request }) => {
+    const admin = await prepararAdmin(page, request, 'Servico Intervalo');
+    const categoriaId = await criarCategoriaApi(request, admin, 'Cabelo intervalo');
+    const id = await criarServicoApi(request, admin, categoriaId, 'Corte intervalo');
+    const campo = 'Intervalo dos horários de início (minutos)';
+
+    await page.goto(`/area/servicos/${id}`);
+    await expect(page.getByLabel(campo)).toHaveValue('15');
+    await page.getByLabel(campo).fill('60');
+    await page.getByRole('button', { name: 'Salvar alterações' }).click();
+    await expect(page).toHaveURL(/\/area\/servicos\?aviso=alterado$/);
+
+    await page.goto(`/area/servicos/${id}`);
+    await expect(page.getByLabel(campo)).toHaveValue('60');
+  });
+
+  test('o formulário novo começa em 15; zero é recusado junto do campo, sem salvar', async ({
+    page,
+    request,
+  }) => {
+    const admin = await prepararAdmin(page, request, 'Servico Intervalo Invalido');
+    const categoriaId = await criarCategoriaApi(request, admin, 'Cabelo intervalo invalido');
+    const id = await criarServicoApi(request, admin, categoriaId, 'Corte intervalo invalido');
+    const campo = 'Intervalo dos horários de início (minutos)';
+
+    await page.goto('/area/servicos/novo');
+    await expect(page.getByLabel(campo)).toHaveValue('15');
+
+    await page.goto(`/area/servicos/${id}`);
+    await page.getByLabel(campo).fill('0');
+    await page.getByRole('button', { name: 'Salvar alterações' }).click();
+    await expect(page.getByText('Informe o intervalo em minutos, de 1 a 1440.')).toBeVisible();
+
+    await page.goto(`/area/servicos/${id}`);
+    await expect(page.getByLabel(campo)).toHaveValue('15');
+  });
+});

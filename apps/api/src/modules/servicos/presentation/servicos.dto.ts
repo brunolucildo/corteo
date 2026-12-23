@@ -18,6 +18,15 @@ export class CriarServicoDto {
 
   @ApiProperty({ type: 'integer', minimum: 0, maximum: 1440, example: 5 })
   tempoAdicionalMinutos!: number;
+
+  @ApiPropertyOptional({
+    type: 'integer',
+    minimum: 1,
+    maximum: 1440,
+    default: 15,
+    description: 'De quantos em quantos minutos os inícios são oferecidos.',
+  })
+  intervaloInicioMinutos?: number;
 }
 
 export class CategoriaDoServicoDto {
@@ -49,6 +58,9 @@ export class ServicoDto {
 
   @ApiProperty({ type: 'integer' })
   tempoAdicionalMinutos!: number;
+
+  @ApiProperty({ type: 'integer' })
+  intervaloInicioMinutos!: number;
 
   @ApiProperty()
   ativo!: boolean;
@@ -96,4 +108,7 @@ export class AlterarServicoDto {
 
   @ApiPropertyOptional({ type: 'integer', minimum: 0, maximum: 1440 })
   tempoAdicionalMinutos?: number;
+
+  @ApiPropertyOptional({ type: 'integer', minimum: 1, maximum: 1440 })
+  intervaloInicioMinutos?: number;
 }

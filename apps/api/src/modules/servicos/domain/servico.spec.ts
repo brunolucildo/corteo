@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { podeDesativarCategoria } from './categoria.js';
-import { DadosCatalogoInvalidosError } from './erros.js';
+import { DadosCatalogoInvalidosError, IntervaloDeInicioInvalidoError } from './erros.js';
 import {
   categoriaAExigir,
   diferencasServico,
@@ -30,7 +30,11 @@ function camposRecusados(entrada: EntradaServico): string[] {
 
 describe('validação do serviço', () => {
   it('aceita dados válidos, inclusive preço zero e os tetos', () => {
-    expect(validarServico(valido)).toEqual({ ...valido, descricao: null });
+    expect(validarServico(valido)).toEqual({
+      ...valido,
+      descricao: null,
+      intervaloInicioMinutos: 15,
+    });
     expect(
       camposRecusados({
         ...valido,
@@ -75,6 +79,42 @@ describe('validação do serviço', () => {
       'duracaoMinutos',
       'tempoAdicionalMinutos',
     ]);
+  });
+});
+
+describe('intervalo de início', () => {
+  it('aceita de 1 a 1440 e usa 15 quando ausente', () => {
+    for (const intervaloInicioMinutos of [1, 60, 1440]) {
+      expect(validarServico({ ...valido, intervaloInicioMinutos }).intervaloInicioMinutos).toBe(
+        intervaloInicioMinutos,
+      );
+    }
+    expect(validarServico(valido).intervaloInicioMinutos).toBe(15);
+  });
+
+  it('recusa 0, negativo, decimal, texto, null e acima do teto', () => {
+    for (const intervaloInicioMinutos of [0, -1, 1.5, '30', null, 1441]) {
+      expect(camposRecusados({ ...valido, intervaloInicioMinutos })).toEqual([
+        'intervaloInicioMinutos',
+      ]);
+    }
+  });
+
+  it('só ele inválido é regra violada (422); junto com outro, dados inválidos (400)', () => {
+    const erroDe = (entrada: EntradaServico): unknown => {
+      try {
+        validarServico(entrada);
+      } catch (erro) {
+        return erro;
+      }
+      return undefined;
+    };
+    expect(erroDe({ ...valido, intervaloInicioMinutos: 0 })).toBeInstanceOf(
+      IntervaloDeInicioInvalidoError,
+    );
+    const misto = erroDe({ ...valido, intervaloInicioMinutos: 0, nome: '' });
+    expect(misto).toBeInstanceOf(DadosCatalogoInvalidosError);
+    expect(misto).not.toBeInstanceOf(IntervaloDeInicioInvalidoError);
   });
 });
 

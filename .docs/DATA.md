@@ -2,7 +2,7 @@
 
 > **Público:** agentes de código e pessoas que vão atuar no projeto.
 > **Fonte de verdade:** este arquivo (alvo); depois, o schema em `apps/api`.
-> **Status:** alvo; núcleo de barbearia e isolamento por tenant (spec 0002), tabelas de identidade (specs 0003 e 0004), vínculo e auditoria (spec 0005), categorias e serviços (spec 0006), profissionais (spec 0007), clientes (spec 0009, §12) e agendamentos (spec 0011, §13) implementados
+> **Status:** alvo; núcleo de barbearia e isolamento por tenant (spec 0002), tabelas de identidade (specs 0003 e 0004), vínculo e auditoria (spec 0005), categorias e serviços (spec 0006), profissionais (spec 0007), clientes (spec 0009, §12), agendamentos (spec 0011, §13) e intervalo de início do serviço (spec 0012) implementados
 > **Última revisão aprovada por:** Bruno Lucildo em 2026-12-22
 
 ## 1. Princípios aprovados
@@ -141,11 +141,13 @@ Premissas não confirmadas até a aceitação dos ADRs 0027 e 0028. Migration `0
 
 | Item | `categoria_servico` | `servico` |
 | --- | --- | --- |
-| Colunas | `id`, `tenant_id`, `nome`, `ativa`, `criado_em`, `atualizado_em` | `id`, `tenant_id`, `categoria_id`, `nome`, `descricao` (nulo), `preco_centavos`, `duracao_minutos`, `tempo_adicional_minutos`, `ativo`, `criado_em`, `atualizado_em` |
+| Colunas | `id`, `tenant_id`, `nome`, `ativa`, `criado_em`, `atualizado_em` | `id`, `tenant_id`, `categoria_id`, `nome`, `descricao` (nulo), `preco_centavos`, `duracao_minutos`, `tempo_adicional_minutos`, `intervalo_inicio_minutos` (padrão 15), `ativo`, `criado_em`, `atualizado_em` |
 | Unicidade parcial | `(tenant_id, lower(nome)) WHERE ativa` | `(tenant_id, lower(nome)) WHERE ativo` |
 | Referência | — | FK composta `(tenant_id, categoria_id)`, com índice |
-| `CHECK` | nome não vazio | nome não vazio, preço ≥ 0, duração > 0, tempo adicional ≥ 0 |
-| `UPDATE` de `corteo_app` | `nome`, `ativa`, `atualizado_em` | `categoria_id`, `nome`, `descricao`, `preco_centavos`, `duracao_minutos`, `tempo_adicional_minutos`, `ativo`, `atualizado_em` |
+| `CHECK` | nome não vazio | nome não vazio, preço ≥ 0, duração > 0, tempo adicional ≥ 0, intervalo de início > 0 |
+| `UPDATE` de `corteo_app` | `nome`, `ativa`, `atualizado_em` | `categoria_id`, `nome`, `descricao`, `preco_centavos`, `duracao_minutos`, `tempo_adicional_minutos`, `intervalo_inicio_minutos`, `ativo`, `atualizado_em` |
+
+A coluna `intervalo_inicio_minutos` e o seu grant vêm da migration `0016` (spec 0012, ADR 0034); linhas antigas ficam com 15.
 
 `corteo_app` também tem `SELECT` e `INSERT`; nunca `DELETE`. Os tetos (nome 120, descrição 500, preço 10.000.000, minutos 1440) valem no domínio, não no banco.
 
@@ -214,6 +216,7 @@ Premissas não confirmadas até a aceitação do ADR 0033. Migrations `0014` e `
 - **Idempotência:** único parcial `(tenant_id, criado_por_conta_id, chave_idempotencia)`; a chave fica enquanto o agendamento existir.
 - **Concorrência:** travas na ordem agendamento, profissionais (por id), serviços e cliente (ADR 0033).
 - **Evento:** `dados` tem só `agendamentoId`, `clienteId`, `profissionalId`, `inicio`, `fim`, `atorContaId` e `atorPapel`. O controle de consumo chega na spec 0020.
+- **Horários disponíveis (spec 0012):** sem tabela nem índice novos. `ocupacoes` lê por lista de profissionais, com `inicio` limitado dos dois lados, sobre `agendamento_profissional_idx`. Medido com PostgreSQL real, 20 profissionais e passo de 1 minuto: 21 a 23 ms e 13 consultas; o plano de `ocupacoes` depende das estatísticas da tabela (conferido com `analyze`).
 
 ## Decisões e premissas
 

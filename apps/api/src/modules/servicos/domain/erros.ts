@@ -10,3 +10,6 @@ export class DadosCatalogoInvalidosError extends Error {
     this.name = 'DadosCatalogoInvalidosError';
   }
 }
+
+/** Só o intervalo de início é inválido: regra violada (422), não pedido malformado (spec 0012). */
+export class IntervaloDeInicioInvalidoError extends DadosCatalogoInvalidosError {}

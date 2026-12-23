@@ -103,6 +103,7 @@ describe('servicos: ativação, desativação e regras categoria–serviço no P
         precoCentavos: 3000,
         duracaoMinutos: 30,
         tempoAdicionalMinutos: 0,
+        intervaloInicioMinutos: 15,
       },
       relogio.agora(),
     );
@@ -207,6 +208,7 @@ describe('servicos: ativação, desativação e regras categoria–serviço no P
               precoCentavos: 1000,
               duracaoMinutos: 10,
               tempoAdicionalMinutos: 0,
+              intervaloInicioMinutos: 15,
             },
             relogio.agora(),
           ),

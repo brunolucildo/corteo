@@ -30,6 +30,7 @@ export const servico = pgTable(
     precoCentavos: integer('preco_centavos').notNull(),
     duracaoMinutos: integer('duracao_minutos').notNull(),
     tempoAdicionalMinutos: integer('tempo_adicional_minutos').notNull(),
+    intervaloInicioMinutos: integer('intervalo_inicio_minutos').notNull().default(15),
     ativo: boolean('ativo').notNull(),
     criadoEm: timestamp('criado_em', { withTimezone: true }).notNull(),
     atualizadoEm: timestamp('atualizado_em', { withTimezone: true }).notNull(),
@@ -49,6 +50,7 @@ export const servico = pgTable(
     check('servico_preco_nao_negativo', sql`preco_centavos >= 0`),
     check('servico_duracao_positiva', sql`duracao_minutos > 0`),
     check('servico_tempo_adicional_nao_negativo', sql`tempo_adicional_minutos >= 0`),
+    check('servico_intervalo_inicio_positivo', sql`intervalo_inicio_minutos > 0`),
     check('servico_nome_nao_vazio', sql`length(btrim(nome)) > 0`),
   ],
 );

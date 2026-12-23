@@ -132,7 +132,9 @@ function lerRetryAfter(resposta: Response): number | null {
 /** Converte uma resposta de erro HTTP em `ErroApi`. */
 function classificarErro(resposta: Response, corpo: unknown): ErroApi {
   switch (resposta.status) {
+    // 422: regra de negócio recusou um pedido bem formado; a tela mostra junto do campo.
     case 400:
+    case 422:
       return { tipo: 'validacao', erros: lerErrosCampo(corpo) };
     case 401:
       return { tipo: 'credenciais_invalidas' };

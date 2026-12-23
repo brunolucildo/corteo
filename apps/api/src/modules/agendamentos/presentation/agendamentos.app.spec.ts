@@ -16,7 +16,11 @@ import {
 } from '../../../shared/executor-transacional.js';
 import { Relogio } from '../../../shared/relogio.js';
 import { ClientesDaBarbearia } from '../../clientes/index.js';
-import { ProfissionaisDaBarbearia } from '../../profissionais/index.js';
+import {
+  ProfissionaisDaBarbearia,
+  somarDias,
+  type DiaDeHorarios,
+} from '../../profissionais/index.js';
 import { ServicosDaBarbearia } from '../../servicos/index.js';
 import { ConflitoDeHorarioError } from '../application/erros.js';
 import {
@@ -46,7 +50,8 @@ const SERVICO_CORTE = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
 const SERVICO_BARBA = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
 const INEXISTENTE = '99999999-9999-4999-8999-999999999999';
 const AGENDAMENTO_DE_B = '77777777-7777-4777-8777-777777777777';
-const AGORA = new Date('2026-12-22T12:00:00.000Z');
+/** Seis dias antes de `DIA_10H_SP`: dentro da janela do cliente (spec 0012). */
+const AGORA = new Date('2027-01-05T12:00:00.000Z');
 const DIA_10H_SP = '2027-01-11T10:00:00-03:00';
 const ORIGEM_WEB = 'http://web.exemplo.invalid';
 
@@ -288,6 +293,29 @@ class RepositorioEmMemoria extends RepositorioAgendamento {
     return { itens, total: ordenados.length };
   }
 
+  async ocupacoes(
+    _tx: TransacaoBanco,
+    barbeariaId: string,
+    ids: string[],
+    de: Date,
+    ate: Date,
+    exceto?: string,
+  ) {
+    return estado.agendamentos.filter(
+      (a) =>
+        a.barbeariaId === barbeariaId &&
+        ids.includes(a.profissionalId) &&
+        a.status !== 'cancelado' &&
+        a.id !== exceto &&
+        a.inicio < ate &&
+        a.fim > de,
+    );
+  }
+
+  async cargaDoDia(): Promise<Map<string, number>> {
+    return new Map();
+  }
+
   async registrarEvento(_tx: TransacaoBanco, evento: EventoDeAgendamento): Promise<void> {
     estado.eventos.push(evento);
   }
@@ -312,6 +340,29 @@ class ProfissionaisEmMemoria extends ProfissionaisDaBarbearia {
   async estaDisponivel(): Promise<boolean> {
     return true;
   }
+  async consultar(_tx: TransacaoBanco, _b: string, id: string) {
+    const p = profissionais.get(id);
+    return p && { ativo: p.ativo };
+  }
+  async candidatos(): Promise<string[]> {
+    return [...profissionais.keys()];
+  }
+  /** Todos os dias, das 09:00 às 18:00 de São Paulo. */
+  async horariosDe(_tx: TransacaoBanco, _b: string, ids: string[], de: string, ate: string) {
+    const dias = new Map<string, DiaDeHorarios>();
+    for (let dia = de; dia <= ate; dia = somarDias(dia, 1)) {
+      dias.set(dia, {
+        faixas: [{ inicioMinuto: 540, fimMinuto: 1080 }],
+        janelas: [
+          {
+            inicioEm: new Date(`${dia}T09:00:00-03:00`),
+            fimEm: new Date(`${dia}T18:00:00-03:00`),
+          },
+        ],
+      });
+    }
+    return new Map(ids.map((id) => [id, dias]));
+  }
   async idDaConta(_tx: TransacaoBanco, _b: string, contaId: string) {
     return [...profissionais].find(([, p]) => p.contaId === contaId)?.[0];
   }
@@ -325,6 +376,9 @@ class ProfissionaisEmMemoria extends ProfissionaisDaBarbearia {
 
 class ClientesEmMemoria extends ClientesDaBarbearia {
   async travarAtivo(_tx: TransacaoBanco, _b: string, id: string): Promise<boolean> {
+    return clientes.get(id)?.ativo === true;
+  }
+  async estaAtivo(_tx: TransacaoBanco, _b: string, id: string): Promise<boolean> {
     return clientes.get(id)?.ativo === true;
   }
   async idDaConta(_tx: TransacaoBanco, _b: string, contaId: string) {
@@ -355,6 +409,14 @@ class ServicosEmMemoria extends ServicosDaBarbearia {
           tempoAdicionalMinutos: s.tempoAdicionalMinutos,
         },
       ];
+    });
+  }
+  async lerParaConsulta(_tx: TransacaoBanco, _b: string, ids: string[]) {
+    return ids.flatMap((id) => {
+      const s = servicos.get(id);
+      if (!s || !s.ativo) return [];
+      const { duracaoMinutos, tempoAdicionalMinutos } = s;
+      return [{ id, duracaoMinutos, tempoAdicionalMinutos, intervaloInicioMinutos: 60 }];
     });
   }
   async resumir(_tx: TransacaoBanco, _b: string, ids: string[]) {
@@ -828,6 +890,156 @@ describe('agendamentos: HTTP (app, sem Docker)', () => {
         .set('X-Barbearia', BARBEARIA_A);
       expect(r.status).toBe(200);
       expect(r.body.total).toBe(1);
+    });
+  });
+
+  describe('horários disponíveis (spec 0012)', () => {
+    const consultar = (token: string, consulta: string) =>
+      request(app.getHttpServer())
+        .get(`/v1/agendamentos/horarios-disponiveis${consulta}`)
+        .set('Authorization', `Bearer ${token}`)
+        .set('X-Barbearia', BARBEARIA_A);
+    const base = `?data=2027-01-11&servicoIds=${SERVICO_CORTE}&profissionalId=${PROFISSIONAL_1}`;
+
+    it('devolve início em UTC e hora local, sem cache, para os três papéis', async () => {
+      for (const token of [TOKEN.admin, TOKEN.cliente, TOKEN.barbeiro]) {
+        const r = await consultar(token, base);
+        expect(r.status).toBe(200);
+        expect(r.headers['cache-control']).toBe('no-store');
+        expect(r.body).toMatchObject({
+          data: '2027-01-11',
+          fuso: 'America/Sao_Paulo',
+          proximoDiaDisponivel: null,
+        });
+        expect(r.body.inicios[0]).toEqual({ inicio: '2027-01-11T12:00:00.000Z', hora: '09:00' });
+        expect(r.body.inicios).toHaveLength(9);
+      }
+    });
+
+    it.each([
+      ['sem data', `?servicoIds=${SERVICO_CORTE}&profissionalId=qualquer`, 'data'],
+      [
+        'data impossível',
+        `?data=2027-02-30&servicoIds=${SERVICO_CORTE}&profissionalId=qualquer`,
+        'data',
+      ],
+      ['sem serviços', '?data=2027-01-11&profissionalId=qualquer', 'servicoIds'],
+      [
+        'serviços repetidos',
+        `?data=2027-01-11&servicoIds=${SERVICO_CORTE},${SERVICO_CORTE}&profissionalId=qualquer`,
+        'servicoIds',
+      ],
+      [
+        'parâmetro repetido',
+        `?data=2027-01-11&servicoIds=${SERVICO_CORTE}&servicoIds=${SERVICO_BARBA}&profissionalId=qualquer`,
+        'servicoIds',
+      ],
+      ['sem profissional', `?data=2027-01-11&servicoIds=${SERVICO_CORTE}`, 'profissionalId'],
+      [
+        'agendamento inválido',
+        `${base}&desconsiderarAgendamentoId=x`,
+        'desconsiderarAgendamentoId',
+      ],
+    ])('400: %s', async (_nome, consulta, campo) => {
+      const r = await consultar(TOKEN.admin, consulta);
+      expect(r.status).toBe(400);
+      expect((r.body as { erros: { campo: string }[] }).erros.map((e) => e.campo)).toContain(campo);
+    });
+
+    it('422 para data passada, janela do cliente e serviço inexistente; 404 e 403 ao desconsiderar', async () => {
+      const passada = base.replace('2027-01-11', '2027-01-04');
+      expect((await consultar(TOKEN.admin, passada)).status).toBe(422);
+      const distante = base.replace('2027-01-11', '2027-01-13');
+      expect((await consultar(TOKEN.cliente, distante)).status).toBe(422);
+      expect((await consultar(TOKEN.admin, distante)).status).toBe(200);
+      const semServico = base.replace(SERVICO_CORTE, INEXISTENTE);
+      expect((await consultar(TOKEN.admin, semServico)).status).toBe(422);
+      const desconsiderar = `${base}&desconsiderarAgendamentoId=${INEXISTENTE}`;
+      expect((await consultar(TOKEN.admin, desconsiderar)).status).toBe(404);
+      expect((await consultar(TOKEN.barbeiro, desconsiderar)).status).toBe(403);
+    });
+    it('matriz: cliente tem janela de 7 dias; barbeiro e administrador não; 422 para o cliente, 200 para os outros', async () => {
+      const longe = base.replace('2027-01-11', '2027-01-13');
+      expect((await consultar(TOKEN.cliente, longe)).status).toBe(422);
+      expect((await consultar(TOKEN.barbeiro, longe)).status).toBe(200);
+      expect((await consultar(TOKEN.admin, longe)).status).toBe(200);
+    });
+
+    it('desconsiderar: o cliente dono vê o horário liberado; o alheio é 403; a resposta não traz o agendamento', async () => {
+      const proprio = await criarAdmin({
+        clienteId: CLIENTE_1,
+        inicio: '2027-01-11T11:00:00-03:00',
+      });
+      const alheio = await criarAdmin({
+        clienteId: CLIENTE_2,
+        inicio: '2027-01-11T15:00:00-03:00',
+      });
+      const semDesconsiderar = await consultar(TOKEN.cliente, base);
+      expect(semDesconsiderar.body.inicios.map((i: { hora: string }) => i.hora)).not.toContain(
+        '11:00',
+      );
+      const dono = await consultar(
+        TOKEN.cliente,
+        `${base}&desconsiderarAgendamentoId=${proprio.id}`,
+      );
+      expect(dono.status).toBe(200);
+      expect(dono.body.inicios.map((i: { hora: string }) => i.hora)).toContain('11:00');
+      expect(JSON.stringify(dono.body)).not.toContain(proprio.id as string);
+      expect(
+        (await consultar(TOKEN.cliente, `${base}&desconsiderarAgendamentoId=${alheio.id}`)).status,
+      ).toBe(403);
+    });
+
+    it('a resposta só traz data, fuso, inícios (UTC e hora) e próximo dia: sem cliente, profissional, agendamento ou causa', async () => {
+      const ocupado = await criarAdmin({ clienteId: CLIENTE_2 });
+      // Desconsiderar é só do administrador (o alheio para o cliente é 403, coberto acima).
+      const pares: [string, string][] = [
+        [TOKEN.admin, `${base}&desconsiderarAgendamentoId=${ocupado.id as string}`],
+        [TOKEN.cliente, base],
+        [TOKEN.barbeiro, base],
+        [TOKEN.admin, `?data=2027-01-11&servicoIds=${SERVICO_CORTE}&profissionalId=qualquer`],
+        [TOKEN.cliente, `?data=2027-01-11&servicoIds=${SERVICO_CORTE}&profissionalId=qualquer`],
+      ];
+      for (const [token, consulta] of pares) {
+        const r = await consultar(token, consulta);
+        expect(r.status).toBe(200);
+        expect(Object.keys(r.body).sort()).toEqual([
+          'data',
+          'fuso',
+          'inicios',
+          'proximoDiaDisponivel',
+        ]);
+        for (const inicio of r.body.inicios as Record<string, unknown>[]) {
+          expect(Object.keys(inicio).sort()).toEqual(['hora', 'inicio']);
+        }
+        const texto = JSON.stringify(r.body);
+        for (const sinal of [
+          CLIENTE_1,
+          CLIENTE_2,
+          PROFISSIONAL_1,
+          PROFISSIONAL_2,
+          ocupado.id as string,
+          'Cliente Um',
+          'Cliente Dois',
+          'Profissional Um',
+          'conta-',
+        ]) {
+          expect(texto).not.toContain(sinal);
+        }
+      }
+    });
+
+    it('barbearia inativa: a guarda nega com 403 antes de qualquer consulta de horários', async () => {
+      // A guarda trata barbearia inativa como "sem vínculo" (resolvedor-vinculo.ts): o resolvedor não acha nada.
+      const resolvedor = app.get(ResolvedorVinculo);
+      const espiao = vi.spyOn(resolvedor, 'resolver').mockResolvedValueOnce(undefined);
+      try {
+        const r = await consultar(TOKEN.admin, base);
+        expect(r.status).toBe(403);
+        expect(r.body).not.toHaveProperty('inicios');
+      } finally {
+        espiao.mockRestore();
+      }
     });
   });
 

@@ -15,6 +15,14 @@ export interface ServicoParaAgendar {
   tempoAdicionalMinutos: number;
 }
 
+/** O que o cálculo de horários precisa (spec 0012). Não é copiado para o agendamento. */
+export interface ServicoParaConsulta {
+  id: string;
+  duracaoMinutos: number;
+  tempoAdicionalMinutos: number;
+  intervaloInicioMinutos: number;
+}
+
 /**
  * Contrato público do módulo (ADR 0003): outros módulos consultam serviços por aqui, sempre na
  * transação (`comBarbearia`) que eles mesmos abriram.
@@ -33,6 +41,12 @@ export abstract class ServicosDaBarbearia {
     barbeariaId: string,
     ids: string[],
   ): Promise<ServicoParaAgendar[]>;
+  /** Dentre `ids`, os serviços ativos, sem trava. */
+  abstract lerParaConsulta(
+    tx: TransacaoBanco,
+    barbeariaId: string,
+    ids: string[],
+  ): Promise<ServicoParaConsulta[]>;
   /** Os serviços da barbearia dentre `ids`, ativos ou não, em ordem de nome. */
   abstract resumir(
     tx: TransacaoBanco,

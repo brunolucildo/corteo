@@ -66,6 +66,8 @@ Guardas globais que negam por padrão (`GuardaAutenticacao` e depois `GuardaBarb
 | Agendamentos: consultar (0011) | os seus | os do seu profissional | todos |
 | Agendamentos: cancelar (0011) | o seu, até 2 h antes | não | antes do início |
 | Agendamentos: observações / motivo e ator do histórico (0011) | sim / não | sim / não | sim / sim |
+| Horários disponíveis: consultar (0012) | sim, de 1 h a 7 dias | sim | sim |
+| Horários disponíveis: desconsiderar um agendamento (0012) | só o seu | não | qualquer um |
 
 A web esconde o que o papel não permite, mas quem decide é a API.
 
@@ -78,6 +80,8 @@ A web esconde o que o papel não permite, mas quem decide é a API.
 **Clientes (spec 0009, ADR 0031 `proposto`):** dado pessoal; as quatro rotas só com `@Papeis('administrador')`, com filtro por `tenant_id` além da RLS. CPF mascarado na lista e nas respostas de escrita; completo só no detalhe. `contaId` não sai nem entra. Entrar por código não se liga a cadastro manual com o mesmo e-mail (não verificado). O `409` de CPF não identifica o outro cliente. O erro do driver traz o CPF: o repositório o troca por erro de domínio, e logs registram só o tipo. Na web, o termo buscado e o CPF não vão para a URL nem para o `localStorage`. O ator não é reconfirmado na transação e a leitura do CPF não é auditada (premissas).
 
 **Agendamentos (spec 0011, ADR 0033 `proposto`):** o escopo do papel é somado a toda consulta, além da RLS; consulta fora do escopo é `404`, cancelamento alheio na mesma barbearia é `403`. Do cliente, barbeiro e cliente recebem só o nome. Observações são texto livre e podem conter dado pessoal; também o barbeiro do agendamento as lê. Observações e motivo não vão para log, erro, evento nem auditoria: o erro do banco que os traz é trocado por erro de domínio sem `cause`. O `409` não revela o outro agendamento. O ator não é reconfirmado na transação (premissa).
+
+**Horários disponíveis (spec 0012, ADR 0034 `proposto`):** a resposta só traz instantes e horas; não revela cliente, agendamento, motivo da indisponibilidade nem qual profissional está livre em "qualquer". Toda leitura filtra por barbearia, além da RLS; agendamento a desconsiderar de outra barbearia é `404`, e o de outro cliente, `403`. A janela do cliente também vale na criação. Entradas limitadas (uma data, até 20 serviços); não há limite de requisições próprio para a rota.
 
 ### 2.4 App mobile (spec 0010, ADR 0032 `proposto`)
 
@@ -157,6 +161,7 @@ Registro de operações administrativas relevantes (contexto §7), nos grupos ap
 | Horários só do administrador, disponibilidade para os três papéis, motivo restrito, sem auditoria | premissa não confirmada (ADR 0030) | spec 0008 | autorização e LGPD | Bruno Lucildo |
 | Clientes só do administrador, CPF mascarado, auditoria do grupo `clientes` sem valores | premissa não confirmada (ADR 0031) | spec 0009 | autorização e LGPD | Bruno Lucildo |
 | Matriz e projeção de agendamentos, observações visíveis ao barbeiro, auditoria do grupo `agendamentos` | premissa não confirmada (ADR 0033) | spec 0011 | autorização e LGPD | Bruno Lucildo |
+| Consulta de horários para os três papéis, sem dado de terceiros, e desconsiderar por papel | premissa não confirmada (ADR 0034) | spec 0012 | autorização | Bruno Lucildo |
 | Atualização de dependências e incidentes | A DEFINIR | — | CI e LGPD | Bruno Lucildo |
 | Argon2id m=19456 KiB, t=2, p=1 | decidido (confirmado pelo responsável) | spec 0003, 2026-12-22 | senhas | — |
 | Argon2id por `node:crypto` (maturidade da API no Node 24; `@node-rs/argon2` como alternativa), JWT HS256 com `jose`, `sessao` e `sessao_refresh`, tabelas globais com grants por coluna | premissa não confirmada (ADR 0021) | spec 0003 | autenticação | Bruno Lucildo |

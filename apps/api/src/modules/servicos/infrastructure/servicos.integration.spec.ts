@@ -55,6 +55,7 @@ const ENTRADA_SERVICO = {
   precoCentavos: 3000,
   duracaoMinutos: 30,
   tempoAdicionalMinutos: 0,
+  intervaloInicioMinutos: 15,
 };
 
 describe('servicos: persistência, RLS e regras no PostgreSQL real (spec 0006, fatia 1)', () => {
@@ -168,6 +169,7 @@ describe('servicos: persistência, RLS e regras no PostgreSQL real (spec 0006, f
           precoCentavos: 100,
           duracaoMinutos: 10,
           tempoAdicionalMinutos: 0,
+          intervaloInicioMinutos: 15,
           ativo: true,
           criadoEm: relogio.agora(),
           atualizadoEm: relogio.agora(),
@@ -322,6 +324,7 @@ describe('servicos: persistência, RLS e regras no PostgreSQL real (spec 0006, f
       precoCentavos: 2500,
       duracaoMinutos: 30,
       tempoAdicionalMinutos: 0,
+      intervaloInicioMinutos: 15,
       categoria: { id: cat.categoria.id, nome: 'Paginacao C' },
     });
     expect(consulta.atualizadoEm).toBeInstanceOf(Date);

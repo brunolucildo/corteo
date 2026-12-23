@@ -1,13 +1,13 @@
 # Plano — Horários disponíveis
 
-- **Status:** pronto para implementar
+- **Status:** implementado (aguarda PR e revisão)
 - **Slug:** agendamentos-disponibilidade
 - **Spec:** `.specs/0012-agendamentos-disponibilidade.md`
 - **Data:** 2026-12-22
 - **Fase:** 2 — Agendamentos
 - **Branch sugerida:** feat/0012-agendamentos-disponibilidade
 - **Depende de (planos):** 0011-agendamentos-nucleo-plan (e 0006-servicos-cadastro-plan, 0008-profissionais-horarios-plan da Fase 1)
-- **Bloqueios herdados da spec:** nenhuma pergunta bloqueante na spec. Bloqueios do plano: gates A DEFINIR (0001); validação do Advisor pendente.
+- **Bloqueios herdados da spec:** nenhuma pergunta bloqueante. Os bloqueios do plano estão resolvidos: os gates existem (`QA.md` §3) e o Advisor validou o plano em 2026-12-23.
 
 ## Reconciliação com o Advisor (2026-12-23)
 **Prevalece** sobre as seções seguintes (rotas, caminhos, fatias, riscos e perguntas antigas).
@@ -113,6 +113,8 @@ Agendamento inexistente ou de outra barbearia: 404. A resposta nunca traz client
 
 ### 5. Fatias
 
+Fatias 1 a 6 **feitas** em 2026-12-23.
+
 | # | Fatia | Requisitos | Testes |
 | --- | --- | --- | --- |
 | 1 | Campo no serviço: migration, API, cliente gerado, 422 e web | R1 | Unitário: 1, 1440, 0, -1, 1,5, `null`, ausente = 15. Integração: grant de `UPDATE` como `corteo_app`, linhas antigas = 15, envio igual não muda `atualizadoEm`. App: 422, 400 misto, barbeiro 403. E2E web: editar para 60 e reabrir |
@@ -186,15 +188,17 @@ Sem sistema externo. Módulos `servicos`, `profissionais` (jornada e serviços e
 6. Atualizar `API.md` e OpenAPI; E2E de API.
 
 ## Fatias de implementação
+
+Substituída pelas 6 fatias da reconciliação (§5); o conteúdo foi entregue.
 | # | Fatia | Requisitos | Testes | Status |
 | - | ----- | ---------- | ------ | ------ |
-| 1 | Caminho mais fino: consulta de um profissional e um serviço, um dia, sem exceções, com intervalo 15 | R2, R3 | Unitário (TDD): jornada 09–18, intervalo 12–13, serviço 30 min → inícios 09:00–11:30 e 13:00–17:30; integração com agendamento 10:00–10:30 não oferece sobreposição; E2E API: consulta simples | pendente |
-| 2 | Campo de intervalo de início no serviço e regra do maior | R1, R4 | Integração: 60 → horários de hora em hora; 0/negativo/não inteiro → 422; barbeiro 403; migration retrocompatível; unitário: serviços 15 e 60 → 60 | pendente |
-| 3 | Exceções da 0008 e duração total com adicional | R2, R3 | Unitário/integração: folga, férias, ausência, bloqueio e intervalo removem janelas; dois serviços + adicional; âncora da grade | pendente |
-| 4 | Janela do cliente e do administrador, aplicada também na criação | R5, R9 | Integração: >7 d → 422; 30 min → não oferecido; criação do cliente em 30 min/além de 7 d → 422; administrador >7 d e <1 h OK, passado → 422; entidades inativas → 422 | pendente |
-| 5 | "Qualquer profissional": consulta e criação | R6, R7, R8 | Unitário: união dos inícios, filtro por serviços executados; integração: cargas diferentes → atribui ao de menos atendimentos, empate pela ordem de cadastro, corrida perdida tenta o próximo; resposta traz o profissional; E2E API | pendente |
-| 6 | Desconsiderar agendamento e próximo dia disponível | R11, R2 | Integração: administrador/dono veem 10:15 liberado; cliente não dono 403; dia vazio devolve o próximo dia na janela ou nenhum | pendente |
-| 7 | Isolamento, coerência consulta×criação e fechamento | R10, R3 | Integração: A×B; propriedade: todo início oferecido é aceito pela criação se nada mudou; E2E API consulta + criação explícita + "qualquer"; docs | pendente |
+| 1 | Caminho mais fino: consulta de um profissional e um serviço, um dia, sem exceções, com intervalo 15 | R2, R3 | Unitário (TDD): jornada 09–18, intervalo 12–13, serviço 30 min → inícios 09:00–11:30 e 13:00–17:30; integração com agendamento 10:00–10:30 não oferece sobreposição; E2E API: consulta simples | feita |
+| 2 | Campo de intervalo de início no serviço e regra do maior | R1, R4 | Integração: 60 → horários de hora em hora; 0/negativo/não inteiro → 422; barbeiro 403; migration retrocompatível; unitário: serviços 15 e 60 → 60 | feita |
+| 3 | Exceções da 0008 e duração total com adicional | R2, R3 | Unitário/integração: folga, férias, ausência, bloqueio e intervalo removem janelas; dois serviços + adicional; âncora da grade | feita |
+| 4 | Janela do cliente e do administrador, aplicada também na criação | R5, R9 | Integração: >7 d → 422; 30 min → não oferecido; criação do cliente em 30 min/além de 7 d → 422; administrador >7 d e <1 h OK, passado → 422; entidades inativas → 422 | feita |
+| 5 | "Qualquer profissional": consulta e criação | R6, R7, R8 | Unitário: união dos inícios, filtro por serviços executados; integração: cargas diferentes → atribui ao de menos atendimentos, empate pela ordem de cadastro, corrida perdida tenta o próximo; resposta traz o profissional; E2E API | feita |
+| 6 | Desconsiderar agendamento e próximo dia disponível | R11, R2 | Integração: administrador/dono veem 10:15 liberado; cliente não dono 403; dia vazio devolve o próximo dia na janela ou nenhum | feita |
+| 7 | Isolamento, coerência consulta×criação e fechamento | R10, R3 | Integração: A×B; propriedade: todo início oferecido é aceito pela criação se nada mudou; E2E API consulta + criação explícita + "qualquer"; docs | feita |
 
 ## Arquivos previstos
 - `apps/api/src/modules/agendamentos/domain/disponibilidade/` — função pura de cálculo (TDD)
@@ -218,16 +222,30 @@ Sem sistema externo. Módulos `servicos`, `profissionais` (jornada e serviços e
 - Rollback: reverter o PR e a migration (drop da coluna) — sem dependência de dados enquanto a 0014/0015 não existem.
 
 ## Critério de pronto
-- [ ] R1–R11 e os 7 critérios da §6 da spec verificados.
-- [ ] Gates de `QA.md` §3 passando (comandos A DEFINIR na 0001).
-- [ ] `API.md` (endpoint, parâmetro de desconsiderar, erros 422/403) e `DATA.md` (campo) atualizados.
-- [ ] ADR só se a âncora da grade ou a função única virarem decisão estrutural (avaliar na fatia 3).
-- [ ] Sem dado pessoal em log.
+- [x] R1–R11 e os 7 critérios da §6 da spec verificados (unitário, app, integração e E2E).
+- [x] Gates de `QA.md` §3 passando; 914 testes unitários e de app, 470 de integração e 197 E2E.
+- [x] `API.md`, `DATA.md` e os demais documentos da §4.7 atualizados.
+- [x] ADR 0034 (`proposto`) registrado.
+- [x] Sem dado pessoal em log.
+
+## Resultado
+
+- **Desempenho:** 20 profissionais, passo de 1 minuto: 21 a 23 ms; 13 consultas. O plano de `ocupacoes` depende das estatísticas da tabela.
+- **Desvios:** contratos extras `ProfissionaisDaBarbearia.consultar` e `ClientesDaBarbearia.estaAtivo`; em "qualquer", se todos os candidatos forem recusados durante as tentativas (mesmo por regra, como folga nova), a resposta é `409`; `proximoDiaDisponivel` só vem quando a data não tem inícios.
+
+## Pendências para o PR
+
+1. **Destacar ao responsável:** a criação não exige a grade; um cliente que chame a API direto pode marcar 10:07.
+2. **Destacar:** intervalo de início inválido responde `422`, e os demais campos de serviço, `400`.
+3. Confirmar as premissas da §2 e aceitar ou não o ADR 0034.
+4. Commit, push, abertura do PR e CI remoto (o responsável revisa e mescla).
+5. Ao atualizar um ambiente existente, rodar `pnpm db:migrate` (migration `0016`) antes da API nova; no rollback, reverter o código antes da coluna.
+6. Próximas specs: a 0015 reconsulta também em `422`; a 0014 e a 0017 tratam serviços mantidos que ficaram inativos ou mudaram de duração.
 
 ## Perguntas abertas
 | Pergunta | Impacto | Bloqueante? | Quem decide |
 | -------- | ------- | ----------- | ----------- |
-| Validação do plano pelo Advisor (Opus) pendente | liberar código | Sim (para implementar) | Bruno Lucildo / Advisor |
-| Comandos dos gates de `QA.md` "A DEFINIR" até a 0001 | gates | Sim (até a 0001) | Bruno Lucildo |
+| Validação do plano pelo Advisor (Opus): **resolvida** em 2026-12-23 | — | Não | — |
+| Comandos dos gates: **resolvido** (`QA.md` §3) | — | Não | — |
 | Âncora da grade de inícios (default: início de cada faixa da jornada) | horários oferecidos | Não | Bruno Lucildo |
-| A 0006 não tem o campo; a 0007 pode não filtrar por vários serviços (divergência do mapa, ajuste pendente) | R6 | Não (resolver na fatia 5 com contrato de `profissionais`) | Bruno Lucildo |
+| Campo na 0006 e filtro por vários serviços: **resolvido** (migration `0016` e `candidatos`) | — | Não | — |

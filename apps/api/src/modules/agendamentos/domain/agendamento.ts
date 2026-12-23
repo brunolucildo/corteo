@@ -17,6 +17,8 @@ export type OrigemAgendamento = (typeof ORIGENS_AGENDAMENTO)[number];
 
 export const MAXIMO_SERVICOS = 20;
 export const MAXIMO_OBSERVACOES = 300;
+/** Valor de `profissionalId` que deixa o servidor escolher (spec 0012). */
+export const QUALQUER_PROFISSIONAL = 'qualquer';
 
 /** O que chega da requisição, sem conversão nenhuma. */
 export interface EntradaAgendamento {
@@ -92,7 +94,10 @@ export function lerPedidoDeCriacao(entrada: EntradaAgendamento, papel: Papel): P
   const clienteId = semCliente ? undefined : lerId(entrada.clienteId);
   if (!semCliente && clienteId === undefined) invalido('clienteId', 'Informe o cliente.');
 
-  const profissionalId = lerId(entrada.profissionalId);
+  const profissionalId =
+    entrada.profissionalId === QUALQUER_PROFISSIONAL
+      ? QUALQUER_PROFISSIONAL
+      : lerId(entrada.profissionalId);
   if (profissionalId === undefined) invalido('profissionalId', 'Informe o profissional.');
 
   const servicoIds = lerServicos(entrada.servicoIds);

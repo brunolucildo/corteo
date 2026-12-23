@@ -5,6 +5,14 @@ export interface ProfissionalResumido {
   nome: string;
 }
 
+/** O dia de um profissional: de onde partem os inícios e o que está livre na configuração. */
+export interface DiaDeHorarios {
+  /** Faixas da jornada em minutos locais, com as contíguas unidas. */
+  faixas: { inicioMinuto: number; fimMinuto: number }[];
+  /** Livre de intervalo, folga, ausência e bloqueio. Não olha agendamentos. */
+  janelas: { inicioEm: Date; fimEm: Date }[];
+}
+
 /**
  * Contrato público do módulo (ADR 0003): outros módulos consultam profissionais por aqui, sempre na
  * transação (`comBarbearia`) que eles mesmos abriram.
@@ -19,7 +27,27 @@ export abstract class ProfissionaisDaBarbearia {
     barbeariaId: string,
     id: string,
   ): Promise<{ ativo: boolean } | undefined>;
-  /** Executa todos os serviços informados? Exige o profissional travado antes. */
+  /** Como `travar`, sem trava: para consultas. */
+  abstract consultar(
+    tx: TransacaoBanco,
+    barbeariaId: string,
+    id: string,
+  ): Promise<{ ativo: boolean } | undefined>;
+  /** Ids dos ativos que executam todos os serviços, por ordem de cadastro. Sem trava. */
+  abstract candidatos(
+    tx: TransacaoBanco,
+    barbeariaId: string,
+    servicoIds: string[],
+  ): Promise<string[]>;
+  /** Por profissional e por data de `[de, ate]`, numa leitura em lote. Sem trava. */
+  abstract horariosDe(
+    tx: TransacaoBanco,
+    barbeariaId: string,
+    ids: string[],
+    de: string,
+    ate: string,
+  ): Promise<Map<string, Map<string, DiaDeHorarios>>>;
+  /** Executa todos os serviços informados? Para gravar, trave o profissional antes. */
   abstract executaTodos(
     tx: TransacaoBanco,
     barbeariaId: string,

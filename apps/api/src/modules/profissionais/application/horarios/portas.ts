@@ -16,6 +16,12 @@ export interface Jornada {
 export abstract class RepositorioJornada {
   /** A semana toda, em ordem de dia e de início. */
   abstract ler(tx: TransacaoBanco, barbeariaId: string, profissionalId: string): Promise<Jornada>;
+  /** A semana de vários profissionais numa leitura só; há uma entrada para cada id pedido. */
+  abstract lerEmLote(
+    tx: TransacaoBanco,
+    barbeariaId: string,
+    profissionalIds: readonly string[],
+  ): Promise<Map<string, Jornada>>;
   abstract substituirDia(
     tx: TransacaoBanco,
     barbeariaId: string,

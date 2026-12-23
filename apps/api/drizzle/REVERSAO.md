@@ -173,3 +173,13 @@ e reaplicar.
 -- Reverta antes o código que grava nela. Não depende da 0014.
 DROP TABLE IF EXISTS evento_dominio;
 ```
+
+## 0016_servico_intervalo_inicio
+
+Exercitada em 2026-12-23 num contêiner descartável: reverter e reaplicar.
+
+```sql
+-- Perde só o intervalo de início configurado. A restrição e o privilégio somem com a coluna.
+-- Reverta antes o código que a usa. Depois, remova o registro da migration para reaplicar.
+ALTER TABLE servico DROP COLUMN IF EXISTS intervalo_inicio_minutos;
+```

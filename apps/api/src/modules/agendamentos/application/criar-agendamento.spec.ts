@@ -7,7 +7,7 @@ import type {
   TransacaoBanco,
 } from '../../../shared/executor-transacional.js';
 import { ClientesDaBarbearia } from '../../clientes/index.js';
-import { ProfissionaisDaBarbearia } from '../../profissionais/index.js';
+import { ProfissionaisDaBarbearia, type DiaDeHorarios } from '../../profissionais/index.js';
 import { ServicosDaBarbearia, type ServicoParaAgendar } from '../../servicos/index.js';
 import { CriarAgendamento } from './criar-agendamento.js';
 import {
@@ -16,6 +16,7 @@ import {
   DadosAgendamentoInvalidosError,
   RegraVioladaError,
 } from './erros.js';
+import type { EscolherProfissional } from './escolher-profissional.js';
 import {
   RepositorioAgendamento,
   type Agendamento,
@@ -27,6 +28,7 @@ import { VisaoDeAgendamentos } from './visao.js';
 
 const BARBEARIA = '11111111-1111-4111-8111-111111111111';
 const PROFISSIONAL = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+const OUTRO_PROFISSIONAL = 'abababab-abab-4bab-8bab-abababababab';
 const CLIENTE = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const OUTRO_CLIENTE = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
 const CORTE = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
@@ -46,13 +48,15 @@ let situacao: {
   disponivel: boolean;
   conflito: boolean;
   clienteDaConta: string | undefined;
+  desativados: string[];
+  ocupados: string[];
   servicos: ServicoParaAgendar[];
 };
 
 class Profissionais extends ProfissionaisDaBarbearia {
-  async travar() {
+  async travar(_tx: TransacaoBanco, _barbearia: string, id: string) {
     passos.push('travar-profissional');
-    return { ativo: situacao.profissionalAtivo };
+    return { ativo: situacao.profissionalAtivo && !situacao.desativados.includes(id) };
   }
   async executaTodos() {
     passos.push('executa');
@@ -62,17 +66,29 @@ class Profissionais extends ProfissionaisDaBarbearia {
     passos.push('disponibilidade');
     return situacao.disponivel;
   }
+  async consultar() {
+    return { ativo: situacao.profissionalAtivo };
+  }
+  async candidatos(): Promise<string[]> {
+    return [];
+  }
+  async horariosDe() {
+    return new Map<string, Map<string, DiaDeHorarios>>();
+  }
   async idDaConta() {
     return undefined;
   }
-  async resumir() {
-    return [{ id: PROFISSIONAL, nome: 'Profissional Fictício' }];
+  async resumir(_tx: TransacaoBanco, _barbearia: string, ids: string[]) {
+    return ids.map((id) => ({ id, nome: 'Profissional Fictício' }));
   }
 }
 
 class Clientes extends ClientesDaBarbearia {
   async travarAtivo() {
     passos.push('travar-cliente');
+    return situacao.clienteAtivo;
+  }
+  async estaAtivo() {
     return situacao.clienteAtivo;
   }
   async idDaConta() {
@@ -94,6 +110,9 @@ class Servicos extends ServicosDaBarbearia {
   async resumir() {
     return [];
   }
+  async lerParaConsulta() {
+    return [];
+  }
 }
 
 class Repositorio extends RepositorioAgendamento {
@@ -107,7 +126,9 @@ class Repositorio extends RepositorioAgendamento {
   }
   async inserir(_tx: TransacaoBanco, _barbearia: string, novo: NovoAgendamento) {
     passos.push('inserir');
-    if (situacao.conflito) throw new ConflitoDeHorarioError();
+    if (situacao.conflito || situacao.ocupados.includes(novo.profissionalId)) {
+      throw new ConflitoDeHorarioError();
+    }
     const id = `ffffffff-ffff-4fff-8fff-${String(gravados.length).padStart(12, '0')}`;
     gravados.push({ ...novo, id });
     return id;
@@ -122,6 +143,12 @@ class Repositorio extends RepositorioAgendamento {
   async cancelar() {}
   async listar(_tx: TransacaoBanco, _barbearia: string, _recorte: RecorteDeAgendamentos) {
     return { itens: [], total: 0 };
+  }
+  async ocupacoes() {
+    return [];
+  }
+  async cargaDoDia() {
+    return new Map<string, number>();
   }
   async registrarEvento() {
     passos.push('evento');
@@ -160,6 +187,8 @@ beforeEach(() => {
     disponivel: true,
     conflito: false,
     clienteDaConta: CLIENTE,
+    desativados: [],
+    ocupados: [],
     servicos: [
       {
         id: CORTE,
@@ -188,6 +217,13 @@ beforeEach(() => {
     new VisaoDeAgendamentos(profissionais, clientes),
     new Publicador(),
     relogio,
+    // A consulta de candidatos é dublê; a regra real está nos testes de integração.
+    {
+      candidatos: async () => {
+        passos.push('candidatos');
+        return [PROFISSIONAL, OUTRO_PROFISSIONAL];
+      },
+    } as unknown as EscolherProfissional,
   );
 });
 
@@ -393,5 +429,45 @@ describe('CriarAgendamento com Idempotency-Key', () => {
   it('o cliente pode omitir ou repetir o próprio id na repetição', async () => {
     const primeiro = await pedir({ chave, clienteId: undefined }, 'cliente');
     expect((await pedir({ chave }, 'cliente')).id).toBe(primeiro.id);
+  });
+});
+
+describe('CriarAgendamento com "qualquer profissional"', () => {
+  const qualquer = { profissionalId: 'qualquer' };
+
+  it('tenta os candidatos na ordem e informa quem foi atribuído', async () => {
+    expect((await pedir(qualquer)).profissional.id).toBe(PROFISSIONAL);
+    expect(publicados).toHaveLength(1);
+  });
+
+  it.each(['ocupados', 'desativados'] as const)(
+    'recusa do profissional (%s) passa ao próximo, sem evento da tentativa perdida',
+    async (motivo) => {
+      situacao[motivo] = [PROFISSIONAL];
+      expect((await pedir(qualquer)).profissional.id).toBe(OUTRO_PROFISSIONAL);
+      expect(gravados).toHaveLength(1);
+      expect(publicados).toHaveLength(1);
+      expect(auditorias).toHaveLength(1);
+    },
+  );
+
+  it('esgotados os candidatos é conflito (409)', async () => {
+    situacao.ocupados = [PROFISSIONAL, OUTRO_PROFISSIONAL];
+    expect(await recusa(pedir(qualquer))).toBeInstanceOf(ConflitoDeHorarioError);
+    expect(publicados).toHaveLength(0);
+  });
+
+  it('recusa que não é do profissional encerra na hora', async () => {
+    situacao.clienteAtivo = false;
+    expect(await recusa(pedir(qualquer))).toBeInstanceOf(RegraVioladaError);
+    expect(passos.filter((passo) => passo === 'travar-profissional')).toHaveLength(1);
+  });
+
+  it('a repetição devolve o existente sem escolher de novo', async () => {
+    const chave = 'chave-qualquer-1';
+    const primeiro = await pedir({ ...qualquer, chave });
+    passos = [];
+    expect((await pedir({ ...qualquer, chave })).id).toBe(primeiro.id);
+    expect(passos).toEqual(['travar-chave', 'buscar-chave']);
   });
 });

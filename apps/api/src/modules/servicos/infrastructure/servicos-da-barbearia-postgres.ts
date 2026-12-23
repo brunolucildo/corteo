@@ -5,6 +5,7 @@ import type { TransacaoBanco } from '../../../shared/executor-transacional.js';
 import {
   ServicosDaBarbearia,
   type ServicoParaAgendar,
+  type ServicoParaConsulta,
   type ServicoResumido,
 } from '../application/servicos-da-barbearia.js';
 
@@ -42,6 +43,25 @@ export class ServicosDaBarbeariaPostgres extends ServicosDaBarbearia {
       )
       .orderBy(asc(servico.id))
       .for('share');
+  }
+
+  async lerParaConsulta(
+    tx: TransacaoBanco,
+    barbeariaId: string,
+    ids: string[],
+  ): Promise<ServicoParaConsulta[]> {
+    if (ids.length === 0) return [];
+    return tx
+      .select({
+        id: servico.id,
+        duracaoMinutos: servico.duracaoMinutos,
+        tempoAdicionalMinutos: servico.tempoAdicionalMinutos,
+        intervaloInicioMinutos: servico.intervaloInicioMinutos,
+      })
+      .from(servico)
+      .where(
+        and(eq(servico.tenantId, barbeariaId), inArray(servico.id, ids), eq(servico.ativo, true)),
+      );
   }
 
   async resumir(

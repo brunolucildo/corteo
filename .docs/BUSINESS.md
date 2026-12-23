@@ -70,7 +70,7 @@
 
 ### 6.1 Agendamentos
 
-- O cliente agenda com até **7 dias** de antecedência.
+- O cliente agenda com no mínimo **1 hora** e no máximo **7 dias** de antecedência, no fuso da barbearia; o administrador não tem essa janela, e ninguém agenda no passado (spec 0012).
 - A duração considerada é a **soma** dos serviços selecionados (mais o tempo adicional entre atendimentos, quando configurado).
 - Não é permitido agendar em horário ocupado; o sistema respeita jornada, folgas, férias, intervalos e bloqueios.
 - O cliente escolhe um profissional ou "qualquer profissional disponível".

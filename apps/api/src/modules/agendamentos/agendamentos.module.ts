@@ -7,7 +7,10 @@ import { Relogio } from '../../shared/relogio.js';
 import { ClientesDaBarbearia, ClientesModule } from '../clientes/index.js';
 import { ProfissionaisDaBarbearia, ProfissionaisModule } from '../profissionais/index.js';
 import { ServicosDaBarbearia, ServicosModule } from '../servicos/index.js';
+import { LeituraDaAgenda } from './application/agenda.js';
 import { CancelarAgendamento } from './application/cancelar-agendamento.js';
+import { ConsultarHorarios } from './application/consultar-horarios.js';
+import { EscolherProfissional } from './application/escolher-profissional.js';
 import { ConsultarAgendamento, ListarAgendamentos } from './application/consultar-agendamentos.js';
 import { CriarAgendamento } from './application/criar-agendamento.js';
 import { RepositorioAgendamento } from './application/portas.js';
@@ -30,6 +33,77 @@ import { AgendamentosController } from './presentation/agendamentos.controller.j
       inject: [ProfissionaisDaBarbearia, ClientesDaBarbearia],
     },
     {
+      provide: LeituraDaAgenda,
+      useFactory: (
+        profissionais: ProfissionaisDaBarbearia,
+        agendamentos: RepositorioAgendamento,
+      ): LeituraDaAgenda => new LeituraDaAgenda(profissionais, agendamentos),
+      inject: [ProfissionaisDaBarbearia, RepositorioAgendamento],
+    },
+    {
+      provide: EscolherProfissional,
+      useFactory: (
+        profissionais: ProfissionaisDaBarbearia,
+        servicos: ServicosDaBarbearia,
+        clientes: ClientesDaBarbearia,
+        agendamentos: RepositorioAgendamento,
+        agenda: LeituraDaAgenda,
+        fusos: ConsultarFusoDaBarbearia,
+        relogio: Relogio,
+      ): EscolherProfissional =>
+        new EscolherProfissional(
+          profissionais,
+          servicos,
+          clientes,
+          agendamentos,
+          agenda,
+          fusos,
+          relogio,
+        ),
+      inject: [
+        ProfissionaisDaBarbearia,
+        ServicosDaBarbearia,
+        ClientesDaBarbearia,
+        RepositorioAgendamento,
+        LeituraDaAgenda,
+        ConsultarFusoDaBarbearia,
+        Relogio,
+      ],
+    },
+    {
+      provide: ConsultarHorarios,
+      useFactory: (
+        executor: ExecutorTransacional,
+        agendamentos: RepositorioAgendamento,
+        profissionais: ProfissionaisDaBarbearia,
+        servicos: ServicosDaBarbearia,
+        clientes: ClientesDaBarbearia,
+        agenda: LeituraDaAgenda,
+        fusos: ConsultarFusoDaBarbearia,
+        relogio: Relogio,
+      ): ConsultarHorarios =>
+        new ConsultarHorarios(
+          executor,
+          agendamentos,
+          profissionais,
+          servicos,
+          clientes,
+          agenda,
+          fusos,
+          relogio,
+        ),
+      inject: [
+        ExecutorTransacional,
+        RepositorioAgendamento,
+        ProfissionaisDaBarbearia,
+        ServicosDaBarbearia,
+        ClientesDaBarbearia,
+        LeituraDaAgenda,
+        ConsultarFusoDaBarbearia,
+        Relogio,
+      ],
+    },
+    {
       provide: CriarAgendamento,
       useFactory: (
         executor: ExecutorTransacional,
@@ -40,6 +114,7 @@ import { AgendamentosController } from './presentation/agendamentos.controller.j
         visao: VisaoDeAgendamentos,
         publicador: PublicadorEventos,
         relogio: Relogio,
+        escolha: EscolherProfissional,
       ): CriarAgendamento =>
         new CriarAgendamento(
           executor,
@@ -50,6 +125,7 @@ import { AgendamentosController } from './presentation/agendamentos.controller.j
           visao,
           publicador,
           relogio,
+          escolha,
         ),
       inject: [
         ExecutorTransacional,
@@ -60,6 +136,7 @@ import { AgendamentosController } from './presentation/agendamentos.controller.j
         VisaoDeAgendamentos,
         PublicadorEventos,
         Relogio,
+        EscolherProfissional,
       ],
     },
     {

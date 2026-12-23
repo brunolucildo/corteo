@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, exists, gte, inArray, lt, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, exists, gt, gte, inArray, lt, ne, sql } from 'drizzle-orm';
 import { violaRestricaoDeExclusao } from '../../../infrastructure/erro-postgres.js';
 import {
   agendamento,
@@ -18,6 +18,7 @@ import {
   type ItemAgendado,
   type LinhaDeAgendamento,
   type NovoAgendamento,
+  type OcupacaoDoProfissional,
   type RecorteDeAgendamentos,
 } from '../application/portas.js';
 import { ConflitoDeHorarioError } from '../domain/erros.js';
@@ -48,6 +49,9 @@ const COLUNAS_ITEM = {
 function este(barbeariaId: string, id: string) {
   return and(eq(agendamento.tenantId, barbeariaId), eq(agendamento.id, id));
 }
+
+/** Nenhum atendimento passa de um dia: limita a varredura do índice por `inicio`. */
+const FOLGA_DE_OCUPACAO = 48 * 3_600_000;
 
 /** Itens de cada agendamento, na ordem pedida. */
 async function itensDe(
@@ -248,6 +252,59 @@ export class RepositorioAgendamentoPostgres extends RepositorioAgendamento {
       itens: linhas.map((linha) => ({ ...linha, itens: itens.get(linha.id) ?? [] })),
       total: contagem?.total ?? 0,
     };
+  }
+
+  async ocupacoes(
+    tx: TransacaoBanco,
+    barbeariaId: string,
+    profissionalIds: string[],
+    de: Date,
+    ate: Date,
+    exceto?: string,
+  ): Promise<OcupacaoDoProfissional[]> {
+    if (profissionalIds.length === 0) return [];
+    return tx
+      .select({
+        profissionalId: agendamento.profissionalId,
+        inicio: agendamento.inicio,
+        fim: agendamento.fim,
+      })
+      .from(agendamento)
+      .where(
+        and(
+          eq(agendamento.tenantId, barbeariaId),
+          inArray(agendamento.profissionalId, profissionalIds),
+          gte(agendamento.inicio, new Date(de.getTime() - FOLGA_DE_OCUPACAO)),
+          lt(agendamento.inicio, ate),
+          gt(agendamento.fim, de),
+          ne(agendamento.status, 'cancelado'),
+          exceto === undefined ? undefined : ne(agendamento.id, exceto),
+        ),
+      );
+  }
+
+  async cargaDoDia(
+    tx: TransacaoBanco,
+    barbeariaId: string,
+    profissionalIds: string[],
+    de: Date,
+    ate: Date,
+  ): Promise<Map<string, number>> {
+    if (profissionalIds.length === 0) return new Map();
+    const linhas = await tx
+      .select({ profissionalId: agendamento.profissionalId, total: count() })
+      .from(agendamento)
+      .where(
+        and(
+          eq(agendamento.tenantId, barbeariaId),
+          inArray(agendamento.profissionalId, profissionalIds),
+          gte(agendamento.inicio, de),
+          lt(agendamento.inicio, ate),
+          ne(agendamento.status, 'cancelado'),
+        ),
+      )
+      .groupBy(agendamento.profissionalId);
+    return new Map(linhas.map((linha) => [linha.profissionalId, linha.total]));
   }
 
   registrarEvento(
