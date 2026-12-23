@@ -1,6 +1,6 @@
 # Plano — Agenda administrativa (web)
 
-- **Status:** rascunho
+- **Status:** pronto para implementar
 - **Slug:** agenda-administrativa
 - **Spec:** `.specs/0014-agenda-administrativa.md`
 - **Data:** 2026-12-22
@@ -8,6 +8,133 @@
 - **Branch sugerida:** feat/0014-agenda-administrativa
 - **Depende de (planos):** 0011-agendamentos-nucleo-plan, 0012-agendamentos-disponibilidade-plan, 0013-agendamentos-tempo-real-plan (e planos 0007, 0008, 0009 da Fase 1 para os detalhes e o bloqueio)
 - **Bloqueios herdados da spec:** nenhuma pergunta bloqueante na spec. Bloqueios do plano: gates A DEFINIR (0001); validação do Advisor pendente.
+
+## Reconciliação com o Advisor (2026-12-23)
+**Prevalece** sobre as seções seguintes (rotas, caminhos, fatias, riscos e perguntas antigas).
+
+**Veredito:** aprovado com correções; pode passar a `pronto para implementar` depois de reconciliado. **Nenhum bloqueante pela RULES §8.** Parecer por leitura de código; nenhum teste foi executado.
+
+**Os erros que quebrariam a implementação:**
+1. "Sem tabela nova" esconde uma **migration obrigatória de privilégios** (C1).
+2. "`profissionais` consulta contrato de `agendamentos`" cria **ciclo de módulos** (C2).
+3. A consulta de horários da 0012 **não serve à edição** com itens mantidos (C3).
+4. **Não há endpoint** que mostre jornada, intervalos e exceções por tipo, nem quem está livre (C4 e C5).
+
+**Dependência relevante: não é necessária.**
+
+| Opção | Avaliação |
+| --- | --- |
+| Biblioteca (FullCalendar, react-big-calendar) | Traz estilo próprio. Colunas por profissional no FullCalendar são recurso pago; react-big-calendar exige localizador de datas. Condições a conferir |
+| **CSS Grid + `Intl` + `<dialog>` nativo (recomendada)** | Sem pacote novo; segue o ADR 0030 (só `Intl`) e o padrão atual da web |
+
+Também não instalar Tailwind nem shadcn aqui: a web ainda não os usa (`DESIGN.md` §9). Se alguém quiser uma biblioteca, aí sim é parada obrigatória (AGENTS §8).
+
+### Premissas não confirmadas (reversíveis, a registrar no plano)
+- **P1.** Cancelados ficam ocultos na agenda e fora da contagem; só aparecem ou contam com o filtro de status explícito.
+- **P2.** A semana vai de domingo a sábado (`diaSemana` 0 = domingo).
+- **P3. Edição concorrente:** a spec dispensa lock otimista. O `PATCH` leva só o que mudou, trava a linha e revalida; no mesmo campo, vale a última gravação. **Destacar ao responsável:** não há `409` por "outra pessoa editou", só por sobreposição.
+- **P4.** `mudouHorario` = o **início** mudou. Trocar serviços e só o fim mudar não conta (R16), senão a 0017 encerraria solicitação indevidamente.
+- **P5.** O aviso do R15 vale só para **criar** exceção (texto da spec). Alterar exceção ou jornada não avisa. **Destacar ao responsável.**
+- **P6.** Remover um serviço apaga a linha do item; a auditoria guarda só que `servicos` mudou, não qual.
+- **P7.** Cliente inativo não impede editar agendamento que já existe.
+
+### Correções ao plano
+- **C1. Migration `0017_edicao_agendamento`** (aditiva; `when` maior que 1798055853903; com snapshot, journal e `REVERSAO.md`). Hoje `corteo_app` só altera `status`, `motivo_cancelamento` e `atualizado_em`, e não apaga item (migration 0014).
+  - `GRANT UPDATE (profissional_id, inicio, fim, observacoes)` em `agendamento`.
+  - `GRANT DELETE` em `agendamento_item`. **Sem** `UPDATE` no item: a cópia de preço continua imutável no banco.
+  - O teste "papel da aplicação não altera nem apaga o que é fato" (`agendamentos-persistencia.integration.spec.ts`) precisa mudar: três dos comandos negados passam a ser permitidos. Manter negados `cliente_id`, `origem`, `criado_por_conta_id`, `update` de item e `delete` de agendamento.
+  - Complementa o item 6 do ADR 0033 (ainda `proposto`) e decorre do R6: registrar no **ADR 0036 `proposto`**.
+- **C2. Afetados sem ciclo.** `agendamentos` já importa `profissionais`. Inverter: porta abstrata `AgendamentosAfetados` em `profissionais/application/horarios/`, exportada no `index.ts`; implementação em `agendamentos/infrastructure`, fornecida por um módulo `@Global` pequeno que não importa `ProfissionaisModule`, registrado no `app.module.ts`. Ajustar `horarios.integration.spec.ts` e conferir com `pnpm deps:verificar`.
+- **C3. `horarios-disponiveis` com `desconsiderarAgendamentoId`:** hoje usa a duração atual e recusa serviço inativo com `422`. Serviço que já é item do agendamento deve usar a **duração e o adicional copiados** e valer mesmo inativo; só os novos exigem ativo e valor vigente. O intervalo da grade vem do cadastro atual, ativo ou não. Vale também para o cliente dono (a 0017 precisa).
+- **C4. Endpoint de leitura da agenda.** `disponibilidade-configurada` atende um profissional por vez, sem causa; a lista de agendamentos para em 100 por página. Criar `GET /v1/agendamentos/agenda`.
+- **C5. Endpoint de quem está livre** (R8). A 0012 não revela isso de propósito. Criar rota só do administrador.
+- **C6. Um só endpoint de edição.** Remover `POST /trocar-profissional`: trocar é `PATCH` com `profissionalId`. Dois caminhos duplicariam regra, evento e auditoria.
+- **C7. Nada em `agendamento_historico_status`** na edição: a tabela é só de status. Tirar "→ histórico" do passo 1.
+- **C8. Nomes em camelCase:** `agendamentosAfetados`, `mudouHorario`, `mudouProfissional`.
+- **C9. Tempo real:** `mapear` sempre emite `disponibilidade.alterada` para toda a barbearia. Em edição só de observações (ou de serviços sem mudar o fim), não emitir. O comentário de `AgendamentoAlterado` ("Mudou de horário ou de profissional") também muda: todo `PATCH` com mudança publica.
+- **C10. Tipos:** `evento_dominio.dados` é `Record<string, string>` e não aceita booleanos nem `anterior`; ampliar o tipo, sem migration. Incluir `AgendamentoAlterado` em `EventoDeAgendamento` e `agendamento.alterado` em `AuditoriaAgendamento` e `registro-auditoria.ts`.
+- **C11. Mensagens:** o cliente da API descarta o `detail`; `422` sem `erros` vira "Confira os dados informados." e `409` vira texto genérico. Incluir `campo` (`inicio`, `profissionalId`, `servicoIds`) nas recusas de agendamento e tratar `conflito` na tela com o texto do R5.
+- **C12. Desatualizados no plano:** caminho real `apps/web/app/(area)/area/agenda/`; os gates existem (QA §3); remover os bloqueios "A DEFINIR (0001)".
+
+### Decisões técnicas
+
+**Edição — `PATCH /v1/agendamentos/{id}` (só administrador)** `{ profissionalId?, servicoIds?, inicio?, observacoes? }`; `profissionalId: "qualquer"` é `400`.
+1. **Travas (ADR 0033):** agendamento → profissionais **atual e novo, por id** → serviços **novos**, por id. Travar os dois é necessário: trocas cruzadas (A→B e B→A) poderiam dar deadlock na restrição de exclusão, e o `40P01` hoje viraria `500`.
+2. Ler o relógio **depois** das travas. Status fora de Agendado/Confirmado, ou início atual já alcançado: `422`.
+3. **Itens:** mantido (mesmo `servicoId`) conserva a linha; removido é apagado; novo entra com posição após a maior. `fim` = `calcularFim` com cópias dos mantidos e valores vigentes dos novos.
+4. **O que revalidar:**
+
+| Mudança | Confere |
+| --- | --- |
+| Só observações | nada de jornada, serviço ou profissional (precisa funcionar sobre uma folga, R15) |
+| Serviços novos | ativos e executados pelo profissional |
+| Profissional | ativo, executa **todos** (inclusive mantidos), jornada e exceções |
+| Início, ou fim maior | profissional ativo, jornada e exceções; início novo no futuro |
+| Fim menor, mesmo início e profissional | não confere jornada |
+
+5. `23P01` no `UPDATE` vira `409`, sem consulta prévia; a linha não conflita consigo mesma. Falha desfaz tudo.
+6. Sem mudança real: `200`, sem gravar, sem evento e sem auditoria.
+7. Mesma transação: `atualizado_em`, `AgendamentoAlterado` (`anterior`, `mudouHorario`, `mudouProfissional`) e auditoria com `detalhes.campos` (só nomes). Publicar após o commit.
+8. Isolar a remarcação num serviço de aplicação reutilizável pela 0017 R5.
+
+**Leituras novas (só administrador, `no-store`, declaradas antes de `:id`):**
+- `GET /agendamentos/agenda?visao=dia|semana&data=&profissionalId=` → `{ fuso, hoje, de, ate, profissionais: [{ id, nome, ativo, dias: [{ data, faixas, indisponiveis: [{ tipo, inicio, fim }] }] }], agendamentos }`. `tipo`: intervalo, folga, ferias, ausencia, bloqueio; **sem motivo**. Sem `data`, usa hoje no fuso. Inclui profissional inativo que tenha agendamento no período. `ExcecoesNoPeriodo` precisa trazer o `tipo` da ausência; leitura em lote, sem N+1.
+- `GET /agendamentos/contagem-por-dia?mes=&profissionalId=&servicoId=&status=` → `{ mes, fuso, hoje, dias: [{ data, total }] }`. Limites de cada dia por `primeiroInstante`, nunca pelo dia em UTC.
+- `GET /agendamentos/{id}/profissionais-disponiveis?inicio=&servicoIds=` → `[{ id, nome }]`; padrão = valores atuais; mesmas regras do `PATCH`.
+
+**Afetados (R15):** ler dentro da transação da exceção, com o profissional já travado; sobreposição semiaberta; só Agendado e Confirmado. A resposta de criação traz sempre a lista (vazia = sem aviso): `[{ id, inicio, data, hora }]`, com data e hora locais.
+
+**Web:**
+- **Fuso:** toda hora via `Intl` com o `fuso` da resposta, nunca o do navegador.
+- **Filtro sem mentir:** com filtro de serviço ou status, agendamento fora do filtro aparece como "Ocupado", sem dados; nunca como livre.
+- **Criação:** enviar `Idempotency-Key`, a mesma ao repetir após falha de rede e nova quando o conteúdo mudar. Após `201`, mostrar o profissional atribuído. `409` ou `422` recarrega os horários e mantém o resto do formulário.
+- **Edição:** oferecer sempre "Manter horário atual" (pode estar fora da grade).
+- **Busca de cliente:** só ativos; o termo nunca vai para a URL. URL só com `visao`, `data`, filtros e `agendamento`.
+- **Ao vivo:** `aoEvento` por ref; a exceção do consumidor já é isolada em `eventos.ts`. Reconsultar em **toda** `conexao.aberta`, agrupar eventos (~300 ms) e filtrar por profissional e data (`null` = qualquer). Uma conexão por página. Com `indisponivel`, mostrar aviso e "Atualizar".
+- **`useCarga` silencioso:** hoje uma falha apaga os dados da tela. Na agenda, manter a grade e avisar que está desatualizada.
+- **Formulário aberto:** evento ao vivo não descarta o que foi digitado; avisa que o agendamento mudou.
+- **Acessibilidade:** sem `role="grid"`. Seção por profissional ou dia, lista em ordem cronológica, cada agendamento é um botão com hora, cliente, serviço e status no nome acessível. Livre, ocupado e indisponível por **texto e padrão**, não só cor. `<dialog>` com foco devolvido à origem e Esc confirmando descarte. Em tela estreita, lista.
+
+### Web: o que criar, editar e remover
+
+**Criar**
+- `app/(area)/area/agenda/page.tsx`
+- `componentes/agenda/`: `pagina-agenda`, `barra-agenda` (visão, datas, filtros), `agenda-dia`, `agenda-semana`, `agenda-mes`, `bloco-agendamento`, `detalhe-agendamento`, `formulario-agendamento` (criar e editar), `busca-cliente`, `escolha-horario`, `cancelar-agendamento`, `bloquear-periodo` (`.tsx`)
+- `componentes/agenda/dados-agenda.ts` (+ spec: fuso, posição, faixas sobrepostas, filtros, URL) e `usar-agenda.ts` (carga e ao vivo)
+- `componentes/historico-agendamentos.tsx` e `componentes/aviso-afetados.tsx`
+- `e2e/web/agenda.spec.ts`, `e2e/web/agenda-ao-vivo.spec.ts` e `e2e/api/agenda.spec.ts`
+
+**Editar**
+- `menu-links.tsx`: "Agenda", só administrador
+- `guarda-administrador.tsx` e `globals.css`: variante larga (`.principal` tem 36rem) e estilos nos dois temas
+- `ao-vivo.tsx`: aceitar `aoEvento`; `usar-carga.ts`: modo silencioso que preserva os dados
+- `formulario-excecao.tsx`: `aoSalvar` receber os dados da resposta
+- `excecoes-horarios.tsx` e `secao-excecoes.tsx`: exportar os campos de bloqueio e mostrar os afetados também em folga e férias
+- `detalhe-cliente.tsx` e `pagina-formulario-profissional.tsx`: histórico com `?historicoPagina=`, usando `GET /agendamentos` com `ordenar=-inicio` (já existe)
+- `packages/cliente-api/src/index.ts`: métodos de agendamento (hoje só há `acompanharEventos`), regenerando os tipos
+- `e2e/web/auxiliar-barbearias.ts`: fuso configurável (hoje fixo em `UTC`)
+
+**Remover:** nada. Indicador de `/area` e tela de horários continuam.
+
+**App mobile:** nenhuma tela muda.
+
+**Docs:** `API.md`, `DATA.md` §13 (privilégios e evento), `SECURITY.md` (matriz e auditoria), `DESIGN.md` §9, `QA.md`, `AGENTS.md`, `REVERSAO.md`, ADR 0036.
+
+### Fatias
+
+| # | Fatia | Requisitos | Testes |
+| - | --- | --- | --- |
+| 1 | `GET /agenda` e visão do dia (leitura), menu, guarda, estados | R1 dia, R3, R12, R13 | Integração: cada tipo de indisponível, inativo com agendamento, A×B, consultas constantes. Unitário: fuso e horário de verão. E2E: bloqueio visível, dia vazio, barbeiro recusado, navegador em fuso diferente |
+| 2 | Criar, com chave de idempotência e `campo` nas recusas | R4, R5 | E2E: criar com "qualquer" e ver o atribuído; ocupado por outra sessão → mensagem e lista recarregada |
+| 3 | Detalhe e cancelamento | R7 | E2E: com e sem motivo; horário volta. Integração: cliente e barbeiro não veem o motivo |
+| 4 | Migration `0017`, `PATCH`, C3, C5, evento e auditoria | R6, R8, R12, R14, R16 | Unitário: tabela de revalidação, itens, indicadores. Integração: privilégios; mantido inativo e com duração mudada; sobrepor o próprio horário; observações sobre folga; status e início passado → `422`; trocas cruzadas sem deadlock; `409` desfaz tudo; sem mudança não grava; evento e auditoria sem texto; reversão exercitada. E2E API: barbeiro `403` |
+| 5 | Telas de edição e troca | R6, R8 | E2E: só observações mantém o preço; editar horário; trocar; troca com conflito recusada com mensagem clara; aviso de descarte |
+| 6 | Semana, mês e filtros | R1, R2 | Integração: contagem no limite do dia local e sem Cancelados. E2E: avançar semana, mês abre o dia, profissional + status, fora do filtro como "Ocupado" |
+| 7 | Bloqueio e afetados | R9, R15 | Integração: folga com 2 → 2 listados e intactos; borda encostada e Cancelado fora; criação simultânea. E2E: atalho e aviso também em horários. `deps:verificar` |
+| 8 | Histórico em cliente e profissional | R10 | E2E: paginado, do mais recente. Integração: A×B |
+| 9 | Ao vivo, acessibilidade e documentos | R11, R13 | Unitário: mapeamento de "só observações". E2E: duas sessões; queda e retorno reconsultam; falha silenciosa mantém a grade; formulário aberto preservado; teclado e foco. Checklist QA §5 nos dois temas |
+
+**Riscos:** a spec é grande; se a fatia 6 passar do limite de ciclos, devolver ao `breakdown-specs`. Integração e `deps:verificar` ficam **fora do gate de merge**: conferir o job `complementar` antes de mesclar. A branch parte do conteúdo da 0013 (PR #22, ainda aberto): PR encadeado.
 
 ## Contexto
 O administrador precisa enxergar e operar toda a agenda pela web sem planilhas. O núcleo (0011), a disponibilidade (0012) e o tempo real (0013) estão prontos; falta a tela e os endpoints administrativos de edição, troca de profissional, aviso de bloqueio sobre agendamentos e contagem mensal. O conflito de horário continua decidido pelo banco.
