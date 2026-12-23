@@ -21,6 +21,8 @@ export function mensagemGeral(erro: ErroApi): string {
       return 'Não foi possível concluir. Confira os dados informados.';
     case 'nao_autenticado':
       return 'Sua sessão terminou. Entre novamente.';
+    case 'proibido':
+      return 'Você não tem permissão para fazer isso.';
     case 'nao_encontrado':
       return 'Item não encontrado.';
     case 'indisponivel':

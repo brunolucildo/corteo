@@ -1,3 +1,6 @@
+import type { Papel } from '../../../shared/autenticacao/papel.js';
+import type { Paginacao } from '../../../shared/paginacao.js';
+import type { MudancaAcesso } from './acessos.js';
 import type { NovoConsentimento } from './consentimento.js';
 import type { NovaRedefinicao } from './redefinicao-senha.js';
 import type { NovaSessao, Sessao } from './sessao.js';
@@ -108,4 +111,121 @@ export abstract class RepositorioRedefinicaoSenha {
     novaSenhaHash: string,
     agora: Date,
   ): Promise<ResultadoRedefinicao>;
+}
+
+/** Item da lista de acessos: sem e-mail (só nome, papel, estado e data). */
+export interface Acesso {
+  id: string;
+  nome: string;
+  papel: Papel;
+  ativo: boolean;
+  criadoEm: Date;
+}
+
+export abstract class RepositorioVinculo {
+  /**
+   * Vínculo ATIVO da conta numa barbearia ATIVA, lido antes de haver barbearia na transação (política
+   * de leitura por conta). Qualquer outra situação devolve `undefined`.
+   */
+  abstract buscarAtivo(
+    contaId: string,
+    barbeariaId: string,
+  ): Promise<{ id: string; papel: Papel } | undefined>;
+
+  /** Vínculos da barbearia (ativos e inativos), do mais antigo para o mais novo. */
+  abstract listarDaBarbearia(
+    barbeariaId: string,
+    paginacao: Paginacao,
+  ): Promise<{ itens: Acesso[]; total: number }>;
+}
+
+/** Vínculo ativo da própria conta, com o nome da barbearia. */
+export interface VinculoProprio {
+  barbeariaId: string;
+  barbeariaNome: string;
+  papel: Papel;
+}
+
+export abstract class LeituraVinculosProprios {
+  /**
+   * Vínculos ATIVOS da conta em barbearias ATIVAS, por nome da barbearia; sem barbearia na transação
+   * (política de leitura por conta). `contaId` vem do token.
+   */
+  abstract listarAtivos(contaId: string): Promise<VinculoProprio[]>;
+}
+
+export interface NovoVinculoCliente {
+  contaId: string;
+  barbeariaId: string;
+  criadoEm: Date;
+}
+
+export abstract class CadastroVinculoCliente {
+  /**
+   * Cria o vínculo de cliente ativo e a auditoria numa única transação. `undefined` quando a conta já
+   * tem vínculo na barbearia (qualquer papel ou estado): nada é alterado.
+   */
+  abstract criar(novo: NovoVinculoCliente): Promise<{ id: string } | undefined>;
+}
+
+export interface PedidoAlteracaoAcesso {
+  barbeariaId: string;
+  /** Quem altera, como validado pela guarda. */
+  ator: { vinculoId: string; contaId: string };
+  alvoId: string;
+  mudanca: MudancaAcesso;
+  agora: Date;
+}
+
+export type ResultadoAlteracaoAcesso =
+  | { tipo: 'ator_sem_permissao' }
+  | { tipo: 'alvo_inexistente' }
+  | { tipo: 'ultimo_administrador' }
+  | { tipo: 'sem_mudanca'; acesso: Acesso }
+  | { tipo: 'alterado'; acesso: Acesso; contaId: string; papelAnterior: Papel };
+
+export abstract class AlteracaoAcesso {
+  /**
+   * Trava o alvo e os administradores ativos, decide por `decidirAlteracao` e grava a mudança com a
+   * auditoria, tudo numa transação. Sem mudança real, nada é gravado.
+   */
+  abstract alterar(pedido: PedidoAlteracaoAcesso): Promise<ResultadoAlteracaoAcesso>;
+}
+
+/** Registro do grupo "acesso": só identificadores e papéis, nunca dado pessoal. */
+export interface RegistroDeAcesso {
+  id: string;
+  acao: string;
+  atorTipo: 'conta' | 'cli';
+  atorContaId: string | null;
+  alvoTipo: string;
+  alvoId: string;
+  detalhes: { papelAnterior?: string; papelNovo?: string } | null;
+  ocorridaEm: Date;
+}
+
+export abstract class LeituraAuditoriaAcesso {
+  /** Só o grupo "acesso" da barbearia, do registro mais novo para o mais antigo. */
+  abstract listar(
+    barbeariaId: string,
+    paginacao: Paginacao,
+  ): Promise<{ itens: RegistroDeAcesso[]; total: number }>;
+}
+
+export interface NovoAdministrador {
+  emailNormalizado: string;
+  codigoEntrada: string;
+  criadoEm: Date;
+}
+
+export type ResultadoNovoAdministrador =
+  | { tipo: 'criado'; barbeariaId: string }
+  | { tipo: 'conta_inexistente' }
+  | { tipo: 'barbearia_inexistente' }
+  | { tipo: 'ja_vinculada' };
+
+/** Escrita pelo papel ADMINISTRATIVO: usada apenas pela CLI, nunca pela API. */
+export abstract class CadastroAdministrador {
+  /** Cria o vínculo de administrador e a auditoria numa única transação. */
+  abstract criar(novo: NovoAdministrador): Promise<ResultadoNovoAdministrador>;
 }

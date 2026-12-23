@@ -1,6 +1,6 @@
 # Plano — Vínculos, papéis e permissões
 
-- **Status:** pronto para implementar
+- **Status:** implementado (aguarda PR e revisão)
 - **Slug:** identidade-vinculos-papeis
 - **Spec:** `.specs/0005-identidade-vinculos-papeis.md`
 - **Data:** 2026-12-22
@@ -114,13 +114,13 @@ Parecer: sem pendência bloqueante (RULES §8). O que segue **prevalece** sobre 
 ## Fatias de implementação
 | # | Fatia | Requisitos | Testes | Status |
 | - | ----- | ---------- | ------ | ------ |
-| 1 | Base: migrations, `comConta`, registro de auditoria, CLI de administrador, guardas por padrão, marcação das rotas atuais, CORS e `GET /v1/acessos` | R1, R2, R3, R4, R6, R9 (criação) | Unitário: papéis e guarda. App: enumeração de rotas, 400/403, CORS. Integração: catálogo, política por conta (2 contas × 2 barbearias, sem vazar em `comBarbearia`), auditoria sem UPDATE/DELETE, CLI atômica e códigos de saída. E2E API: A × B pelo cabeçalho | pendente |
-| 2 | Consulta dos próprios vínculos | R13 | Integração: 2 ativos + 1 inativo; barbearia inativa omitida. E2E API | pendente |
-| 3 | Entrada por código, limite e evento de cliente | R5, R9, R10 (evento) | Unitário: 409 não zera o limite. Integração: malformado = inexistente = inativa; entradas simultâneas criam um vínculo; evento só após commit. E2E API: 404, 409, 429; cliente em rota de administrador → 403 | pendente |
-| 4 | Alterar acesso: ativar, desativar, papel | R7, R8, R9 | Unitário (TDD): R8. Integração: corrida entre dois administradores, vínculo de outra barbearia → 404, idempotência sem auditoria. E2E API: desativado → 403 com o mesmo token | pendente |
-| 5 | Consulta da auditoria e `CriarVinculoBarbeiro(tx, ...)` | R10, R12 | Integração: rollback junto com a transação de quem chama; recusa se já houver vínculo; registro sem dado pessoal. E2E API: cliente → 403 | pendente |
-| 6 | Web: entrada por código, escolha da barbearia, "Acessos" | R11 | E2E web: sem vínculo → código; duas barbearias → escolher; administrador desativa/ativa; mensagem do último administrador | pendente |
-| 7 | Documentos, ADRs 0025 e 0026, gates e suítes fora do gate | todos | Gates 1 a 3, `pnpm test`, `test:integration`, `deps:verificar`, `verificar:contrato` | pendente |
+| 1 | Base: migrations, `comConta`, registro de auditoria, CLI de administrador, guardas por padrão, marcação das rotas atuais, CORS e `GET /v1/acessos` | R1, R2, R3, R4, R6, R9 (criação) | Unitário: papéis e guarda. App: enumeração de rotas, 400/403, CORS. Integração: catálogo, política por conta (2 contas × 2 barbearias, sem vazar em `comBarbearia`), auditoria sem UPDATE/DELETE, CLI atômica e códigos de saída. E2E API: A × B pelo cabeçalho | concluída (lint, format, typecheck, build; 288 unit, 166 integração, 78 E2E) |
+| 2 | Consulta dos próprios vínculos | R13 | Integração: 2 ativos + 1 inativo; barbearia inativa omitida. E2E API | concluída (290 unit, 172 integração, 80 E2E) |
+| 3 | Entrada por código, limite e evento de cliente | R5, R9, R10 (evento) | Unitário: 409 não zera o limite. Integração: malformado = inexistente = inativa; entradas simultâneas criam um vínculo; evento só após commit. E2E API: 404, 409, 429; cliente em rota de administrador → 403 | concluída (296 unit, 180 integração, 87 E2E) |
+| 4 | Alterar acesso: ativar, desativar, papel | R7, R8, R9 | Unitário (TDD): R8. Integração: corrida entre dois administradores, vínculo de outra barbearia → 404, idempotência sem auditoria. E2E API: desativado → 403 com o mesmo token | concluída (321 unit, 186 integração, 88 E2E) |
+| 5 | Consulta da auditoria e `CriarVinculoBarbeiro(tx, ...)` | R10, R12 | Integração: rollback junto com a transação de quem chama; recusa se já houver vínculo; registro sem dado pessoal. E2E API: cliente → 403 | concluída (326 unit, 194 integração, 89 E2E) |
+| 6 | Web: entrada por código, escolha da barbearia, "Acessos" | R11 | E2E web: sem vínculo → código; duas barbearias → escolher; administrador desativa/ativa; mensagem do último administrador | concluída (326 unit, 194 integração, 98 E2E) |
+| 7 | Documentos, ADRs 0025 e 0026, gates e suítes fora do gate | todos | Gates 1 a 3, `pnpm test`, `test:integration`, `deps:verificar`, `verificar:contrato` | concluída (gates 1 a 3 e suítes fora do gate verdes: 326 unit, 194 integração, 100 E2E) |
 
 ## Arquivos previstos
 - `apps/api/src/modules/identidade-acesso/{domain,application,infrastructure,presentation}/vinculo|auditoria/` — domínio e casos de uso
@@ -142,11 +142,17 @@ Parecer: sem pendência bloqueante (RULES §8). O que segue **prevalece** sobre 
 - Reverter: migrations com `down` para `vinculo` e `auditoria`; CLI removível; sem dados de negócio dependentes ainda.
 
 ## Critério de pronto
-- [ ] Critérios de aceite R1–R13 e os 8 da spec verificados com evidência.
-- [ ] Gates 1–3 de `QA.md` passando; teste de isolamento E2E com requisições reais.
-- [ ] `API.md`, `SECURITY.md` e `DATA.md` atualizados (cabeçalho, auditoria, matriz).
-- [ ] ADRs escritos (propostos; aceitos pelo responsável).
-- [ ] Auditoria sem PII; logs sem dados pessoais.
+- [x] Critérios de aceite R1–R13 e os 8 da spec verificados com evidência.
+- [x] Gates 1–3 de `QA.md` passando; teste de isolamento E2E com requisições reais.
+- [x] `API.md`, `SECURITY.md` e `DATA.md` atualizados (cabeçalho, auditoria, matriz).
+- [x] ADRs escritos (propostos; aceite do responsável pendente).
+- [x] Auditoria sem PII; logs sem dados pessoais.
+
+## Desvios e pendências ao fim
+- `ConsultarVinculosAtivos` não é exportado pelo módulo (sem consumidor); exportar quando a 0007 ou a 0009 precisar.
+- O evento `VinculoDeClienteCriado` não garante vínculo ativo (mudança de papel de um inativo também o emite); a 0009 precisa considerar isso.
+- Falha ao zerar o limite após o commit devolve erro com o vínculo já criado (a web se recupera pelo 409).
+- O verificador de catálogo confere só que o `USING` cita `app.conta_id`, não a expressão inteira.
 
 ## Perguntas abertas
 | Pergunta | Impacto | Bloqueante? | Quem decide |

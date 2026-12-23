@@ -10,6 +10,11 @@ export type Sessao = components['schemas']['SessaoDto'];
 export type DadosCadastro = components['schemas']['CadastroDto'];
 export type RespostaSolicitacaoRedefinicao =
   components['schemas']['SolicitacaoRedefinicaoRespostaDto'];
+export type Vinculo = components['schemas']['VinculoDto'];
+export type Papel = Vinculo['papel'];
+export type Acesso = components['schemas']['AcessoDto'];
+export type PaginaAcessos = components['schemas']['AcessosDto'];
+export type MudancaAcesso = components['schemas']['AlterarAcessoDto'];
 
 /** Resultado de consultar a saúde, já separado por estado (sem lançar exceção). */
 export type ResultadoSaude =
@@ -29,6 +34,7 @@ export type ErroApi =
   | { tipo: 'credenciais_invalidas' }
   | { tipo: 'bloqueado'; segundos: number | null }
   | { tipo: 'nao_autenticado' }
+  | { tipo: 'proibido' }
   | { tipo: 'nao_encontrado' }
   | { tipo: 'indisponivel' };
 
@@ -80,6 +86,8 @@ function classificarErro(resposta: Response, corpo: unknown): ErroApi {
       return { tipo: 'validacao', erros: lerErrosCampo(corpo) };
     case 401:
       return { tipo: 'credenciais_invalidas' };
+    case 403:
+      return { tipo: 'proibido' };
     case 404:
       return { tipo: 'nao_encontrado' };
     case 409:
@@ -310,6 +318,45 @@ export function criarClienteApi(baseUrl: string) {
         true,
       );
       return resultado.ok ? { ok: true, dados: null } : resultado;
+    },
+
+    /** Vínculos ativos da própria conta (barbearia e papel). */
+    async listarVinculos(): Promise<Resultado<Vinculo[]>> {
+      const resultado = await comAcesso((cabecalhos) =>
+        cliente.GET('/v1/vinculos', { headers: cabecalhos }),
+      );
+      return resultado.ok ? { ok: true, dados: resultado.dados.itens } : resultado;
+    },
+
+    /** Entra numa barbearia como cliente. `nao_encontrado`: código inválido; `conflito`: já há vínculo. */
+    entrarPorCodigo(codigo: string): Promise<Resultado<Vinculo>> {
+      return comAcesso((cabecalhos) =>
+        cliente.POST('/v1/vinculos', { body: { codigo }, headers: cabecalhos }),
+      );
+    },
+
+    listarAcessos(barbeariaId: string, pagina: number): Promise<Resultado<PaginaAcessos>> {
+      return comAcesso((cabecalhos) =>
+        cliente.GET('/v1/acessos', {
+          params: { header: { 'X-Barbearia': barbeariaId }, query: { pagina } },
+          headers: cabecalhos,
+        }),
+      );
+    },
+
+    /** `conflito`: seria o último administrador ativo. */
+    alterarAcesso(
+      barbeariaId: string,
+      id: string,
+      mudanca: MudancaAcesso,
+    ): Promise<Resultado<Acesso>> {
+      return comAcesso((cabecalhos) =>
+        cliente.PATCH('/v1/acessos/{id}', {
+          params: { header: { 'X-Barbearia': barbeariaId }, path: { id } },
+          body: mudanca,
+          headers: cabecalhos,
+        }),
+      );
     },
 
     /** Avisa quando a sessão se perde (refresh recusado): a interface volta ao login. */

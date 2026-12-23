@@ -37,3 +37,40 @@ export class SessaoNaoEncontradaError extends Error {
     this.name = 'SessaoNaoEncontradaError';
   }
 }
+
+export class CodigoEntradaAusenteError extends Error {
+  constructor() {
+    super('codigo_entrada_ausente');
+    this.name = 'CodigoEntradaAusenteError';
+  }
+}
+
+export class VinculoJaExisteError extends Error {
+  constructor() {
+    super('vinculo_ja_existe');
+    this.name = 'VinculoJaExisteError';
+  }
+}
+
+/** O ator deixou de ser administrador ativo entre a guarda e a transação. */
+export class AtorSemPermissaoError extends Error {
+  constructor() {
+    super('ator_sem_permissao');
+    this.name = 'AtorSemPermissaoError';
+  }
+}
+
+/** Vínculo inexistente, de outra barbearia ou id malformado. */
+export class AcessoNaoEncontradoError extends Error {
+  constructor() {
+    super('acesso_nao_encontrado');
+    this.name = 'AcessoNaoEncontradoError';
+  }
+}
+
+export class UltimoAdministradorError extends Error {
+  constructor() {
+    super('ultimo_administrador');
+    this.name = 'UltimoAdministradorError';
+  }
+}

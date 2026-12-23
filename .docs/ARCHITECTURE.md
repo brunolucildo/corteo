@@ -117,10 +117,19 @@ Aprovada como **gate-alvo**. Ferramenta escolhida na spec 0001: **dependency-cru
 ### 6.2 Módulo `identidade-acesso` e autenticação (spec 0003, ADRs 0021 a 0023 `proposto`)
 
 - `src/modules/identidade-acesso/{domain,application,infrastructure,presentation}`: domínio (e-mail, nome, senha, cadastro, consentimento, sessão, agente, limites; recebe `agora: Date`), casos de uso (cadastrar, entrar, renovar, sair, listar e encerrar sessões, autenticar acesso, obter conta) sobre portas (`HashSenha`, `TokenAcesso`, `GeradorRefresh`, repositórios), repositórios Postgres e Argon2/`jose` em `infrastructure`, controlador e DTOs em `presentation`. Contrato público em `index.ts`.
-- **Guarda global** em `src/shared/autenticacao/` (`GuardaAutenticacao`, decorators `@Publica()` e `@ContaAutenticada()`, porta `VerificadorAcesso`): nega por padrão; abertas só saúde, cadastro, entrar, renovar e sair. A guarda confere a sessão por PK a cada requisição.
+- **Guarda global** em `src/shared/autenticacao/` (`GuardaAutenticacao`, decorators `@Publica()` e `@ContaAutenticada()`, porta `VerificadorAcesso`): nega por padrão; abertas só saúde, cadastro, entrar, renovar, sair e as duas rotas de recuperação de senha. A guarda confere a sessão por PK a cada requisição.
 - Portas e lógica puras em `src/shared/` (`Relogio`, `LimiteRequisicoes`, `ExecutorTransacional`, `configuracao.ts`); implementações em `src/infrastructure/` (`RelogioSistema`, `LimiteRequisicoesPostgres`, esquema Drizzle das cinco tabelas de identidade, todas globais). Segredos validados em `main.ts`, não no `AppModule`.
 - **Recuperação de senha (spec 0004, ADR 0024 `proposto`):** porta `EnviadorEmail` em `application/portas.ts`; adaptadores `CapturaArquivoEnviadorEmail` (dev/testes) e `ResendEnviadorEmail` (HTTP direto, sem SDK), escolhidos por `EMAIL_ADAPTADOR`; o pedido responde `202` fixo e o trabalho roda depois da resposta em `TrabalhoSegundoPlano` (em processo; risco aceito: queda perde o envio); tabela global `redefinicao_senha`.
-- Tabelas de identidade acessadas só por `ExecutorTransacional.semBarbearia`; a RLS não se aplica (conta global, ADR 0005); o isolamento entre contas é por filtro `conta_id` e teste com duas contas.
+- Tabelas de identidade acessadas por `ExecutorTransacional.semBarbearia` (exceção da spec 0005: a gestão de acessos lê o nome em `conta` dentro de `comBarbearia`); a RLS não se aplica (conta global, ADR 0005); o isolamento entre contas é por filtro `conta_id` e teste com duas contas.
+
+### 6.3 Vínculos, autorização e auditoria (spec 0005, ADRs 0025 e 0026 `proposto`)
+
+- **Guardas globais:** `GuardaAutenticacao` e depois `GuardaBarbearia` (`src/shared/autenticacao/`), com as marcações `@Publica()`, `@SemBarbearia()` e `@Papeis(...)` e o parâmetro `@VinculoAutenticado()`. A segunda só valida o `X-Barbearia` pela porta `ResolvedorVinculo` (implementada no `identidade-acesso`) e não abre transação para o resto da requisição.
+- **Executor:** `comConta(contaId, ...)` lê os próprios vínculos antes de haver barbearia; a política por conta é a única exceção ao isolamento por barbearia (`DATA.md` §8).
+- **Contrato público do módulo** (`index.ts`): `CriarVinculoBarbeiro.executar(tx, ...)`, que grava vínculo e auditoria na transação de quem chama (que já autorizou o ator), e `VinculoJaExisteError`.
+- **Eventos:** porta `PublicadorEventos` (`src/shared/eventos.ts`), em processo (`src/infrastructure/publicador-eventos-em-processo.ts`); publica após o commit, espera o consumidor e só registra a falha. `VinculoDeClienteCriado` ainda não tem consumidor (spec 0009); a garantia por tabela e job é da spec 0020.
+- **Auditoria:** `registrarAuditoria(tx, ...)` em `src/infrastructure/registro-auditoria.ts`, reutilizável pelas próximas fases.
+- **CLI:** `vinculo:criar-administrador` (papel administrativo).
 
 ## 7. Fronteiras e contratos
 
@@ -165,8 +174,10 @@ Mercado Pago (gateway), Resend (e-mail), Supabase Storage (arquivos), Expo Notif
 | 0022 | Limite de requisições em tabela, com chave por HMAC e reserva atômica | proposto |
 | 0023 | Token na web e proteção contra CSRF | proposto |
 | 0024 | E-mail transacional e redefinição de senha | proposto |
+| 0025 | Vínculos, cabeçalho `X-Barbearia`, leitura por conta e guardas | proposto |
+| 0026 | Auditoria das operações administrativas | proposto |
 
-Os ADRs 0001 a 0015 foram aceitos no G4 do bloco 1 (2026-12-22). Os ADRs 0016 a 0024 estão `propostos`: só viram `aceito` com a decisão explícita do responsável.
+Os ADRs 0001 a 0015 foram aceitos no G4 do bloco 1 (2026-12-22). Os ADRs 0016 a 0026 estão `propostos`: só viram `aceito` com a decisão explícita do responsável.
 
 ## 11. Dívidas e lacunas conhecidas
 
@@ -199,6 +210,7 @@ Os ADRs 0001 a 0015 foram aceitos no G4 do bloco 1 (2026-12-22). Os ADRs 0016 a 
 | Nomes `app.tenant_id`, `corteo_app`, `corteo_admin`, pasta `nucleo/` e regras novas do dependency-cruiser | premissa não confirmada (ADR 0020) | spec 0002 | acesso a dados e estrutura | Bruno Lucildo |
 | Hospedagem permite papel com `BYPASSRLS` | A DEFINIR (pendência não bloqueante do ADR 0020) | spec 0002 | operação | Bruno Lucildo |
 | Módulo `identidade-acesso`, guarda global negando por padrão, `shared/autenticacao/`, portas em `shared/` e tabelas globais de identidade | premissa não confirmada (ADRs 0021 a 0023) | spec 0003 | estrutura e segurança | Bruno Lucildo |
+| Guarda de barbearia por padrão, leitura por conta, exceção de leitura de `barbearia`, eventos em processo e registro de auditoria | premissa não confirmada (ADRs 0025 e 0026) | spec 0005 | estrutura e segurança | Bruno Lucildo |
 | Garantia de entrega dos eventos: tabela transacional + job; SSE em memória | decidido | quiz da Fase 2, 2026-12-22 | comissão e notificações | — |
 | Ferramenta de verificação de dependências: dependency-cruiser | premissa não confirmada (ADR 0016) | spec 0001 | QA | Bruno Lucildo |
 | Pacote `@corteo/cliente-api` e organização do monorepo | premissa não confirmada (ADR 0018) | spec 0001 | monorepo | Bruno Lucildo |

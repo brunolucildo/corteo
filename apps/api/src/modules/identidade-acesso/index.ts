@@ -5,3 +5,8 @@ export {
   Publica,
   type DadosContaAutenticada,
 } from '../../shared/autenticacao/index.js';
+export {
+  CriarVinculoBarbeiro,
+  type PedidoVinculoBarbeiro,
+} from './application/criar-vinculo-barbeiro.js';
+export { VinculoJaExisteError } from './application/erros.js';

@@ -803,9 +803,11 @@ describe('autenticação (app, sem Docker)', () => {
       expect(r.headers['access-control-allow-credentials']).toBe('true');
       expect(r.headers['access-control-allow-methods']).toContain('POST');
       expect(r.headers['access-control-allow-methods']).toContain('DELETE');
+      expect(r.headers['access-control-allow-methods']).toContain('PATCH');
       expect(r.headers['access-control-allow-headers']?.toLowerCase()).toContain(
         'x-corteo-requisicao',
       );
+      expect(r.headers['access-control-allow-headers']?.toLowerCase()).toContain('x-barbearia');
     });
 
     it('origem diferente não recebe cabeçalhos CORS', async () => {

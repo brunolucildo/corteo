@@ -377,3 +377,59 @@ a {
   color: var(--acento);
   font-size: 0.8125rem;
 }
+
+.menu-area ul {
+  flex-wrap: wrap;
+}
+
+.pilha {
+  display: grid;
+  gap: 1rem;
+  margin-block-end: 1rem;
+}
+
+.formulario.pilha {
+  margin: 0;
+}
+
+.sessao > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.campo select {
+  min-height: 44px;
+  padding: 0.5rem 0.75rem;
+  background: var(--fundo);
+  color: var(--texto);
+  border: 1px solid var(--texto-suave);
+  border-radius: 0.375rem;
+  font: inherit;
+}
+
+.acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+}
+
+.sessao .erro-linha {
+  flex-basis: 100%;
+  color: var(--erro);
+  font-weight: 600;
+}
+
+.paginacao {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-block-start: 1rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.paginacao p {
+  margin: 0;
+}

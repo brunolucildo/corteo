@@ -18,6 +18,14 @@ export const REGRA_LIMITE_CADASTRO: RegraLimite = {
   bloqueioMs: QUINZE_MINUTOS_MS,
 };
 
+/** Entrada por código (spec 0005): 5 tentativas sem vínculo criado em 15 min por CONTA; bloqueio de 15 min. */
+export const REGRA_LIMITE_ENTRADA_CODIGO: RegraLimite = {
+  escopo: 'entrada_codigo',
+  maximo: 5,
+  janelaMs: QUINZE_MINUTOS_MS,
+  bloqueioMs: QUINZE_MINUTOS_MS,
+};
+
 /** Origem não identificada compartilha um único balde (fecha para o lado seguro). */
 export const ORIGEM_DESCONHECIDA = 'desconhecida';
 

@@ -5,9 +5,12 @@ import {
   ExecutorTransacional,
   type TransacaoBanco,
 } from '../shared/executor-transacional.js';
+import { ehUuid } from '../shared/uuid.js';
 
 /** Nome da configuração de sessão lida pela política de RLS (ADR 0020, proposto). */
 export const CONFIGURACAO_BARBEARIA = 'app.tenant_id';
+/** Lida só pela política de leitura dos próprios vínculos (spec 0005). */
+export const CONFIGURACAO_CONTA = 'app.conta_id';
 
 const CODIGOS_INDISPONIVEL = new Set([
   'ECONNREFUSED',
@@ -42,8 +45,6 @@ export function ehBancoIndisponivel(erro: unknown, profundidade = 0): boolean {
   return Array.isArray(errors) && errors.some((e) => ehBancoIndisponivel(e, profundidade + 1));
 }
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 export class PapelInseguroError extends Error {
   constructor() {
     super('papel_de_banco_inseguro: a aplicação não pode usar papel com SUPERUSER ou BYPASSRLS');
@@ -65,6 +66,13 @@ export class BarbeariaInvalidaError extends Error {
   }
 }
 
+export class ContaInvalidaError extends Error {
+  constructor() {
+    super('conta_invalida: o identificador da conta deve ser um UUID');
+    this.name = 'ContaInvalidaError';
+  }
+}
+
 /**
  * Implementação sobre `pg.Pool` com `pool.connect()` próprio (sem `db.transaction`), para controlar a
  * liberação: falha de BEGIN, de configuração, de COMMIT ou de ROLLBACK descarta a conexão
@@ -81,20 +89,26 @@ export class ExecutorTransacionalPostgres extends ExecutorTransacional {
     barbeariaId: string,
     trabalho: (transacao: TransacaoBanco) => Promise<T>,
   ): Promise<T> {
-    if (!UUID.test(barbeariaId)) return Promise.reject(new BarbeariaInvalidaError());
-    return this.executar(barbeariaId, trabalho);
+    if (!ehUuid(barbeariaId)) return Promise.reject(new BarbeariaInvalidaError());
+    return this.executar(barbeariaId, '', trabalho);
+  }
+
+  comConta<T>(contaId: string, trabalho: (transacao: TransacaoBanco) => Promise<T>): Promise<T> {
+    if (!ehUuid(contaId)) return Promise.reject(new ContaInvalidaError());
+    return this.executar('', contaId, trabalho);
   }
 
   semBarbearia<T>(trabalho: (transacao: TransacaoBanco) => Promise<T>): Promise<T> {
-    return this.executar('', trabalho);
+    return this.executar('', '', trabalho);
   }
 
   private async executar<T>(
     barbearia: string,
+    conta: string,
     trabalho: (transacao: TransacaoBanco) => Promise<T>,
   ): Promise<T> {
     try {
-      return await this.executarNaTransacao(barbearia, trabalho);
+      return await this.executarNaTransacao(barbearia, conta, trabalho);
     } catch (erro) {
       // Ponto único: qualquer falha de conexão ou de tempo vira "banco indisponível" (503).
       if (ehBancoIndisponivel(erro)) throw new BancoIndisponivelError();
@@ -104,6 +118,7 @@ export class ExecutorTransacionalPostgres extends ExecutorTransacional {
 
   private async executarNaTransacao<T>(
     barbearia: string,
+    conta: string,
     trabalho: (transacao: TransacaoBanco) => Promise<T>,
   ): Promise<T> {
     let cliente: pg.PoolClient;
@@ -133,7 +148,13 @@ export class ExecutorTransacionalPostgres extends ExecutorTransacional {
       let resultado: T;
       try {
         await protocolo(() =>
-          cliente.query('select set_config($1, $2, true)', [CONFIGURACAO_BARBEARIA, barbearia]),
+          // As duas são sempre definidas (a não usada, vazia): políticas permissivas somam por OR.
+          cliente.query('select set_config($1, $2, true), set_config($3, $4, true)', [
+            CONFIGURACAO_BARBEARIA,
+            barbearia,
+            CONFIGURACAO_CONTA,
+            conta,
+          ]),
         );
         resultado = await trabalho(drizzle(cliente));
       } catch (erro) {
@@ -181,6 +202,10 @@ export class ExecutorTransacionalPostgres extends ExecutorTransacional {
 /** Usado quando `DATABASE_URL` não está definida: a API sobe, mas qualquer acesso falha. */
 export class ExecutorTransacionalIndisponivel extends ExecutorTransacional {
   comBarbearia<T>(): Promise<T> {
+    return Promise.reject(new BancoIndisponivelError());
+  }
+
+  comConta<T>(): Promise<T> {
     return Promise.reject(new BancoIndisponivelError());
   }
 

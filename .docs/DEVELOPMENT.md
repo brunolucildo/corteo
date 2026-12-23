@@ -16,6 +16,7 @@ Pré-requisitos e versões: `QA.md` §2 (Node 24.20.0, pnpm 12.18.0, Docker 29.1
 4. `pnpm db:papeis` cria/atualiza os papéis de banco `corteo_app` e `corteo_admin` (idempotente; conecta como o superusuário `POSTGRES_*`; deve vir **antes** das migrations). Depois, `pnpm db:migrate` aplica as migrations (drizzle-kit) com o `DATABASE_ADMIN_URL`. Um `.env` criado antes da spec 0002 tem só `DATABASE_URL` do superusuário: refaça-o a partir de `.env.example`. Em volume criado antes da spec 0002, o `db:papeis` transfere o schema `drizzle` ao papel administrativo (sem apagar o volume).
 5. API: `pnpm --filter @corteo/api run build` e depois `pnpm --filter @corteo/api run start` (lê `PORT`, `WEB_ORIGEM`, `DATABASE_URL`, `JWT_SEGREDO`, `LIMITE_SEGREDO` e `TRUST_PROXY` do `.env` da raiz; porta padrão 3000; exige Node `>=24.7`, `engines` da API; sem os dois segredos a API não sobe). **E-mail (spec 0004):** `EMAIL_ADAPTADOR` (`captura` ou `resend`), `EMAIL_CAPTURA_DIR` e `WEB_ORIGEM` também são obrigatórias; um `.env` criado antes da spec 0004 precisa acrescentá-las (modelo em `.env.example`: `EMAIL_ADAPTADOR=captura`, `EMAIL_CAPTURA_DIR=.email-captura`). Com `captura`, nada é enviado: os e-mails aparecem como arquivos JSON no diretório. Teste: `GET http://localhost:3000/v1/saude`.
    - Criar barbearia (papel administrativo): `pnpm --filter @corteo/api run barbearia:criar --nome "<nome>" --fuso America/Sao_Paulo [--codigo <8 caracteres>]`; faz o build antes, imprime o código de entrada e sai com 0 (criada), 1 (erro de banco ou configuração), 2 (entrada inválida) ou 3 (código duplicado).
+   - Vincular o primeiro administrador (papel administrativo; a conta precisa já estar cadastrada): `pnpm --filter @corteo/api run vinculo:criar-administrador --email <e-mail> --codigo <código da barbearia>`; faz o build antes, imprime o id da barbearia (nunca o e-mail) e sai com 0 (criado), 1 (erro de banco ou configuração), 2 (entrada inválida), 3 (a conta já tem vínculo; nada muda) ou 4 (conta não encontrada, ou barbearia não encontrada ou inativa).
 6. Web: `pnpm --filter @corteo/web run dev` (porta 3001). O Next **não** lê o `.env` da raiz; a URL da API vem de `NEXT_PUBLIC_API_URL` do ambiente do processo e, se ausente, é `http://localhost:3000`.
 7. Antes de abrir PR, rode os gates de `QA.md` §3.
 
@@ -30,15 +31,15 @@ apps/
       main.ts, app.module.ts
       modules/        `identidade-acesso/` (spec 0003); os outros oito módulos de ARCHITECTURE §5.1 virão nas specs seguintes
       nucleo/         núcleo da plataforma fora dos nove módulos (spec 0002): barbearia/{domain,application,infrastructure}
-      cli/            CLI com o papel administrativo (criar-barbearia, conexao-admin); a API nunca a importa
+      cli/            CLI com o papel administrativo (criar-barbearia, criar-administrador, conexao-admin); a API nunca a importa
       saude/          GET /v1/saude (fora dos nove módulos)
-      shared/         logger JSON, correlação, filtro problem+json, configurar-app, portas ExecutorTransacional, Relogio e LimiteRequisicoes, configuracao (segredos e TRUST_PROXY), autenticacao/ (guarda global, @Publica, @ContaAutenticada)
-      infrastructure/ conexão com o banco (Drizzle + pg), executor transacional, RelogioSistema, LimiteRequisicoesPostgres, sonda de saúde, esquema/ (barbearia, helper de tenant e tabelas de identidade)
+      shared/         logger JSON, correlação, filtro problem+json, configurar-app, portas ExecutorTransacional, Relogio e LimiteRequisicoes, configuracao (segredos e TRUST_PROXY), autenticacao/ (guardas globais, @Publica, @SemBarbearia, @Papeis, @ContaAutenticada, @VinculoAutenticado), eventos e paginacao
+      infrastructure/ conexão com o banco (Drizzle + pg), executor transacional, RelogioSistema, LimiteRequisicoesPostgres, publicador de eventos em processo, registro de auditoria, sonda de saúde, esquema/ (barbearia, helper de tenant, identidade, vínculo e auditoria)
       openapi/        geração do openapi.json (não versionado)
     scripts/          db-papeis.ts (provisiona os papéis de banco)
     test/             helpers dos testes de integração (ambiente de banco, isolamento, catálogo)
     drizzle/          migrations SQL e REVERSAO.md
-  web/                Next.js (@corteo/web); app/ (telas de cadastro, entrar, área e sessões, termos e privacidade provisórios), componentes/ e sessao/ (provedor e cliente de sessão)
+  web/                Next.js (@corteo/web); app/ (telas de cadastro, entrar, área, sessões, barbearias e acessos, termos e privacidade provisórios), componentes/ e sessao/ (provedor e cliente de sessão)
 packages/
   cliente-api/        cliente tipado gerado do OpenAPI (src/gerado/ não versionado)
 e2e/                  Playwright (api/ e web/); playwright.config.ts na raiz
@@ -76,7 +77,7 @@ docker-compose.yml    PostgreSQL 18 de desenvolvimento
 - Backend: `apps/api/src/modules/<modulo>/{domain,application,infrastructure,presentation}`.
 - Regras de dependência e de mapeamento: `ARCHITECTURE.md` seções 5.2 e 5.3.
 - Um módulo só acessa outro pelo **contrato público**; efeitos colaterais por **eventos de domínio**.
-- Toda tabela de negócio tem `tenant_id`; nenhuma consulta pode ignorar o contexto de tenant (ADR 0004). Todo acesso da aplicação ao banco passa por `ExecutorTransacional` (`comBarbearia`/`semBarbearia`); código com sufixo `-admin.ts` e `src/cli/` usam o papel administrativo e a API não os importa (ADR 0020, regras do dependency-cruiser em `ARCHITECTURE.md` §5.5).
+- Toda tabela de negócio tem `tenant_id`; nenhuma consulta pode ignorar o contexto de tenant (ADR 0004). Todo acesso da aplicação ao banco passa por `ExecutorTransacional` (`comBarbearia`/`comConta`/`semBarbearia`); código com sufixo `-admin.ts` e `src/cli/` usam o papel administrativo e a API não os importa (ADR 0020, regras do dependency-cruiser em `ARCHITECTURE.md` §5.5).
 
 ## 4. Convenções por tecnologia
 

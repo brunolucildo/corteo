@@ -79,3 +79,12 @@ DROP TABLE IF EXISTS redefinicao_senha;
 -- A aplicação deixa de poder alterar a senha (só lê e insere em `conta`, como na 0003).
 REVOKE UPDATE (senha_hash) ON TABLE conta FROM corteo_app;
 ```
+
+## 0008_tabelas_vinculo_auditoria
+
+```sql
+-- Apaga todos os vínculos (ninguém acessa mais nenhuma barbearia) e TODO o registro de auditoria.
+-- A política e os privilégios somem com as tabelas. Reverta antes o código que os usa.
+DROP TABLE IF EXISTS auditoria;
+DROP TABLE IF EXISTS vinculo;
+```
