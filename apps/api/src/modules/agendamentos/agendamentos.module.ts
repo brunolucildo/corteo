@@ -5,10 +5,21 @@ import { PublicadorEventos } from '../../shared/eventos.js';
 import { ExecutorTransacional } from '../../shared/executor-transacional.js';
 import { Relogio } from '../../shared/relogio.js';
 import { ClientesDaBarbearia, ClientesModule } from '../clientes/index.js';
-import { ProfissionaisDaBarbearia, ProfissionaisModule } from '../profissionais/index.js';
+import {
+  AgendaDosProfissionais,
+  ProfissionaisDaBarbearia,
+  ProfissionaisModule,
+} from '../profissionais/index.js';
 import { ServicosDaBarbearia, ServicosModule } from '../servicos/index.js';
 import { LeituraDaAgenda } from './application/agenda.js';
 import { CancelarAgendamento } from './application/cancelar-agendamento.js';
+import { ConsultarAgenda, ContarAgendamentosPorDia } from './application/consultar-agenda.js';
+import { ConsultarProfissionaisDisponiveis } from './application/consultar-profissionais-disponiveis.js';
+import { EditarAgendamento } from './application/editar-agendamento.js';
+import { ConsultasDaAgenda, EdicaoDeAgendamentos } from './application/portas-administrativas.js';
+import { RemarcarAgendamento } from './application/remarcar-agendamento.js';
+import { ConsultasDaAgendaPostgres } from './infrastructure/consultas-da-agenda-postgres.js';
+import { EdicaoDeAgendamentosPostgres } from './infrastructure/edicao-de-agendamentos-postgres.js';
 import { ConsultarHorarios } from './application/consultar-horarios.js';
 import { EscolherProfissional } from './application/escolher-profissional.js';
 import { ConsultarAgendamento, ListarAgendamentos } from './application/consultar-agendamentos.js';
@@ -195,6 +206,105 @@ import { AgendamentosController } from './presentation/agendamentos.controller.j
         ClientesDaBarbearia,
         VisaoDeAgendamentos,
         ConsultarFusoDaBarbearia,
+      ],
+    },
+    { provide: ConsultasDaAgenda, useFactory: () => new ConsultasDaAgendaPostgres() },
+    { provide: EdicaoDeAgendamentos, useFactory: () => new EdicaoDeAgendamentosPostgres() },
+    {
+      provide: ConsultarAgenda,
+      useFactory: (
+        executor: ExecutorTransacional,
+        consultas: ConsultasDaAgenda,
+        profissionais: AgendaDosProfissionais,
+        visao: VisaoDeAgendamentos,
+        fusos: ConsultarFusoDaBarbearia,
+        relogio: Relogio,
+      ): ConsultarAgenda =>
+        new ConsultarAgenda(executor, consultas, profissionais, visao, fusos, relogio),
+      inject: [
+        ExecutorTransacional,
+        ConsultasDaAgenda,
+        AgendaDosProfissionais,
+        VisaoDeAgendamentos,
+        ConsultarFusoDaBarbearia,
+        Relogio,
+      ],
+    },
+    {
+      provide: ContarAgendamentosPorDia,
+      useFactory: (
+        executor: ExecutorTransacional,
+        consultas: ConsultasDaAgenda,
+        fusos: ConsultarFusoDaBarbearia,
+        relogio: Relogio,
+      ): ContarAgendamentosPorDia =>
+        new ContarAgendamentosPorDia(executor, consultas, fusos, relogio),
+      inject: [ExecutorTransacional, ConsultasDaAgenda, ConsultarFusoDaBarbearia, Relogio],
+    },
+    {
+      provide: ConsultarProfissionaisDisponiveis,
+      useFactory: (
+        executor: ExecutorTransacional,
+        agendamentos: RepositorioAgendamento,
+        profissionais: ProfissionaisDaBarbearia,
+        servicos: ServicosDaBarbearia,
+        agenda: LeituraDaAgenda,
+        fusos: ConsultarFusoDaBarbearia,
+        relogio: Relogio,
+      ): ConsultarProfissionaisDisponiveis =>
+        new ConsultarProfissionaisDisponiveis(
+          executor,
+          agendamentos,
+          profissionais,
+          servicos,
+          agenda,
+          fusos,
+          relogio,
+        ),
+      inject: [
+        ExecutorTransacional,
+        RepositorioAgendamento,
+        ProfissionaisDaBarbearia,
+        ServicosDaBarbearia,
+        LeituraDaAgenda,
+        ConsultarFusoDaBarbearia,
+        Relogio,
+      ],
+    },
+    {
+      provide: RemarcarAgendamento,
+      useFactory: (
+        agendamentos: RepositorioAgendamento,
+        edicoes: EdicaoDeAgendamentos,
+        profissionais: ProfissionaisDaBarbearia,
+        servicos: ServicosDaBarbearia,
+        relogio: Relogio,
+      ): RemarcarAgendamento =>
+        new RemarcarAgendamento(agendamentos, edicoes, profissionais, servicos, relogio),
+      inject: [
+        RepositorioAgendamento,
+        EdicaoDeAgendamentos,
+        ProfissionaisDaBarbearia,
+        ServicosDaBarbearia,
+        Relogio,
+      ],
+    },
+    {
+      provide: EditarAgendamento,
+      useFactory: (
+        executor: ExecutorTransacional,
+        agendamentos: RepositorioAgendamento,
+        remarcacao: RemarcarAgendamento,
+        visao: VisaoDeAgendamentos,
+        publicador: PublicadorEventos,
+      ): EditarAgendamento =>
+        new EditarAgendamento(executor, agendamentos, remarcacao, visao, publicador),
+      inject: [
+        ExecutorTransacional,
+        RepositorioAgendamento,
+        RemarcarAgendamento,
+        VisaoDeAgendamentos,
+        PublicadorEventos,
       ],
     },
   ],

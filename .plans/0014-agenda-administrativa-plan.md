@@ -1,13 +1,13 @@
 # Plano — Agenda administrativa (web)
 
-- **Status:** pronto para implementar
+- **Status:** implementado (aguarda PR e revisão)
 - **Slug:** agenda-administrativa
 - **Spec:** `.specs/0014-agenda-administrativa.md`
 - **Data:** 2026-12-22
 - **Fase:** 2 — Agendamentos
 - **Branch sugerida:** feat/0014-agenda-administrativa
 - **Depende de (planos):** 0011-agendamentos-nucleo-plan, 0012-agendamentos-disponibilidade-plan, 0013-agendamentos-tempo-real-plan (e planos 0007, 0008, 0009 da Fase 1 para os detalhes e o bloqueio)
-- **Bloqueios herdados da spec:** nenhuma pergunta bloqueante na spec. Bloqueios do plano: gates A DEFINIR (0001); validação do Advisor pendente.
+- **Bloqueios:** nenhum. O plano foi validado pelo Advisor (ver a reconciliação abaixo).
 
 ## Reconciliação com o Advisor (2026-12-23)
 **Prevalece** sobre as seções seguintes (rotas, caminhos, fatias, riscos e perguntas antigas).
@@ -122,17 +122,17 @@ Também não instalar Tailwind nem shadcn aqui: a web ainda não os usa (`DESIGN
 
 ### Fatias
 
-| # | Fatia | Requisitos | Testes |
-| - | --- | --- | --- |
-| 1 | `GET /agenda` e visão do dia (leitura), menu, guarda, estados | R1 dia, R3, R12, R13 | Integração: cada tipo de indisponível, inativo com agendamento, A×B, consultas constantes. Unitário: fuso e horário de verão. E2E: bloqueio visível, dia vazio, barbeiro recusado, navegador em fuso diferente |
-| 2 | Criar, com chave de idempotência e `campo` nas recusas | R4, R5 | E2E: criar com "qualquer" e ver o atribuído; ocupado por outra sessão → mensagem e lista recarregada |
-| 3 | Detalhe e cancelamento | R7 | E2E: com e sem motivo; horário volta. Integração: cliente e barbeiro não veem o motivo |
-| 4 | Migration `0017`, `PATCH`, C3, C5, evento e auditoria | R6, R8, R12, R14, R16 | Unitário: tabela de revalidação, itens, indicadores. Integração: privilégios; mantido inativo e com duração mudada; sobrepor o próprio horário; observações sobre folga; status e início passado → `422`; trocas cruzadas sem deadlock; `409` desfaz tudo; sem mudança não grava; evento e auditoria sem texto; reversão exercitada. E2E API: barbeiro `403` |
-| 5 | Telas de edição e troca | R6, R8 | E2E: só observações mantém o preço; editar horário; trocar; troca com conflito recusada com mensagem clara; aviso de descarte |
-| 6 | Semana, mês e filtros | R1, R2 | Integração: contagem no limite do dia local e sem Cancelados. E2E: avançar semana, mês abre o dia, profissional + status, fora do filtro como "Ocupado" |
-| 7 | Bloqueio e afetados | R9, R15 | Integração: folga com 2 → 2 listados e intactos; borda encostada e Cancelado fora; criação simultânea. E2E: atalho e aviso também em horários. `deps:verificar` |
-| 8 | Histórico em cliente e profissional | R10 | E2E: paginado, do mais recente. Integração: A×B |
-| 9 | Ao vivo, acessibilidade e documentos | R11, R13 | Unitário: mapeamento de "só observações". E2E: duas sessões; queda e retorno reconsultam; falha silenciosa mantém a grade; formulário aberto preservado; teclado e foco. Checklist QA §5 nos dois temas |
+| # | Fatia | Requisitos | Testes | Status |
+| - | --- | --- | --- | - |
+| 1 | `GET /agenda` e visão do dia (leitura), menu, guarda, estados | R1 dia, R3, R12, R13 | Integração: cada tipo de indisponível, inativo com agendamento, A×B, consultas constantes. Unitário: fuso e horário de verão. E2E: bloqueio visível, dia vazio, barbeiro recusado, navegador em fuso diferente | feita |
+| 2 | Criar, com chave de idempotência e `campo` nas recusas | R4, R5 | E2E: criar com "qualquer" e ver o atribuído; ocupado por outra sessão → mensagem e lista recarregada | feita |
+| 3 | Detalhe e cancelamento | R7 | E2E: com e sem motivo; horário volta. Integração: cliente e barbeiro não veem o motivo | feita |
+| 4 | Migration `0017`, `PATCH`, C3, C5, evento e auditoria | R6, R8, R12, R14, R16 | Unitário: tabela de revalidação, itens, indicadores. Integração: privilégios; mantido inativo e com duração mudada; sobrepor o próprio horário; observações sobre folga; status e início passado → `422`; trocas cruzadas sem deadlock; `409` desfaz tudo; sem mudança não grava; evento e auditoria sem texto; reversão exercitada. E2E API: barbeiro `403` | feita |
+| 5 | Telas de edição e troca | R6, R8 | E2E: só observações mantém o preço; editar horário; trocar; troca com conflito recusada com mensagem clara; aviso de descarte | feita |
+| 6 | Semana, mês e filtros | R1, R2 | Integração: contagem no limite do dia local e sem Cancelados. E2E: avançar semana, mês abre o dia, profissional + status, fora do filtro como "Ocupado" | feita |
+| 7 | Bloqueio e afetados | R9, R15 | Integração: folga com 2 → 2 listados e intactos; borda encostada e Cancelado fora; criação simultânea. E2E: atalho e aviso também em horários. `deps:verificar` | feita |
+| 8 | Histórico em cliente e profissional | R10 | E2E: paginado, do mais recente. Integração: A×B | feita |
+| 9 | Ao vivo, acessibilidade e documentos | R11, R13 | Unitário: mapeamento de "só observações". E2E: duas sessões; queda e retorno reconsultam; falha silenciosa mantém a grade; formulário aberto preservado; teclado e foco. Checklist QA §5 nos dois temas | feita |
 
 **Riscos:** a spec é grande; se a fatia 6 passar do limite de ciclos, devolver ao `breakdown-specs`. Integração e `deps:verificar` ficam **fora do gate de merge**: conferir o job `complementar` antes de mesclar. A branch parte do conteúdo da 0013 (PR #22, ainda aberto): PR encadeado.
 
@@ -177,7 +177,7 @@ Somente administradores acessam as telas e os endpoints administrativos (barbeir
 | R16 | O evento "agendamento alterado" (R14) indica se houve mudança de horário ou de profissional (indicadores, sem valores pessoais), para que a 0017 encerre a solicitação de reagendamento pendente (0017 R13, que executa o encerramento; o cancelamento já é coberto pelo evento da 0011); editar só serviços ou observações não indica mudança de horário nem de profissional | Must | Given uma edição que troca o horário, When a transação confirma, Then o evento indica mudança de horário; Given uma troca de profissional, Then o evento indica mudança de profissional; Given uma edição só das observações, Then o evento não indica mudança de horário nem de profissional |
 
 ## Contratos de dados
-Sem tabela nova; usa `agendamento`, `agendamento_item`, `agendamento_historico_status`, `evento_dominio` (0011). Endpoints novos/estendidos (prefixo `/v1`): `PATCH /agendamentos/{id}` (edição), `POST /agendamentos/{id}/trocar-profissional`, `GET /agendamentos/contagem-por-dia?mes=`, resposta de bloqueio/folga/férias/ausência da 0008 com `agendamentos_afetados[{id, inicio}]`. Evento `agendamento.alterado` com `mudou_horario` e `mudou_profissional` (booleanos). **PII:** listagens administrativas trazem nome do cliente; nunca em log, evento ou auditoria.
+Sem tabela nova; usa `agendamento`, `agendamento_item`, `agendamento_historico_status`, `evento_dominio` (0011). Endpoints novos/estendidos (prefixo `/v1`): `PATCH /agendamentos/{id}` (edição e troca de profissional, C6), `GET /agendamentos/contagem-por-dia?mes=`, resposta de bloqueio/folga/férias/ausência da 0008 com `agendamentos_afetados[{id, inicio}]`. Evento `agendamento.alterado` com `mudou_horario` e `mudou_profissional` (booleanos). **PII:** listagens administrativas trazem nome do cliente; nunca em log, evento ou auditoria.
 
 ## Integrações
 Fluxo SSE da 0013 (reconsulta ao reconectar); consulta de horários da 0012 com `desconsiderar_agendamento`; endpoints da 0008. Sem sistema externo. Falha: perda do ao vivo → aviso e recarga manual; 409/422 → mensagens e reconsulta.
@@ -199,15 +199,7 @@ Fluxo SSE da 0013 (reconsulta ao reconectar); consulta de horários da 0012 com 
 6. Integrar o SSE da 0013 e fechar estados, acessibilidade e E2E.
 
 ## Fatias de implementação
-| # | Fatia | Requisitos | Testes | Status |
-| - | ----- | ---------- | ------ | ------ |
-| 1 | Caminho mais fino: visão do dia do administrador (geral), com jornada/bloqueios/ocupado, e criação de agendamento com horário da 0012 | R1 (dia), R3, R4, R5, R12 | Integração: barbeiro 403; E2E Playwright (web+API): abrir o dia, criar, ver na grade, conflito mostra "horário indisponível" e recarrega a lista | pendente |
-| 2 | Semana, mês (contagem por dia, clique abre o dia), filtros e Cancelados ocultos | R1, R2 | Integração: contagem exclui Cancelados; E2E: avançar semana, filtro profissional+status | pendente |
-| 3 | Cancelamento com motivo opcional | R7, R14 (cancelamento), R12 | Integração: motivo visível só ao administrador, horário volta; auditoria sem PII; E2E: cancelar e reoferecer | pendente |
-| 4 | Edição e troca de profissional + evento/auditoria com indicadores | R6, R8, R14, R16 | Unitário: preço mantido vs. vigente; integração: horário sobreposto ao próprio aceito, Em atendimento/Concluído → 422, troca com conflito recusada, evento com `mudou_horario`/`mudou_profissional` e só observações sem indicadores, rollback sem evento; E2E: editar e trocar | pendente |
-| 5 | Bloqueio pela agenda e aviso de afetados | R9, R15 | Integração: folga cobrindo 2 Agendados → criada + 2 listados, nada cancelado; sem agendamentos → sem aviso; Cancelado não consta; E2E: atalho de bloqueio e aviso | pendente |
-| 6 | Histórico no detalhe do cliente e do profissional | R10 | Integração/E2E: paginado, do mais recente; isolamento A×B | pendente |
-| 7 | Ao vivo, estados vazio/carregando/erro e acessibilidade | R11, R13 | E2E: duas sessões, uma cria e a outra vê sem recarregar; reconexão reconsulta; checklist web de `QA.md` §5 (teclado, foco, tema) | pendente |
+Substituídas pela tabela "Fatias" da reconciliação, que traz o status.
 
 ## Arquivos previstos
 - `apps/api/src/modules/agendamentos/{domain,application,infrastructure,presentation}/` — edição, troca, contagem
@@ -229,18 +221,53 @@ Fluxo SSE da 0013 (reconsulta ao reconectar); consulta de horários da 0012 com 
 - Risco: 12 Must e 3 áreas (API, web, 0008) → fatias verticais e PR único revisável por fatia.
 - Rollback: reverter o PR; os endpoints novos são aditivos e a extensão da 0008 só acrescenta campo à resposta.
 
-## Critério de pronto
-- [ ] R1–R16 e os 7 critérios da §6 verificados.
-- [ ] Gates de `QA.md` §3 passando (comandos A DEFINIR na 0001), com E2E Playwright cobrindo criar, editar, cancelar, trocar e ao vivo.
-- [ ] `API.md` (rotas novas, evento com indicadores, aviso de afetados) atualizado; auditoria registrada em `SECURITY.md` §6.
-- [ ] Checklist web de `QA.md` §5 executado.
-- [ ] Sem PII em log/evento/auditoria.
+## Execução (2026-12-23)
 
-## Perguntas abertas
-| Pergunta | Impacto | Bloqueante? | Quem decide |
-| -------- | ------- | ----------- | ----------- |
-| Validação do plano pelo Advisor (Opus) pendente | liberar código | Sim (para implementar) | Bruno Lucildo / Advisor |
-| Comandos dos gates de `QA.md` "A DEFINIR" até a 0001 | gates | Sim (até a 0001) | Bruno Lucildo |
-| Agenda oculta Cancelados por padrão? (default: sim) | grade e contagem | Não | Bruno Lucildo |
-| Biblioteca de calendário/grade (dependência nova) | web | Não (default: componente próprio) | Bruno Lucildo |
-| Direção visual e tokens (A DEFINIR em `DESIGN.md`) | aparência | Não | Bruno Lucildo |
+### Resultados
+`pnpm lint`, `format:check`, `typecheck`, `build`, `deps:verificar`, `verificar:contrato`: passaram. `pnpm test`: 1039. `pnpm test:integration`: 515. `pnpm test:e2e`: 234.
+
+### Correções antes do commit
+Bloqueio com filtro em profissional inativo; hora e data na edição ("manter" separado de "não escolhida"); Tab preso no diálogo e reserva de foco no título; foco ao editar e cancelar; erro de observações ligado ao campo; "(não disponível)" só depois de carregar; aviso de desatualizado sem dados na tela; duas mudanças seguidas na barra. Cada uma tem teste (E2E em `agenda-lacunas.spec.ts`), exceto a ligação do erro de observações e o rótulo durante a carga.
+
+### Desvios do plano (web)
+- Componentes além dos listados: `componentes/dialogo.tsx` e `componentes/agenda/linha-do-tempo.tsx` (colunas compartilhadas por dia e semana).
+- Histórico: a lista de agendamentos não traz o fuso; a tela o lê de `contagem-por-dia`.
+- O histórico do profissional fica na edição (`/area/profissionais/[id]`), que ganhou `Suspense` na rota.
+- Semana geral é lista por dia, sem horários livres (aparecem ao escolher um profissional) e sem os intervalos.
+- `useCarga` ganhou a opção `preservar`, usada só pela agenda e pelo detalhe.
+
+### Verificação visual e checklist (`QA.md` §5)
+Capturas por Playwright (chromium) em 1280 e 375 px, temas claro e escuro: dia, semana geral e de um profissional, mês, detalhe e edição; sem erros no console e, após a correção, sem rolagem horizontal da página. Teclado (Enter, Esc, confirmação de descarte e retorno do foco) coberto por E2E.
+
+### Não provado
+- Leitor de tela, contraste medido, zoom/fonte ampliada e outros navegadores (Firefox, Safari, móveis).
+- Horário de verão só no unitário de conversão; a grade não foi exercitada num dia de transição.
+- Telas com muitos profissionais ou muitos agendamentos (desempenho e rolagem).
+- Conferência manual por pessoa.
+
+### Pendências técnicas
+- Semana de um profissional: com sobreposição, a coluna estreita trunca a hora no bloco.
+- Sem teste para o `aria-describedby` do erro de observações nem para o rótulo do profissional durante a carga.
+- Histórico faz uma chamada a mais (`contagem-por-dia`) só para obter o fuso.
+- A lista de "Não provado" acima.
+
+### Pendências para o responsável
+- P3: sem `409` por "outra pessoa editou"; no mesmo campo vale a última gravação.
+- P5: o aviso de afetados vale só ao criar a exceção; alterar exceção ou jornada não avisa.
+- Premissas de interface (grade própria, um status por vez no filtro) em `DESIGN.md` §9.
+- ADR 0036 `proposto`.
+- A branch parte do conteúdo da 0013 (PR #22): PR encadeado; conferir o job `complementar`.
+
+## Critério de pronto
+- [x] R1–R16 cobertos por testes (ver lacunas em "Não provado").
+- [x] Gates de `QA.md` §3 passando, com E2E cobrindo criar, editar, cancelar, trocar e ao vivo.
+- [x] `API.md` atualizado; auditoria registrada em `SECURITY.md`.
+- [ ] Checklist web de `QA.md` §5 conferido por uma pessoa (ver acima o que foi automatizado).
+- [x] Sem PII em log, evento ou auditoria.
+
+## Pendências adicionais da revisão final
+
+- O aviso de sucesso fica atrás do diálogo modal (região inerte) e
+  provavelmente não é anunciado por leitor de tela.
+- Na consulta de horários, os `422` de profissional indisponível ou que não
+  executa o serviço seguem sem `campo`, e a web mostra a mensagem genérica.

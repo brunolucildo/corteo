@@ -47,7 +47,7 @@ const INSTANTE =
 const CONTROLE = /(?![\t\n\r])\p{Cc}/u;
 
 /** ISO 8601 com fuso, em minuto inteiro, entre 2000 e 2100; `undefined` caso contrário. */
-function lerInstante(valor: unknown): Date | undefined {
+export function lerInstante(valor: unknown): Date | undefined {
   if (typeof valor !== 'string') return undefined;
   const data = INSTANTE.exec(valor)?.[1];
   if (data === undefined || data < '2000-01-01' || data > '2100-12-31') return undefined;
@@ -57,11 +57,11 @@ function lerInstante(valor: unknown): Date | undefined {
   return new Date(valor);
 }
 
-function lerId(valor: unknown): string | undefined {
+export function lerId(valor: unknown): string | undefined {
   return typeof valor === 'string' && ehUuid(valor) ? valor.toLowerCase() : undefined;
 }
 
-function lerServicos(valor: unknown): string[] | undefined {
+export function lerServicos(valor: unknown): string[] | undefined {
   if (!Array.isArray(valor) || valor.length === 0 || valor.length > MAXIMO_SERVICOS) {
     return undefined;
   }

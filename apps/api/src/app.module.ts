@@ -5,7 +5,7 @@ import { LimiteRequisicoesModule } from './infrastructure/limite-requisicoes-pos
 import { EventosModule } from './infrastructure/publicador-eventos-em-processo.js';
 import { RelogioModule } from './infrastructure/relogio-sistema.js';
 import { TrabalhoSegundoPlanoModule } from './infrastructure/trabalho-segundo-plano-em-processo.js';
-import { AgendamentosModule } from './modules/agendamentos/index.js';
+import { AgendamentosAfetadosModule, AgendamentosModule } from './modules/agendamentos/index.js';
 import { ClientesModule } from './modules/clientes/index.js';
 import { IdentidadeAcessoModule } from './modules/identidade-acesso/index.js';
 import { ProfissionaisModule } from './modules/profissionais/index.js';
@@ -27,6 +27,7 @@ import { GuardaAutenticacao, GuardaBarbearia } from './shared/autenticacao/index
     ServicosModule,
     ProfissionaisModule,
     ClientesModule,
+    AgendamentosAfetadosModule,
     AgendamentosModule,
     TempoRealModule,
     SaudeModule,

@@ -10,7 +10,7 @@ import { estaOcupado } from '../domain/disponibilidade/grade.js';
 import { dentroDaJanelaDoCliente, MENSAGEM_JANELA } from '../domain/disponibilidade/janela.js';
 import { ConflitoDeHorarioError, RegraVioladaError } from '../domain/erros.js';
 import type { LeituraDaAgenda } from './agenda.js';
-import { INDISPONIVEL, NINGUEM_ATENDE, NINGUEM_EXECUTA, NO_PASSADO } from './mensagens.js';
+import { INDISPONIVEL, NINGUEM_ATENDE, NINGUEM_EXECUTA, NO_PASSADO, noCampo } from './mensagens.js';
 import type { RepositorioAgendamento } from './portas.js';
 
 export interface PedidoSemProfissional {
@@ -54,13 +54,14 @@ export class EscolherProfissional {
   ): Promise<string[]> {
     const servicos = await this.servicos.lerParaConsulta(tx, barbeariaId, servicoIds);
     const clienteAtivo = await this.clientes.estaAtivo(tx, barbeariaId, clienteId);
-    if (!clienteAtivo || servicos.length !== servicoIds.length) {
-      throw new RegraVioladaError(INDISPONIVEL);
+    if (!clienteAtivo) throw new RegraVioladaError(...noCampo('clienteId', INDISPONIVEL));
+    if (servicos.length !== servicoIds.length) {
+      throw new RegraVioladaError(...noCampo('servicoIds', INDISPONIVEL));
     }
     conferirInicio(inicio, this.relogio.agora(), papel);
 
     const todos = await this.profissionais.candidatos(tx, barbeariaId, servicoIds);
-    if (todos.length === 0) throw new RegraVioladaError(NINGUEM_EXECUTA);
+    if (todos.length === 0) throw new RegraVioladaError(...noCampo('servicoIds', NINGUEM_EXECUTA));
     const fuso = await this.fusos.executar(tx, barbeariaId);
     const data = dataLocal(inicio, fuso);
     const agenda = await this.agenda.ler(tx, barbeariaId, {
@@ -72,7 +73,7 @@ export class EscolherProfissional {
     const fim = calcularFim(inicio, servicos);
     const regras = todos.map((id) => ({ id, ...agenda.get(id)!.regras(data, servicos) }));
     const noHorario = regras.filter((r) => r.cabe(inicio, fim));
-    if (noHorario.length === 0) throw new RegraVioladaError(NINGUEM_ATENDE);
+    if (noHorario.length === 0) throw new RegraVioladaError(...noCampo('inicio', NINGUEM_ATENDE));
     const livres = noHorario.filter((r) => !estaOcupado(r.ocupacoes, inicio, fim)).map((r) => r.id);
     if (livres.length === 0) throw new ConflitoDeHorarioError();
 

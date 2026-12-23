@@ -9,6 +9,7 @@ import { opcoesDeServico } from './dados-profissional';
 import { Carregando, ErroDeCarga } from './estados-carga';
 import { FormularioProfissional } from './formulario-profissional';
 import { GuardaAdministrador, useRevalidarVinculo } from './guarda-administrador';
+import { HistoricoAgendamentos } from './historico-agendamentos';
 import { useCarga } from './usar-carga';
 import { useTodosServicos } from './usar-servicos';
 
@@ -72,6 +73,13 @@ function Conteudo({ barbearia, id }: { barbearia: Vinculo; id: string | null }) 
           barbearia={barbearia}
           profissionalId={profissional.id}
           associadaInicial={profissional.contaAssociada === true}
+          aoProibir={revalidar}
+        />
+      )}
+      {profissional && (
+        <HistoricoAgendamentos
+          barbeariaId={barbeariaId}
+          filtro={{ profissionalId: profissional.id }}
           aoProibir={revalidar}
         />
       )}

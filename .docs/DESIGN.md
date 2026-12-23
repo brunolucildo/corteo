@@ -110,6 +110,16 @@ Web (spec 0003, sem Tailwind nem shadcn por ora): telas de cadastro, entrar, ár
 
 > ⚠ Pendência: as **bordas** têm contraste baixo (cerca de 1,4 a 1,6:1 sobre fundo e superfície), abaixo dos 3:1 da WCAG 1.4.11 para o contorno de campos; vale para web e app — impacto: acessibilidade — dono: Bruno Lucildo
 
+**Agenda (spec 0014, premissas não confirmadas):**
+
+- **Tela** `/area/agenda`, só para administrador, em largura ampla (`guarda-administrador.tsx`, `largo`). Barra com "Novo agendamento", "Bloquear período", visão (Dia, Semana, Mês), período e filtros; a URL guarda só `visao`, `data`, filtros e `agendamento`.
+- **Grade própria** (CSS Grid/flex e `Intl`, sem biblioteca): uma coluna por profissional (dia) ou por dia (semana de um profissional), com altura proporcional ao relógio (1,6 px por minuto). Sobreposições (ex.: bloqueio sobre agendamento) dividem a coluna. Em tela estreita (< 48rem) vira lista cronológica. Semana geral é uma lista por dia; mês mostra o total por dia.
+- **Estados por texto e padrão, não só cor:** agendamento (borda lateral), livre (tracejado, botão que abre a criação), ocupado fora do filtro (pontilhado, sem dados), indisponível (hachurado, sem motivo). Cancelados só aparecem com o filtro de status.
+- **Fuso:** toda hora é a da barbearia (informada na tela), nunca a do navegador.
+- **Diálogos** (`dialogo.tsx`, `<dialog>` nativo): detalhe, criação, edição, cancelamento e bloqueio; Esc e "Fechar" confirmam o descarte e o foco volta à origem. Evento ao vivo não apaga o que foi digitado: avisa que o agendamento mudou.
+- **Ao vivo:** reconsulta silenciosa; falha mantém a grade com aviso de desatualizada e o botão "Atualizar".
+- **Histórico** de agendamentos, paginado, no detalhe do cliente e na edição do profissional; aviso dos agendamentos cobertos por folga, férias, ausência ou bloqueio (agenda e horários).
+
 Demais telas do app: nada implementado.
 
 ## Decisões e premissas
@@ -128,4 +138,5 @@ Demais telas do app: nada implementado.
 | Seletor de serviços por caixas de seleção e conta de acesso em seção separada com confirmação | premissa não confirmada | spec 0007 | UI | Bruno Lucildo |
 | Horários: cartão por dia com salvar próprio, exceções em três seções editadas na linha e semana navegável na URL | premissa não confirmada | spec 0008 | UI | Bruno Lucildo |
 | Clientes: busca fora da URL, detalhe separado da edição e advertência ao desativar | premissa não confirmada | spec 0009 | UI e privacidade | Bruno Lucildo |
+| Agenda: grade própria proporcional ao relógio, lista em tela estreita, estados por texto e padrão e diálogos nativos | premissa não confirmada | spec 0014 | UI | Bruno Lucildo |
 | Caixa de títulos e botões em pt-BR | A DEFINIR | skill `web-design-guidelines` | textos da UI | Bruno Lucildo |

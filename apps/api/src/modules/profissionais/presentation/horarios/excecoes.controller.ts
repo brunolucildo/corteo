@@ -47,6 +47,9 @@ import {
   CriarFolgaDto,
   FolgaDto,
   FolgasDto,
+  AusenciaCriadaDto,
+  BloqueioCriadoDto,
+  FolgaCriadaDto,
 } from './excecoes.dto.js';
 import { RotaDeHorario } from './marcacoes-horarios.js';
 
@@ -55,6 +58,20 @@ function paraDto<T extends { criadoEm: Date; atualizadoEm: Date }>(item: T) {
     ...item,
     criadoEm: item.criadoEm.toISOString(),
     atualizadoEm: item.atualizadoEm.toISOString(),
+  };
+}
+
+function criadaParaDto<
+  T extends { criadoEm: Date; atualizadoEm: Date; agendamentosAfetados: { inicio: Date }[] },
+>(item: T) {
+  return {
+    ...paraDto(item),
+    agendamentosAfetados: item.agendamentosAfetados.map(
+      (afetado: T['agendamentosAfetados'][number]) => ({
+        ...afetado,
+        inicio: afetado.inicio.toISOString(),
+      }),
+    ),
   };
 }
 
@@ -117,18 +134,18 @@ export class ExcecoesController {
   @Post('folgas')
   @HttpCode(201)
   @RotaDeHorario('criarFolga', 'Cadastra uma folga (administrador)')
-  @ApiCreatedResponse({ type: FolgaDto })
+  @ApiCreatedResponse({ type: FolgaCriadaDto })
   @ApiResponse({ status: 409, description: 'Já há folga nesta data.' })
   async criarFolga(
     @Param('id') id: string,
     @Body() corpo: CriarFolgaDto,
     @VinculoAutenticado() vinculo: VinculoResolvido,
     @Res({ passthrough: true }) res: Response,
-  ): Promise<FolgaDto> {
+  ): Promise<FolgaCriadaDto> {
     res.setHeader('Cache-Control', 'no-store');
     const alvo = { barbeariaId: vinculo.barbeariaId, profissionalId: id };
     return traduzirErrosDeHorario(async () =>
-      paraDto(await this.folgas.criar(alvo, objeto(corpo))),
+      criadaParaDto(await this.folgas.criar(alvo, objeto(corpo))),
     );
   }
 
@@ -154,17 +171,17 @@ export class ExcecoesController {
   @Post('ausencias')
   @HttpCode(201)
   @RotaDeHorario('criarAusencia', 'Cadastra férias ou ausência (administrador)')
-  @ApiCreatedResponse({ type: AusenciaDto })
+  @ApiCreatedResponse({ type: AusenciaCriadaDto })
   async criarAusencia(
     @Param('id') id: string,
     @Body() corpo: CriarAusenciaDto,
     @VinculoAutenticado() vinculo: VinculoResolvido,
     @Res({ passthrough: true }) res: Response,
-  ): Promise<AusenciaDto> {
+  ): Promise<AusenciaCriadaDto> {
     res.setHeader('Cache-Control', 'no-store');
     const alvo = { barbeariaId: vinculo.barbeariaId, profissionalId: id };
     return traduzirErrosDeHorario(async () =>
-      paraDto(await this.ausencias.criar(alvo, objeto(corpo))),
+      criadaParaDto(await this.ausencias.criar(alvo, objeto(corpo))),
     );
   }
 
@@ -190,17 +207,17 @@ export class ExcecoesController {
   @Post('bloqueios')
   @HttpCode(201)
   @RotaDeHorario('criarBloqueio', 'Bloqueia um horário (administrador)')
-  @ApiCreatedResponse({ type: BloqueioDto })
+  @ApiCreatedResponse({ type: BloqueioCriadoDto })
   async criarBloqueio(
     @Param('id') id: string,
     @Body() corpo: CriarBloqueioDto,
     @VinculoAutenticado() vinculo: VinculoResolvido,
     @Res({ passthrough: true }) res: Response,
-  ): Promise<BloqueioDto> {
+  ): Promise<BloqueioCriadoDto> {
     res.setHeader('Cache-Control', 'no-store');
     const alvo = { barbeariaId: vinculo.barbeariaId, profissionalId: id };
     return traduzirErrosDeHorario(async () =>
-      paraDto(await this.bloqueios.criar(alvo, objeto(corpo))),
+      criadaParaDto(await this.bloqueios.criar(alvo, objeto(corpo))),
     );
   }
 

@@ -52,6 +52,7 @@ export class ExcecoesNoPeriodoPostgres extends ExcecoesNoPeriodo {
         profissionalId: ausencia.profissionalId,
         dataInicio: ausencia.dataInicio,
         dataFim: ausencia.dataFim,
+        tipo: ausencia.tipo,
       })
       .from(ausencia)
       .where(

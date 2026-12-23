@@ -5,4 +5,5 @@ export {
   DadosAgendamentoInvalidosError,
   ProfissionalIndisponivelError,
   RegraVioladaError,
+  type ErroDeCampo,
 } from '../domain/erros.js';

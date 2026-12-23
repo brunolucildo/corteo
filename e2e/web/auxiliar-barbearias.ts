@@ -47,9 +47,12 @@ async function rodarCli(
 }
 
 /** Cria a barbearia pela CLI com nome único. Devolve o nome e o código de entrada. */
-export async function criarBarbeariaCli(rotulo: string): Promise<{ nome: string; codigo: string }> {
+export async function criarBarbeariaCli(
+  rotulo: string,
+  fuso = 'UTC',
+): Promise<{ nome: string; codigo: string }> {
   const nome = `${rotulo} ${emailUnico().slice(0, 10)}`;
-  const r = await rodarCli('criar-barbearia', ['--nome', nome, '--fuso', 'UTC']);
+  const r = await rodarCli('criar-barbearia', ['--nome', nome, '--fuso', fuso]);
   expect(r.codigo, 'criar-barbearia deve sair com 0').toBe(0);
   const codigo = /Código de entrada: ([2-9A-HJKMNP-Z]{8})/.exec(r.saida)?.[1];
   expect(codigo).toBeDefined();

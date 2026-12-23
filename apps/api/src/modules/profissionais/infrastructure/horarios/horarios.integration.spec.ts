@@ -48,6 +48,9 @@ const DOMINGO_2027_01_10 = '2027-01-10';
 const T0 = new Date('2026-12-22T12:00:00.000Z');
 const T1 = new Date('2026-12-22T13:00:00.000Z');
 
+/** O aviso do R15 é provado em `agendamentos`; aqui não há agendamento nenhum. */
+const semAgendamentos = { noPeriodo: () => Promise.resolve([]) };
+
 function codigoDoErro(erro: unknown): string | undefined {
   let atual: unknown = erro;
   for (let p = 0; p < 5 && typeof atual === 'object' && atual; p++) {
@@ -126,6 +129,7 @@ describe('horários do profissional (PostgreSQL real, spec 0008)', () => {
       relogio,
       fuso,
       publicador,
+      semAgendamentos,
     );
     ausencias = new GerirAusencias(
       executor,
@@ -134,6 +138,7 @@ describe('horários do profissional (PostgreSQL real, spec 0008)', () => {
       relogio,
       fuso,
       publicador,
+      semAgendamentos,
     );
     bloqueios = new GerirBloqueios(
       executor,
@@ -142,6 +147,7 @@ describe('horários do profissional (PostgreSQL real, spec 0008)', () => {
       relogio,
       fuso,
       publicador,
+      semAgendamentos,
     );
   }, 180_000);
 
@@ -736,6 +742,7 @@ describe('horários do profissional (PostgreSQL real, spec 0008)', () => {
         relogioDia,
         new ConsultarFusoDaBarbearia(new FusoDaBarbeariaDoBanco()),
         publicador,
+        semAgendamentos,
       );
       for (const data of ['2026-12-21', '2026-12-22', '2026-12-23', '2027-01-10']) {
         await gerir.criar(alvo(BARBEARIA_A, prof), { data });
@@ -766,6 +773,7 @@ describe('horários do profissional (PostgreSQL real, spec 0008)', () => {
         relogioDia,
         new ConsultarFusoDaBarbearia(new FusoDaBarbeariaDoBanco()),
         publicador,
+        semAgendamentos,
       );
       const prof = await novoProfissional(BARBEARIA_A, 'Ausencia Periodo Ficticia');
       await gerir.criar(alvo(BARBEARIA_A, prof), {

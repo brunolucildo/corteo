@@ -39,6 +39,34 @@ export type Jornada = components['schemas']['JornadaDto'];
 export type DiaDaJornada = components['schemas']['DiaDaJornadaDto'];
 export type MudancaDoDia = components['schemas']['AlterarDiaDto'];
 export type Disponibilidade = components['schemas']['DisponibilidadeDto'];
+/** A resposta de criação traz `agendamentosAfetados` (vazio = sem aviso). */
+export type FolgaCriada = components['schemas']['FolgaCriadaDto'];
+export type AusenciaCriada = components['schemas']['AusenciaCriadaDto'];
+export type BloqueioCriado = components['schemas']['BloqueioCriadoDto'];
+export type AgendamentoNoAviso = components['schemas']['AgendamentoNoAvisoDto'];
+export type Agendamento = components['schemas']['AgendamentoDto'];
+export type AgendamentoDetalhado = components['schemas']['AgendamentoDetalhadoDto'];
+export type PaginaAgendamentos = components['schemas']['AgendamentosDto'];
+export type DadosAgendamento = components['schemas']['CriarAgendamentoDto'];
+export type MudancaAgendamento = components['schemas']['EditarAgendamentoDto'];
+export type HorariosDisponiveis = components['schemas']['HorariosDisponiveisDto'];
+export type Agenda = components['schemas']['AgendaDto'];
+export type ContagemPorDia = components['schemas']['ContagemPorDiaDto'];
+export type ProfissionalDisponivel = components['schemas']['ProfissionalDisponivelDto'];
+export type ConsultaAgendamentos = NonNullable<
+  paths['/v1/agendamentos']['get']['parameters']['query']
+>;
+export type ConsultaHorarios =
+  paths['/v1/agendamentos/horarios-disponiveis']['get']['parameters']['query'];
+export type ConsultaAgenda = NonNullable<
+  paths['/v1/agendamentos/agenda']['get']['parameters']['query']
+>;
+export type ConsultaContagem = NonNullable<
+  paths['/v1/agendamentos/contagem-por-dia']['get']['parameters']['query']
+>;
+export type ConsultaProfissionaisDisponiveis = NonNullable<
+  paths['/v1/agendamentos/{id}/profissionais-disponiveis']['get']['parameters']['query']
+>;
 export type Folga = components['schemas']['FolgaDto'];
 export type PaginaFolgas = components['schemas']['FolgasDto'];
 export type DadosFolga = components['schemas']['CriarFolgaDto'];
@@ -915,7 +943,11 @@ export function criarClienteApi(baseUrl: string, opcoes?: OpcoesModoCorpo) {
     },
 
     /** `conflito`: já há folga na data. */
-    criarFolga(barbeariaId: string, id: string, dados: DadosFolga): Promise<Resultado<Folga>> {
+    criarFolga(
+      barbeariaId: string,
+      id: string,
+      dados: DadosFolga,
+    ): Promise<Resultado<FolgaCriada>> {
       return comAcesso((cabecalhos) =>
         cliente.POST('/v1/profissionais/{id}/folgas', {
           params: { header: { 'X-Barbearia': barbeariaId }, path: { id } },
@@ -970,7 +1002,7 @@ export function criarClienteApi(baseUrl: string, opcoes?: OpcoesModoCorpo) {
       barbeariaId: string,
       id: string,
       dados: DadosAusencia,
-    ): Promise<Resultado<Ausencia>> {
+    ): Promise<Resultado<AusenciaCriada>> {
       return comAcesso((cabecalhos) =>
         cliente.POST('/v1/profissionais/{id}/ausencias', {
           params: { header: { 'X-Barbearia': barbeariaId }, path: { id } },
@@ -1029,7 +1061,7 @@ export function criarClienteApi(baseUrl: string, opcoes?: OpcoesModoCorpo) {
       barbeariaId: string,
       id: string,
       dados: DadosBloqueio,
-    ): Promise<Resultado<Bloqueio>> {
+    ): Promise<Resultado<BloqueioCriado>> {
       return comAcesso((cabecalhos) =>
         cliente.POST('/v1/profissionais/{id}/bloqueios', {
           params: { header: { 'X-Barbearia': barbeariaId }, path: { id } },
@@ -1069,6 +1101,121 @@ export function criarClienteApi(baseUrl: string, opcoes?: OpcoesModoCorpo) {
         true,
       );
       return resultado.ok ? { ok: true, dados: null } : resultado;
+    },
+
+    listarAgendamentos(
+      barbeariaId: string,
+      consulta: ConsultaAgendamentos,
+    ): Promise<Resultado<PaginaAgendamentos>> {
+      return comAcesso((cabecalhos) =>
+        cliente.GET('/v1/agendamentos', {
+          params: { header: { 'X-Barbearia': barbeariaId }, query: consulta },
+          headers: cabecalhos,
+        }),
+      );
+    },
+
+    consultarAgendamento(
+      barbeariaId: string,
+      id: string,
+    ): Promise<Resultado<AgendamentoDetalhado>> {
+      return comAcesso((cabecalhos) =>
+        cliente.GET('/v1/agendamentos/{id}', {
+          params: { header: { 'X-Barbearia': barbeariaId }, path: { id } },
+          headers: cabecalhos,
+        }),
+      );
+    },
+
+    /** Reuse a `chave` ao repetir o mesmo pedido; gere outra quando o conteúdo mudar. */
+    criarAgendamento(
+      barbeariaId: string,
+      dados: DadosAgendamento,
+      chave: string,
+    ): Promise<Resultado<AgendamentoDetalhado>> {
+      return comAcesso((cabecalhos) =>
+        cliente.POST('/v1/agendamentos', {
+          params: { header: { 'X-Barbearia': barbeariaId, 'Idempotency-Key': chave } },
+          body: dados,
+          headers: cabecalhos,
+        }),
+      );
+    },
+
+    /** Só o enviado muda. `conflito`: o horário foi ocupado. */
+    editarAgendamento(
+      barbeariaId: string,
+      id: string,
+      mudanca: MudancaAgendamento,
+    ): Promise<Resultado<AgendamentoDetalhado>> {
+      return comAcesso((cabecalhos) =>
+        cliente.PATCH('/v1/agendamentos/{id}', {
+          params: { header: { 'X-Barbearia': barbeariaId }, path: { id } },
+          body: mudanca,
+          headers: cabecalhos,
+        }),
+      );
+    },
+
+    cancelarAgendamento(
+      barbeariaId: string,
+      id: string,
+      motivo?: string,
+    ): Promise<Resultado<AgendamentoDetalhado>> {
+      return comAcesso((cabecalhos) =>
+        cliente.POST('/v1/agendamentos/{id}/cancelar', {
+          params: { header: { 'X-Barbearia': barbeariaId }, path: { id } },
+          body: motivo === undefined ? {} : { motivo },
+          headers: cabecalhos,
+        }),
+      );
+    },
+
+    consultarHorariosDisponiveis(
+      barbeariaId: string,
+      consulta: ConsultaHorarios,
+    ): Promise<Resultado<HorariosDisponiveis>> {
+      return comAcesso((cabecalhos) =>
+        cliente.GET('/v1/agendamentos/horarios-disponiveis', {
+          params: { header: { 'X-Barbearia': barbeariaId }, query: consulta },
+          headers: cabecalhos,
+        }),
+      );
+    },
+
+    /** Traz também os cancelados: a tela decide o que mostrar. */
+    consultarAgenda(barbeariaId: string, consulta: ConsultaAgenda): Promise<Resultado<Agenda>> {
+      return comAcesso((cabecalhos) =>
+        cliente.GET('/v1/agendamentos/agenda', {
+          params: { header: { 'X-Barbearia': barbeariaId }, query: consulta },
+          headers: cabecalhos,
+        }),
+      );
+    },
+
+    contarAgendamentosPorDia(
+      barbeariaId: string,
+      consulta: ConsultaContagem,
+    ): Promise<Resultado<ContagemPorDia>> {
+      return comAcesso((cabecalhos) =>
+        cliente.GET('/v1/agendamentos/contagem-por-dia', {
+          params: { header: { 'X-Barbearia': barbeariaId }, query: consulta },
+          headers: cabecalhos,
+        }),
+      );
+    },
+
+    consultarProfissionaisDisponiveis(
+      barbeariaId: string,
+      id: string,
+      consulta: ConsultaProfissionaisDisponiveis = {},
+    ): Promise<Resultado<ProfissionalDisponivel[]>> {
+      return comAcesso((cabecalhos) =>
+        cliente.GET('/v1/agendamentos/{id}/profissionais-disponiveis', {
+          params: { header: { 'X-Barbearia': barbeariaId }, path: { id }, query: consulta },
+          headers: cabecalhos,
+        }),
+      );
     },
 
     /** Avisa quando a sessão se perde (refresh recusado): a interface volta ao login. */

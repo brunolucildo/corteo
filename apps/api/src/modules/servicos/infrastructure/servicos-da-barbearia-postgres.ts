@@ -49,6 +49,7 @@ export class ServicosDaBarbeariaPostgres extends ServicosDaBarbearia {
     tx: TransacaoBanco,
     barbeariaId: string,
     ids: string[],
+    opcoes?: { incluirInativos: boolean },
   ): Promise<ServicoParaConsulta[]> {
     if (ids.length === 0) return [];
     return tx
@@ -60,7 +61,11 @@ export class ServicosDaBarbeariaPostgres extends ServicosDaBarbearia {
       })
       .from(servico)
       .where(
-        and(eq(servico.tenantId, barbeariaId), inArray(servico.id, ids), eq(servico.ativo, true)),
+        and(
+          eq(servico.tenantId, barbeariaId),
+          inArray(servico.id, ids),
+          opcoes?.incluirInativos ? undefined : eq(servico.ativo, true),
+        ),
       );
   }
 
