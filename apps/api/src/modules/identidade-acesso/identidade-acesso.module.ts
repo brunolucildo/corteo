@@ -10,7 +10,9 @@ import { TrabalhoSegundoPlano } from '../../shared/trabalho-segundo-plano.js';
 import { AlterarAcesso } from './application/alterar-acesso.js';
 import { AutenticarAcesso } from './application/autenticar-acesso.js';
 import { CadastrarConta } from './application/cadastrar-conta.js';
-import { CriarVinculoBarbeiro } from './application/criar-vinculo-barbeiro.js';
+import { DesativarVinculoBarbeiro } from './application/desativar-vinculo-barbeiro.js';
+import { GarantirVinculoBarbeiro } from './application/garantir-vinculo-barbeiro.js';
+import { LocalizarContaPorEmail } from './application/localizar-conta-por-email.js';
 import { ConsultarVinculosAtivos } from './application/consultar-vinculos-ativos.js';
 import { EncerrarSessao } from './application/encerrar-sessao.js';
 import { Entrar } from './application/entrar.js';
@@ -20,12 +22,12 @@ import { ListarAuditoriaAcesso } from './application/listar-auditoria-acesso.js'
 import { ListarSessoes } from './application/listar-sessoes.js';
 import { ObterConta } from './application/obter-conta.js';
 import {
-  CadastroVinculoBarbeiro,
   EnviadorEmail,
   GeradorRefresh,
   GeradorTokenRedefinicao,
   HashSenha,
   TokenAcesso,
+  VinculoDoBarbeiro,
 } from './application/portas.js';
 import { RedefinirSenha } from './application/redefinir-senha.js';
 import { RenovarSessao } from './application/renovar-sessao.js';
@@ -52,10 +54,10 @@ import { RepositorioRedefinicaoSenhaPostgres } from './infrastructure/repositori
 import { RepositorioSessaoPostgres } from './infrastructure/repositorio-sessao-postgres.js';
 import {
   AlteracaoAcessoPostgres,
-  CadastroVinculoBarbeiroPostgres,
   CadastroVinculoClientePostgres,
   LeituraVinculosPropriosPostgres,
   RepositorioVinculoPostgres,
+  VinculoDoBarbeiroPostgres,
 } from './infrastructure/repositorio-vinculo-postgres.js';
 import { TokenAcessoJose } from './infrastructure/token-acesso-jose.js';
 import { AcessosController } from './presentation/acessos.controller.js';
@@ -309,12 +311,27 @@ import {
         new ListarAuditoriaAcesso(leitura),
       inject: [LeituraAuditoriaAcesso],
     },
-    { provide: CadastroVinculoBarbeiro, useClass: CadastroVinculoBarbeiroPostgres },
+    { provide: VinculoDoBarbeiro, useClass: VinculoDoBarbeiroPostgres },
     {
-      provide: CriarVinculoBarbeiro,
-      useFactory: (vinculos: CadastroVinculoBarbeiro, relogio: Relogio): CriarVinculoBarbeiro =>
-        new CriarVinculoBarbeiro(vinculos, relogio),
-      inject: [CadastroVinculoBarbeiro, Relogio],
+      provide: GarantirVinculoBarbeiro,
+      useFactory: (vinculos: VinculoDoBarbeiro, relogio: Relogio): GarantirVinculoBarbeiro =>
+        new GarantirVinculoBarbeiro(vinculos, relogio),
+      inject: [VinculoDoBarbeiro, Relogio],
+    },
+    {
+      provide: DesativarVinculoBarbeiro,
+      useFactory: (vinculos: VinculoDoBarbeiro, relogio: Relogio): DesativarVinculoBarbeiro =>
+        new DesativarVinculoBarbeiro(vinculos, relogio),
+      inject: [VinculoDoBarbeiro, Relogio],
+    },
+    {
+      provide: LocalizarContaPorEmail,
+      useFactory: (
+        contas: RepositorioConta,
+        limite: LimiteRequisicoes,
+        relogio: Relogio,
+      ): LocalizarContaPorEmail => new LocalizarContaPorEmail(contas, limite, relogio),
+      inject: [RepositorioConta, LimiteRequisicoes, Relogio],
     },
     {
       provide: ListarAcessos,
@@ -328,6 +345,12 @@ import {
       inject: [RepositorioVinculo],
     },
   ],
-  exports: [VerificadorAcesso, ResolvedorVinculo, CriarVinculoBarbeiro],
+  exports: [
+    VerificadorAcesso,
+    ResolvedorVinculo,
+    LocalizarContaPorEmail,
+    GarantirVinculoBarbeiro,
+    DesativarVinculoBarbeiro,
+  ],
 })
 export class IdentidadeAcessoModule {}

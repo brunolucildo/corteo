@@ -12,18 +12,27 @@ interface Propriedades {
   estados: Record<EstadoFiltro, string>;
   /** Mostra o filtro por categoria quando informado. */
   categorias?: { id: string; nome: string }[];
+  /** Mostra o filtro por serviço quando informado. */
+  servicos?: { id: string; nome: string }[];
 }
 
 /** Busca e filtros que vivem na URL (voltar/avançar e recarregar preservam o recorte). */
-export function FiltrosLista({ rotulo, caminho, filtros, estados, categorias }: Propriedades) {
+export function FiltrosLista({
+  rotulo,
+  caminho,
+  filtros,
+  estados,
+  categorias,
+  servicos,
+}: Propriedades) {
   const roteador = useRouter();
   const [valores, setValores] = useState(filtros);
-  const { busca, estado, categoriaId } = filtros;
+  const { busca, estado, categoriaId, servicoId } = filtros;
 
   // A URL mudou por fora do formulário (voltar, "Limpar filtros"): os campos acompanham.
   useEffect(() => {
-    setValores((atual) => ({ ...atual, busca, estado, categoriaId }));
-  }, [busca, estado, categoriaId]);
+    setValores((atual) => ({ ...atual, busca, estado, categoriaId, servicoId }));
+  }, [busca, estado, categoriaId, servicoId]);
 
   function filtrar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
@@ -62,6 +71,24 @@ export function FiltrosLista({ rotulo, caminho, filtros, estados, categorias }: 
             {categorias.map((categoria) => (
               <option key={categoria.id} value={categoria.id}>
                 {categoria.nome}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+      {servicos && (
+        <div className="campo">
+          <label htmlFor="filtro-servico">Filtrar por serviço</label>
+          <select
+            id="filtro-servico"
+            name="servicoId"
+            value={valores.servicoId}
+            onChange={(e) => setValores({ ...valores, servicoId: e.target.value })}
+          >
+            <option value="">Todos os serviços</option>
+            {servicos.map((servico) => (
+              <option key={servico.id} value={servico.id}>
+                {servico.nome}
               </option>
             ))}
           </select>

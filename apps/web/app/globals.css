@@ -490,3 +490,12 @@ a:hover {
 .aviso {
   overflow-wrap: anywhere;
 }
+
+.aceite span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.secao-conta {
+  margin-block-start: 1rem;
+}

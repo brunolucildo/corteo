@@ -83,6 +83,13 @@ Web (spec 0003, sem Tailwind nem shadcn por ora): telas de cadastro, entrar, ár
 - **Formulário de serviço:** envia só o que mudou; categorias ativas mais a atual (marcada "inativa" quando for o caso); confirma o descarte ao cancelar e usa `beforeunload`.
 - **Estados:** esqueleto de carregamento (animação só sem preferência por movimento reduzido), erro com "Tentar novamente", vazios distintos (sem cadastro, sem categoria, filtro sem resultado, página vazia).
 
+**Profissionais (spec 0007, premissas não confirmadas):**
+
+- **Telas** `/area/profissionais`, `/area/profissionais/novo` e `/area/profissionais/[id]`; item no menu só para administrador e "Acesso restrito" para os demais (a API deixa os outros papéis lerem; a web ainda não tem tela para eles).
+- **Lista:** filtros na URL (busca, serviço, estado), padrão "Todos"; cada linha mostra estado, serviços (inativos marcados) e se há conta; ativar e desativar na própria linha.
+- **Formulário:** nome e caixas de seleção dos serviços ativos, mais os inativos que o profissional já tem; envia só o que mudou; avisa antes de descartar; sem serviços, aponta para "Serviços".
+- **Conta de acesso:** seção própria na edição, fora do formulário: associar por e-mail (erro no campo) ou remover com confirmação que avisa a perda de acesso; aviso em região de status e foco que acompanha a troca de controles.
+
 Mobile e demais telas: nada implementado.
 
 ## Decisões e premissas
@@ -98,4 +105,5 @@ Mobile e demais telas: nada implementado.
 | Padrões de formulário, mensagens neutras e estados das telas de autenticação (sem Tailwind/shadcn por ora) | premissa não confirmada | spec 0003 | UI | Bruno Lucildo |
 | Padrões de escolha de barbearia e de lista administrativa com confirmação na linha | premissa não confirmada | spec 0005 | UI | Bruno Lucildo |
 | Padrões de filtros na URL, ativação na linha, campo de dinheiro e aviso de descarte | premissa não confirmada | spec 0006 | UI | Bruno Lucildo |
+| Seletor de serviços por caixas de seleção e conta de acesso em seção separada com confirmação | premissa não confirmada | spec 0007 | UI | Bruno Lucildo |
 | Caixa de títulos e botões em pt-BR | A DEFINIR | skill `web-design-guidelines` | textos da UI | Bruno Lucildo |

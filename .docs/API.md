@@ -2,7 +2,7 @@
 
 > **Público:** agentes de código e pessoas que vão atuar no projeto.
 > **Fonte de verdade:** este arquivo (alvo); depois, o OpenAPI gerado pela API.
-> **Status:** alvo; implementado até aqui: `GET /v1/saude`, `problem+json`, correlação, CORS e geração do OpenAPI (spec 0001), autenticação e sessões (specs 0003 e 0004), vínculos, acessos e auditoria de acesso (spec 0005), e categorias e serviços com a convenção de listagem (spec 0006)
+> **Status:** alvo; implementado até aqui: `GET /v1/saude`, `problem+json`, correlação, CORS e geração do OpenAPI (spec 0001), autenticação e sessões (specs 0003 e 0004), vínculos, acessos e auditoria de acesso (spec 0005), categorias e serviços com a convenção de listagem (spec 0006), e profissionais (spec 0007)
 > **Última revisão aprovada por:** Bruno Lucildo em 2026-12-22
 
 ## 1. Estilo e contrato
@@ -72,6 +72,34 @@ Todas exigem `Authorization: Bearer` e `X-Barbearia` (§2.1) e respondem `Cache-
 | `409` | desativar categoria com serviços ativos | `ativa` |
 | `409` | reativar serviço cuja categoria está inativa | `categoriaId` |
 
+### Rotas de profissionais (spec 0007, ADR 0029 `proposto`)
+
+Todas exigem `Authorization: Bearer` e `X-Barbearia` (§2.1) e respondem `Cache-Control: no-store` em caso de sucesso. **Leitura:** qualquer vínculo ativo; **escrita:** só administrador. Não há exclusão do profissional: desativa-se por `PATCH`.
+
+| Método e caminho | Acesso | Resposta | `operationId` |
+| --- | --- | --- | --- |
+| `GET /v1/profissionais` | leitura | `200` lista (§1.3, mais `servicoId`); `400`; `403` | `listarProfissionais` |
+| `GET /v1/profissionais/{id}` | leitura | `200`; `404` | `consultarProfissional` |
+| `POST /v1/profissionais` `{ nomeExibicao, ativo?, servicoIds? }` | escrita | `201`; `400`; `403` | `criarProfissional` |
+| `PATCH /v1/profissionais/{id}` `{ nomeExibicao?, ativo?, servicoIds? }` | escrita | `200`; `400`; `403`; `404` | `alterarProfissional` |
+| `POST /v1/profissionais/{id}/conta` `{ email }` | escrita | `200` profissional; `400`; `403`; `404`; `409`; `429` | `associarContaAoProfissional` |
+| `DELETE /v1/profissionais/{id}/conta` | escrita | `204` (idempotente); `403`; `404` | `removerContaDoProfissional` |
+
+- **Profissional:** `{ id, nomeExibicao, ativo, servicos: [{ id, nome, ativo }], contaAssociada?, criadoEm, atualizadoEm }`. `contaAssociada` só vai ao administrador; quem não é administrador não recebe serviços inativos. O e-mail nunca é devolvido.
+- **Entrada:** `nomeExibicao` de 1 a 120 (nomes repetidos são permitidos); nasce ativo; `servicoIds` até 200, sem repetição, só serviços ativos da barbearia, e **substitui** a lista. Um serviço inativo já marcado pode continuar.
+- **`PATCH`:** sem nenhum campo editável é `400` (campo `nomeExibicao`); sem mudança real é `200`, sem alterar `atualizadoEm` nem auditar; mudar só os serviços altera `atualizadoEm`, sem auditoria.
+- **Desativar o profissional não desativa o vínculo** da conta. **Remover a conta** desativa o vínculo de barbeiro: a pessoa perde o acesso à barbearia e o código de entrada não o devolve.
+
+| Status | Quando | `erros[].campo` |
+| --- | --- | --- |
+| `400` | campo inválido; e-mail inválido (`Informe um e-mail válido.`) ou sem conta (`Não há conta com este e-mail. Peça à pessoa para se cadastrar antes.`) | o do campo (`email` na conta) |
+| `403` | escrita sem ser administrador; `estado` diferente de `ativos` sem ser administrador | — |
+| `404` | id malformado, inexistente, de outra barbearia, ou inativo para quem não é administrador | — |
+| `409` | profissional já com outra conta; conta já em outro profissional; conta de cliente ou administrador; vínculo criado no mesmo instante | `email` |
+| `429` | mais de 10 buscas por e-mail em 15 min pela conta do ator (com `Retry-After`) | — |
+
+A busca por e-mail acontece antes de conferir o profissional: um id inexistente também consome uma tentativa.
+
 ### Erros das rotas de autenticação (spec 0003)
 
 | Status | Quando | Corpo e cabeçalhos |
@@ -108,8 +136,9 @@ O prefixo global `v1` é aplicado a todas as rotas; a rota sem prefixo (`/saude`
 | `estado` | `ativos` (padrão), `inativos`, `todos`; os dois últimos só para administrador |
 | `ordenar` | `campo` ou `-campo`; padrão `nome` (ordem pt-BR), desempate por id |
 | `categoriaId` | só em `/v1/servicos` |
+| `servicoId` | só em `/v1/profissionais`; serviço inativo filtrado por quem não é administrador devolve lista vazia |
 
-**Campos de `ordenar`:** serviços: `nome`, `precoCentavos`, `duracaoMinutos`, `atualizadoEm`; categorias: `nome`, `atualizadoEm`. Valor inválido ou parâmetro repetido é `400` com `erros` por campo; parâmetro desconhecido é ignorado. As listas de acessos e auditoria (spec 0005) só paginam.
+**Campos de `ordenar`:** serviços: `nome`, `precoCentavos`, `duracaoMinutos`, `atualizadoEm`; categorias: `nome`, `atualizadoEm`; profissionais: `nomeExibicao` (padrão, no lugar de `nome`), `atualizadoEm`. Valor inválido ou parâmetro repetido é `400` com `erros` por campo; parâmetro desconhecido é ignorado. As listas de acessos e auditoria (spec 0005) só paginam.
 
 ## 2. Autenticação
 
@@ -160,4 +189,5 @@ Autenticação própria: token de acesso curto (JWT, 15 min) e refresh com rota�
 | Schema `Problema` no OpenAPI para respostas de erro | A DEFINIR (dívida) | spec 0003 | cliente gerado | Bruno Lucildo |
 | Autenticidade do webhook e idempotência | A DEFINIR | contexto §5.4 | financeiro | Bruno Lucildo |
 | Rotas do catálogo, erros 400/404/409 e convenção de listagem | premissa não confirmada (ADRs 0027 e 0028) | spec 0006 | web, mobile e specs 0007 e 0009 | Bruno Lucildo |
+| Rotas de profissionais, conta por e-mail, erros 400/404/409/429 e filtro `servicoId` | premissa não confirmada (ADR 0029) | spec 0007 | web, mobile e specs 0008 e Fase 2 | Bruno Lucildo |
 | SSE no React Native e em várias instâncias | A DEFINIR | R5A | mobile e escala | Bruno Lucildo |

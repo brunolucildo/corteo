@@ -6,10 +6,9 @@ import { subirAmbienteBanco, type AmbienteBanco } from '../../../../test/ambient
 import { RelogioFixo } from '../../../../test/relogio-fixo.js';
 import { ExecutorTransacionalPostgres } from '../../../infrastructure/executor-transacional-postgres.js';
 import { vinculo } from '../../../infrastructure/esquema/vinculo.js';
-import { CriarVinculoBarbeiro } from '../application/criar-vinculo-barbeiro.js';
-import { VinculoJaExisteError } from '../application/erros.js';
+import { GarantirVinculoBarbeiro } from '../application/garantir-vinculo-barbeiro.js';
 import { ListarAuditoriaAcesso } from '../application/listar-auditoria-acesso.js';
-import { CadastroVinculoBarbeiroPostgres } from './repositorio-vinculo-postgres.js';
+import { VinculoDoBarbeiroPostgres } from './repositorio-vinculo-postgres.js';
 import { LeituraAuditoriaAcessoPostgres } from './leitura-auditoria-acesso-postgres.js';
 
 // Dados FICTÍCIOS. Barbearias X e Y (Y só para o isolamento); contas de nome e e-mail fictícios.
@@ -31,11 +30,11 @@ async function capturarErro(promessa: Promise<unknown>): Promise<unknown> {
   throw new Error('esperava falha, mas a operação foi concluída');
 }
 
-describe('CriarVinculoBarbeiro e auditoria de acesso (PostgreSQL real)', () => {
+describe('GarantirVinculoBarbeiro e auditoria de acesso (PostgreSQL real)', () => {
   let ambiente: AmbienteBanco;
   let pool: pg.Pool;
   let executor: ExecutorTransacionalPostgres;
-  let criarBarbeiro: CriarVinculoBarbeiro;
+  let garantirBarbeiro: GarantirVinculoBarbeiro;
   let listar: ListarAuditoriaAcesso;
   const relogio = new RelogioFixo();
 
@@ -84,7 +83,7 @@ describe('CriarVinculoBarbeiro e auditoria de acesso (PostgreSQL real)', () => {
     pool = new pg.Pool({ connectionString: ambiente.urlApp, max: 4 });
     pool.on('error', () => undefined);
     executor = new ExecutorTransacionalPostgres(pool);
-    criarBarbeiro = new CriarVinculoBarbeiro(new CadastroVinculoBarbeiroPostgres(), relogio);
+    garantirBarbeiro = new GarantirVinculoBarbeiro(new VinculoDoBarbeiroPostgres(), relogio);
     listar = new ListarAuditoriaAcesso(new LeituraAuditoriaAcessoPostgres(executor));
   }, 180_000);
 
@@ -93,35 +92,47 @@ describe('CriarVinculoBarbeiro e auditoria de acesso (PostgreSQL real)', () => {
     await ambiente?.parar();
   });
 
-  describe('CriarVinculoBarbeiro dentro da transação de quem chama', () => {
+  describe('GarantirVinculoBarbeiro dentro da transação de quem chama', () => {
+    /** Ator administrador ativo na barbearia (o caso de uso reconfirma isso sob trava). */
+    async function novoAdministrador(barbearia: string): Promise<string> {
+      const ator = await novaConta();
+      await vincular(barbearia, ator, 'administrador');
+      return ator;
+    }
+
     it('confirma vínculo e auditoria juntos quando a transação de quem chama termina bem', async () => {
       const barbearia = await novaBarbearia();
-      const ator = await novaConta();
+      const ator = await novoAdministrador(barbearia);
       const conta = await novaConta();
 
-      const r = await executor.comBarbearia(barbearia, (tx) =>
-        criarBarbeiro.executar(tx, pedido(barbearia, conta, ator)),
+      const resultado = await executor.comBarbearia(barbearia, (tx) =>
+        garantirBarbeiro.executar(tx, pedido(barbearia, conta, ator)),
       );
 
-      expect(r.vinculoId).toEqual(expect.any(String));
-      const linhas = await ambiente.poolAdmin.query<{ papel: string; ativo: boolean }>(
-        'select papel, ativo from vinculo where id = $1',
-        [r.vinculoId],
+      expect(resultado).toBe('garantido');
+      const linhas = await ambiente.poolAdmin.query<{ id: string; papel: string; ativo: boolean }>(
+        'select id, papel, ativo from vinculo where conta_id = $1 and tenant_id = $2',
+        [conta, barbearia],
       );
-      expect(linhas.rows).toEqual([{ papel: 'barbeiro', ativo: true }]);
-      expect(await auditoriaDoVinculo(r.vinculoId)).toBe(1);
+      expect(linhas.rows).toEqual([expect.objectContaining({ papel: 'barbeiro', ativo: true })]);
+      expect(await auditoriaDoVinculo(linhas.rows[0]!.id)).toBe(1);
     });
 
     it('rollback da transação de quem chama desfaz o vínculo e a auditoria juntos', async () => {
       const barbearia = await novaBarbearia();
-      const ator = await novaConta();
+      const ator = await novoAdministrador(barbearia);
       const conta = await novaConta();
       let vinculoCriado: string | undefined;
 
       const erro = await capturarErro(
         executor.comBarbearia(barbearia, async (tx) => {
-          const r = await criarBarbeiro.executar(tx, pedido(barbearia, conta, ator));
-          vinculoCriado = r.vinculoId;
+          const resultado = await garantirBarbeiro.executar(tx, pedido(barbearia, conta, ator));
+          expect(resultado).toBe('garantido');
+          const linha = await tx
+            .select({ id: vinculo.id })
+            .from(vinculo)
+            .where(eq(vinculo.contaId, conta));
+          vinculoCriado = linha[0]?.id;
           // Quem chama falha depois de criar: tudo tem que sumir.
           throw new Error('falha depois da criação do vínculo');
         }),
@@ -133,15 +144,49 @@ describe('CriarVinculoBarbeiro e auditoria de acesso (PostgreSQL real)', () => {
       expect(await auditoriaDoVinculo(vinculoCriado!)).toBe(0);
     });
 
+    it('barbeiro inativo é reativado e a reativação é auditada (vinculo.ativado)', async () => {
+      const barbearia = await novaBarbearia();
+      const ator = await novoAdministrador(barbearia);
+      const conta = await novaConta();
+      const existente = await vincular(barbearia, conta, 'barbeiro', false);
+
+      const resultado = await executor.comBarbearia(barbearia, (tx) =>
+        garantirBarbeiro.executar(tx, pedido(barbearia, conta, ator)),
+      );
+
+      expect(resultado).toBe('garantido');
+      const linhas = await ambiente.poolAdmin.query<{ papel: string; ativo: boolean }>(
+        'select papel, ativo from vinculo where id = $1',
+        [existente],
+      );
+      expect(linhas.rows).toEqual([{ papel: 'barbeiro', ativo: true }]);
+      expect(await contarVinculos(conta)).toBe(1);
+      expect(await acoesDoVinculo(existente)).toEqual(['vinculo.ativado']);
+    });
+
+    it('barbeiro ativo fica como está: garantido, sem auditoria', async () => {
+      const barbearia = await novaBarbearia();
+      const ator = await novoAdministrador(barbearia);
+      const conta = await novaConta();
+      const existente = await vincular(barbearia, conta, 'barbeiro', true);
+
+      const resultado = await executor.comBarbearia(barbearia, (tx) =>
+        garantirBarbeiro.executar(tx, pedido(barbearia, conta, ator)),
+      );
+
+      expect(resultado).toBe('garantido');
+      expect(await acoesDoVinculo(existente)).toEqual([]);
+    });
+
     it.each([
       ['cliente', 'cliente', true],
       ['administrador', 'administrador', true],
-      ['barbeiro inativo', 'barbeiro', false],
+      ['cliente inativo', 'cliente', false],
     ] as const)(
-      'recusa quando a conta já tem vínculo (%s): VinculoJaExisteError, nada muda e a transação segue usável',
+      'recusa quando a conta é de outro papel (%s): papel_incompativel, nada muda e a transação segue usável',
       async (_nome, papel, ativo) => {
         const barbearia = await novaBarbearia();
-        const ator = await novaConta();
+        const ator = await novoAdministrador(barbearia);
         const conta = await novaConta();
         const existente = await vincular(barbearia, conta, papel, ativo);
         const antes = await ambiente.poolAdmin.query<{ papel: string; ativo: boolean }>(
@@ -149,17 +194,17 @@ describe('CriarVinculoBarbeiro e auditoria de acesso (PostgreSQL real)', () => {
           [existente],
         );
 
-        const { erro, depois } = await executor.comBarbearia(barbearia, async (tx) => {
-          const e = await capturarErro(criarBarbeiro.executar(tx, pedido(barbearia, conta, ator)));
+        const { resultado, depois } = await executor.comBarbearia(barbearia, async (tx) => {
+          const r = await garantirBarbeiro.executar(tx, pedido(barbearia, conta, ator));
           // A transação continua utilizável depois da recusa: uma consulta comum funciona.
           const linhas = await tx
             .select({ id: vinculo.id })
             .from(vinculo)
             .where(eq(vinculo.contaId, conta));
-          return { erro: e, depois: linhas.length };
+          return { resultado: r, depois: linhas.length };
         });
 
-        expect(erro).toBeInstanceOf(VinculoJaExisteError);
+        expect(resultado).toBe('papel_incompativel');
         expect(depois).toBe(1);
         const linhas = await ambiente.poolAdmin.query<{ papel: string; ativo: boolean }>(
           'select papel, ativo from vinculo where id = $1',
@@ -170,6 +215,21 @@ describe('CriarVinculoBarbeiro e auditoria de acesso (PostgreSQL real)', () => {
         expect(await auditoriaDoVinculo(existente)).toBe(0);
       },
     );
+
+    it('ator que não é administrador ativo: ator_sem_permissao, nada é criado nem auditado', async () => {
+      const barbearia = await novaBarbearia();
+      const atorCliente = await novaConta();
+      await vincular(barbearia, atorCliente, 'cliente');
+      const conta = await novaConta();
+
+      const resultado = await executor.comBarbearia(barbearia, (tx) =>
+        garantirBarbeiro.executar(tx, pedido(barbearia, conta, atorCliente)),
+      );
+
+      expect(resultado).toBe('ator_sem_permissao');
+      expect(await contarVinculos(conta)).toBe(0);
+      expect(await auditoriaDaBarbearia(barbearia)).toBe(0);
+    });
   });
 
   describe('auditoria de acesso (GET /v1/acessos/auditoria)', () => {
@@ -224,13 +284,18 @@ describe('CriarVinculoBarbeiro e auditoria de acesso (PostgreSQL real)', () => {
     it('registro de criação de barbeiro não traz dado pessoal (só ids, ação e papéis)', async () => {
       const barbearia = await novaBarbearia();
       const ator = await novaConta(`Ator ${NOME_PESSOA}`);
+      await vincular(barbearia, ator, 'administrador');
       const conta = await novaConta(`Alvo ${NOME_PESSOA}`);
-      const r = await executor.comBarbearia(barbearia, (tx) =>
-        criarBarbeiro.executar(tx, pedido(barbearia, conta, ator)),
+      await executor.comBarbearia(barbearia, (tx) =>
+        garantirBarbeiro.executar(tx, pedido(barbearia, conta, ator)),
+      );
+      const vinculoDaConta = await ambiente.poolAdmin.query<{ id: string }>(
+        'select id from vinculo where conta_id = $1 and tenant_id = $2',
+        [conta, barbearia],
       );
 
       const { itens } = await listar.executar(barbearia, { pagina: 1, tamanho: 10 });
-      const registro = itens.find((i) => i.alvoId === r.vinculoId);
+      const registro = itens.find((i) => i.alvoId === vinculoDaConta.rows[0]!.id);
 
       expect(registro).toMatchObject({
         acao: 'vinculo.criado',
@@ -268,6 +333,23 @@ describe('CriarVinculoBarbeiro e auditoria de acesso (PostgreSQL real)', () => {
     const r = await ambiente.poolAdmin.query<{ n: number }>(
       'select count(*)::int as n from auditoria where alvo_id = $1',
       [vinculoId],
+    );
+    return r.rows[0]!.n;
+  }
+
+  async function acoesDoVinculo(vinculoId: string): Promise<string[]> {
+    const r = await ambiente.poolAdmin.query<{ acao: string }>(
+      'select acao from auditoria where alvo_id = $1 order by ocorrida_em',
+      [vinculoId],
+    );
+    return r.rows.map((linha) => linha.acao);
+  }
+
+  /** Quantos registros de auditoria a barbearia tem (todos os grupos). */
+  async function auditoriaDaBarbearia(barbearia: string): Promise<number> {
+    const r = await ambiente.poolAdmin.query<{ n: number }>(
+      'select count(*)::int as n from auditoria where tenant_id = $1',
+      [barbearia],
     );
     return r.rows[0]!.n;
   }

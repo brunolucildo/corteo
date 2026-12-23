@@ -92,6 +92,13 @@ As regras de agenda dependem de data e hora; nenhum código de negócio deve cha
 - **Integração:** `modules/servicos/infrastructure/servicos{,-alteracao,-ativacao,-listagem}.integration.spec.ts`: catálogo e vazamento entre barbearias, FK composta, privilégios, unicidade, travas entre categoria e serviço, busca e ordenação.
 - **E2E:** `e2e/api/servicos.spec.ts` e `e2e/web/servicos.spec.ts`.
 
+### 4.6 Profissionais (spec 0007, implementado)
+
+- **Unitário:** `modules/profissionais/domain/profissional.spec.ts`, `modules/identidade-acesso/application/{garantir,desativar}-vinculo-barbeiro.spec.ts` e, na web, `componentes/dados-profissional.spec.ts`.
+- **App (sem Docker):** `modules/profissionais/profissionais.app.spec.ts`.
+- **Integração:** `modules/profissionais/infrastructure/profissionais{,-alteracao,-conta,-listagem,-servicos}.integration.spec.ts`; `vinculo-barbeiro-auditoria` (§4.4) passou a exercitar os contratos novos. As implementações reais dos contratos entre módulos são montadas por `apps/api/test/contrato-identidade.ts` e `contrato-servicos.ts`.
+- **E2E:** `e2e/api/profissionais.spec.ts`, `e2e/api/profissionais-vinculo.spec.ts` e `e2e/web/profissionais.spec.ts`.
+
 > ⚠ A DEFINIR: dublês de Mercado Pago, Supabase Storage e Expo Push (fake, sandbox ou dublê) — impacto: specs de integração — dono: Bruno Lucildo
 
 ## 5. Testes que o projeto exige por decisão
@@ -134,4 +141,5 @@ O OpenAPI é gerado do código (`@nestjs/swagger`) e o cliente tipado é gerado 
 | Dublê de e-mail: captura em arquivo e `fetch` simulado para o Resend | premissa não confirmada (ADR 0024) | spec 0004 | testes de recuperação | Bruno Lucildo |
 | Verificação de marcação de rotas, exceção de catálogo e E2E preparado pelas CLIs | premissa não confirmada (ADR 0025) | spec 0005 | testes de autorização | Bruno Lucildo |
 | Vitest na web para lógica pura | premissa não confirmada | spec 0006 | web | Bruno Lucildo |
+| Auxiliares de `apps/api/test/` com as implementações reais dos contratos entre módulos | premissa não confirmada (ADR 0029) | spec 0007 | testes de integração | Bruno Lucildo |
 | Dublês de integrações (gateway, arquivos, push) | A DEFINIR | R5A | specs de integração | Bruno Lucildo |

@@ -1,0 +1,142 @@
+import { Module } from '@nestjs/common';
+import { ExecutorTransacional } from '../../shared/executor-transacional.js';
+import { Relogio } from '../../shared/relogio.js';
+import {
+  DesativarVinculoBarbeiro,
+  GarantirVinculoBarbeiro,
+  IdentidadeAcessoModule,
+  LocalizarContaPorEmail,
+} from '../identidade-acesso/index.js';
+import { ServicosDaBarbearia, ServicosModule } from '../servicos/index.js';
+import { AssociarConta } from './application/associar-conta.js';
+import { AlterarProfissional } from './application/alterar-profissional.js';
+import { ConsultarProfissional } from './application/consultar-profissional.js';
+import { CriarProfissional } from './application/criar-profissional.js';
+import { ListarProfissionais } from './application/listar-profissionais.js';
+import { ContaDoProfissional, RepositorioProfissional } from './application/portas.js';
+import { RemoverConta } from './application/remover-conta.js';
+import { VisaoDeProfissionais } from './application/visao.js';
+import { ContaDoProfissionalPostgres } from './infrastructure/conta-do-profissional-postgres.js';
+import { RepositorioProfissionalPostgres } from './infrastructure/repositorio-profissional-postgres.js';
+import { ProfissionaisController } from './presentation/profissionais.controller.js';
+
+/** Raiz de composição do módulo `profissionais` (spec 0007). */
+@Module({
+  imports: [IdentidadeAcessoModule, ServicosModule],
+  controllers: [ProfissionaisController],
+  providers: [
+    { provide: RepositorioProfissional, useFactory: () => new RepositorioProfissionalPostgres() },
+    {
+      provide: VisaoDeProfissionais,
+      useFactory: (
+        profissionais: RepositorioProfissional,
+        servicos: ServicosDaBarbearia,
+      ): VisaoDeProfissionais => new VisaoDeProfissionais(profissionais, servicos),
+      inject: [RepositorioProfissional, ServicosDaBarbearia],
+    },
+    {
+      provide: CriarProfissional,
+      useFactory: (
+        executor: ExecutorTransacional,
+        profissionais: RepositorioProfissional,
+        servicos: ServicosDaBarbearia,
+        visao: VisaoDeProfissionais,
+        relogio: Relogio,
+      ): CriarProfissional =>
+        new CriarProfissional(executor, profissionais, servicos, visao, relogio),
+      inject: [
+        ExecutorTransacional,
+        RepositorioProfissional,
+        ServicosDaBarbearia,
+        VisaoDeProfissionais,
+        Relogio,
+      ],
+    },
+    {
+      provide: AlterarProfissional,
+      useFactory: (
+        executor: ExecutorTransacional,
+        profissionais: RepositorioProfissional,
+        servicos: ServicosDaBarbearia,
+        visao: VisaoDeProfissionais,
+        relogio: Relogio,
+      ): AlterarProfissional =>
+        new AlterarProfissional(executor, profissionais, servicos, visao, relogio),
+      inject: [
+        ExecutorTransacional,
+        RepositorioProfissional,
+        ServicosDaBarbearia,
+        VisaoDeProfissionais,
+        Relogio,
+      ],
+    },
+    {
+      provide: ListarProfissionais,
+      useFactory: (
+        executor: ExecutorTransacional,
+        profissionais: RepositorioProfissional,
+        visao: VisaoDeProfissionais,
+      ): ListarProfissionais => new ListarProfissionais(executor, profissionais, visao),
+      inject: [ExecutorTransacional, RepositorioProfissional, VisaoDeProfissionais],
+    },
+    {
+      provide: ConsultarProfissional,
+      useFactory: (
+        executor: ExecutorTransacional,
+        profissionais: RepositorioProfissional,
+        visao: VisaoDeProfissionais,
+      ): ConsultarProfissional => new ConsultarProfissional(executor, profissionais, visao),
+      inject: [ExecutorTransacional, RepositorioProfissional, VisaoDeProfissionais],
+    },
+    { provide: ContaDoProfissional, useFactory: () => new ContaDoProfissionalPostgres() },
+    {
+      provide: AssociarConta,
+      useFactory: (
+        executor: ExecutorTransacional,
+        profissionais: RepositorioProfissional,
+        contas: ContaDoProfissional,
+        localizarConta: LocalizarContaPorEmail,
+        garantirVinculo: GarantirVinculoBarbeiro,
+        visao: VisaoDeProfissionais,
+        relogio: Relogio,
+      ): AssociarConta =>
+        new AssociarConta(
+          executor,
+          profissionais,
+          contas,
+          localizarConta,
+          garantirVinculo,
+          visao,
+          relogio,
+        ),
+      inject: [
+        ExecutorTransacional,
+        RepositorioProfissional,
+        ContaDoProfissional,
+        LocalizarContaPorEmail,
+        GarantirVinculoBarbeiro,
+        VisaoDeProfissionais,
+        Relogio,
+      ],
+    },
+    {
+      provide: RemoverConta,
+      useFactory: (
+        executor: ExecutorTransacional,
+        profissionais: RepositorioProfissional,
+        contas: ContaDoProfissional,
+        desativarVinculo: DesativarVinculoBarbeiro,
+        relogio: Relogio,
+      ): RemoverConta =>
+        new RemoverConta(executor, profissionais, contas, desativarVinculo, relogio),
+      inject: [
+        ExecutorTransacional,
+        RepositorioProfissional,
+        ContaDoProfissional,
+        DesativarVinculoBarbeiro,
+        Relogio,
+      ],
+    },
+  ],
+})
+export class ProfissionaisModule {}

@@ -14,7 +14,12 @@ import {
   type ResultadoAlteracaoServico,
   type ResultadoCriacaoServico,
 } from '../domain/repositorios.js';
-import { emDirecao, filtroDeBusca, filtroDeEstado, porNome } from './listagem-sql.js';
+import {
+  emDirecao,
+  filtroDeBusca,
+  filtroDeEstado,
+  porNome,
+} from '../../../infrastructure/listagem-sql.js';
 import {
   categoriaAExigir,
   diferencasServico,

@@ -3,15 +3,29 @@ import { auditoria, type DetalhesAuditoria } from './esquema/auditoria.js';
 
 export type AtorAuditoria = { tipo: 'conta'; contaId: string } | { tipo: 'cli' };
 
-export interface RegistroAuditoria {
+/** Cada grupo tem as suas ações e o seu tipo de alvo. */
+type AssuntoAuditoria =
+  | {
+      grupo: 'acesso';
+      acao: 'vinculo.criado' | 'vinculo.ativado' | 'vinculo.desativado' | 'vinculo.papel_alterado';
+      alvo: { tipo: 'vinculo'; id: string };
+    }
+  | {
+      grupo: 'profissionais';
+      acao:
+        | 'profissional.ativado'
+        | 'profissional.desativado'
+        | 'profissional.conta_associada'
+        | 'profissional.conta_removida';
+      alvo: { tipo: 'profissional'; id: string };
+    };
+
+export type RegistroAuditoria = AssuntoAuditoria & {
   barbeariaId: string;
-  grupo: 'acesso';
-  acao: 'vinculo.criado' | 'vinculo.ativado' | 'vinculo.desativado' | 'vinculo.papel_alterado';
   ator: AtorAuditoria;
-  alvo: { tipo: 'vinculo'; id: string };
   detalhes?: DetalhesAuditoria;
   ocorridaEm: Date;
-}
+};
 
 /**
  * Grava a auditoria na MESMA transação da mudança (`tx`): se uma falhar, as duas são desfeitas. Novos

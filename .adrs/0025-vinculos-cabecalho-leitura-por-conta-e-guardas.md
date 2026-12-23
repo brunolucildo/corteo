@@ -18,6 +18,8 @@ A spec 0005 implementa o vínculo conta–barbearia (ADR 0005). O token identifi
 
 **Premissas não confirmadas:** cliente desativado não se reativa pelo código (`409`, mesmo texto para vínculo ativo ou inativo); barbearia inativa responde como "sem vínculo" (`403`), é recusada pela CLI e omitida em "meus vínculos"; CLI e `CriarVinculoBarbeiro` recusam conta que já tem vínculo (a troca de papel é só em "Acessos"); o administrador pode alterar a si mesmo, sujeito ao último administrador; o limite da entrada por código é por conta (5 tentativas sem vínculo criado em 15 min); o evento não tem garantia de entrega nesta fase.
 
+> **Nota (spec 0007, ADR 0029 `proposto`):** `CriarVinculoBarbeiro` deixou de existir. No lugar dele há `LocalizarContaPorEmail`, `GarantirVinculoBarbeiro` e `DesativarVinculoBarbeiro`; a premissa de recusar conta já vinculada continua só para a CLI. O contrato novo recusa cliente e administrador, mantém o barbeiro ativo e reativa o barbeiro inativo.
+
 ## Alternativas consideradas
 | Alternativa | Prós | Contras | Por que não |
 | --- | --- | --- | --- |

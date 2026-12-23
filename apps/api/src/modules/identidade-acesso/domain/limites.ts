@@ -26,6 +26,17 @@ export const REGRA_LIMITE_ENTRADA_CODIGO: RegraLimite = {
   bloqueioMs: QUINZE_MINUTOS_MS,
 };
 
+/**
+ * Busca de conta por e-mail pelo administrador (spec 0007): 10 tentativas em 15 min por conta do ator;
+ * bloqueio de 15 min. Sucesso também conta e o contador nunca é zerado.
+ */
+export const REGRA_LIMITE_BUSCA_CONTA: RegraLimite = {
+  escopo: 'busca_conta_email',
+  maximo: 10,
+  janelaMs: QUINZE_MINUTOS_MS,
+  bloqueioMs: QUINZE_MINUTOS_MS,
+};
+
 /** Origem não identificada compartilha um único balde (fecha para o lado seguro). */
 export const ORIGEM_DESCONHECIDA = 'desconhecida';
 

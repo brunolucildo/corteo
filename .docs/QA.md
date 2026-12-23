@@ -9,13 +9,13 @@
 
 ## 1. Baseline
 
-Medido em 2026-12-22 (Windows 11, Node 24.20.0): esqueleto da spec 0001, atualizado em 2026-12-23, ao fim da spec 0006:
+Medido em 2026-12-22 (Windows 11, Node 24.20.0): esqueleto da spec 0001, atualizado em 2026-12-23, ao fim da spec 0007:
 
 | Suíte | Comando | Resultado |
 | --- | --- | --- |
-| Unitário e de app (sem Docker) | `pnpm test` | 409 testes (385 em `apps/api` e 24 em `apps/web`, lógica pura; sem testes de componente), todos passando (spec 0006) |
-| Integração (exige Docker) | `pnpm test:integration` | 238 testes, todos passando (spec 0006) |
-| E2E Playwright (chromium) | `pnpm test:e2e` | 116 testes (API e web), todos passando (spec 0006) |
+| Unitário e de app (sem Docker) | `pnpm test` | 454 testes (424 em `apps/api` e 30 em `apps/web`, lógica pura; sem testes de componente), todos passando (spec 0007) |
+| Integração (exige Docker) | `pnpm test:integration` | 301 testes, todos passando (spec 0007) |
+| E2E Playwright (chromium) | `pnpm test:e2e` | 136 testes (API e web), todos passando (spec 0007) |
 
 Cobertura e tempo de CI não foram medidos. `QUALITY.md` não existe e deve nascer quando houver a primeira medição de cobertura.
 

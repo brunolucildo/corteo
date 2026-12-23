@@ -2,7 +2,7 @@
 
 > **Público:** agentes de código e pessoas que vão atuar no projeto.
 > **Fonte de verdade:** este arquivo.
-> **Status:** alvo; autenticação implementada na spec 0003 (login, sessões, limite de tentativas), recuperação de senha na spec 0004 (ADR 0024) e vínculos, permissões por papel e auditoria de acesso na spec 0005 (ADRs 0025 e 0026)
+> **Status:** alvo; autenticação implementada na spec 0003 (login, sessões, limite de tentativas), recuperação de senha na spec 0004 (ADR 0024), vínculos, permissões por papel e auditoria de acesso na spec 0005 (ADRs 0025 e 0026) e profissionais com conta associada na spec 0007 (ADR 0029)
 > **Última revisão aprovada por:** Bruno Lucildo em 2026-12-22
 
 ## 1. Ameaças identificadas a partir dos requisitos
@@ -42,6 +42,8 @@ Pedido responde `202` fixo (neutro por construção; busca, token e envio rodam 
 
 Login: 5 falhas em 15 min por **e-mail + IP**, bloqueio de 15 min; cadastro: 5 respostas `409` em 15 min **por IP** (reserva atômica depois do conflito; o excedente concorrente vira `429`). Chave HMAC (`LIMITE_SEGREDO`), reserva atômica antes do Argon2, `429` idêntico para conta existente ou não. `TRUST_PROXY` desligado por padrão (o `X-Forwarded-For` é forjável). Falha fechada se o segredo faltar.
 
+**Busca de conta por e-mail (spec 0007, ADR 0029 `proposto`):** 10 buscas em 15 min por **conta do ator**, bloqueio de 15 min, `429` com `Retry-After`. Sucesso também conta e o contador nunca é zerado; e-mail malformado não consome.
+
 > **Premissas não confirmadas (spec 0003):** (1) o refresh de 30 dias é prazo absoluto desde o login; (2) "por conta e origem" significa o par e-mail + IP; (3) o limite do cadastro é 5 em 15 min por origem; (4) renovação simultânea com o mesmo refresh é tratada como reuso e encerra a sessão, e uma resposta de renovação perdida obriga a novo login (sem janela de tolerância). Valem até o responsável aceitar os ADRs 0021 a 0023.
 
 > **Decidido (2026-12-22, spec 0005):** três papéis fixos (cliente, barbeiro, administrador), um por vínculo; permissões granulares configuráveis ficam fora.
@@ -50,7 +52,7 @@ Login: 5 falhas em 15 min por **e-mail + IP**, bloqueio de 15 min; cadastro: 5 r
 
 Guardas globais que negam por padrão (`GuardaAutenticacao` e depois `GuardaBarbearia`); contrato de marcações e respostas em `API.md` §2.1. O vínculo é conferido a cada requisição: desativar ou rebaixar vale na hora, sem encerrar sessões. O último administrador ativo não pode ser desativado nem rebaixado. A entrada por código tem resposta única para código inválido e limite por conta (5 tentativas sem vínculo criado em 15 min). Antes de haver barbearia, a leitura de vínculos usa uma política RLS só de `SELECT` por `conta_id` do token (`DATA.md` §8).
 
-**Matriz de permissões da Fase 1** (serviços e categorias aplicados na spec 0006; as linhas seguintes virão nas specs 0007 a 0009; alterá-la exige confirmação):
+**Matriz de permissões da Fase 1** (serviços e categorias aplicados na spec 0006 e profissionais na 0007; as linhas seguintes virão nas specs 0008 e 0009; alterá-la exige confirmação):
 
 | Capacidade | Cliente | Barbeiro | Administrador |
 | --- | --- | --- | --- |
@@ -64,6 +66,8 @@ Guardas globais que negam por padrão (`GuardaAutenticacao` e depois `GuardaBarb
 A web esconde o que o papel não permite, mas quem decide é a API.
 
 **Catálogo (spec 0006):** escrita só com `@Papeis('administrador')`; cliente e barbeiro veem apenas ativos (id inativo responde `404`, filtro `estado` responde `403`). Toda consulta filtra por `tenant_id` além da RLS; categoria de outra barbearia recebe a mesma resposta de inexistente, e a FK composta a barra no banco. Busca e ordenação são parametrizadas, com lista permitida de campos. Sem dado pessoal; alterações do catálogo não são auditadas.
+
+**Profissionais (spec 0007, ADR 0029 `proposto`):** escrita, inclusive associar e remover conta, só com `@Papeis('administrador')`, e o ator é reconfirmado sob trava na mesma transação da mudança de vínculo. Cliente e barbeiro veem só ativos, sem `contaAssociada` e sem serviços inativos. O e-mail serve só para localizar a conta: não é devolvido, gravado nem logado. A resposta de "sem conta" revela ao administrador se um e-mail tem cadastro (risco aceito como premissa, limitado em §2.2). Remover a conta encerra o acesso de barbeiro na hora; desativar o profissional não.
 
 ## 3. Segredos
 
@@ -98,6 +102,8 @@ Registro de operações administrativas relevantes (contexto §7), nos grupos ap
 
 **Implementado (spec 0005, ADR 0026 `proposto`):** grupo `acesso` (vínculo criado, papel alterado, ativado, desativado). Registro por barbearia com ator (`conta` ou `cli`), ação, alvo, data e, quando cabe, papel anterior e novo; **sem dado pessoal**. Gravado na mesma transação da mudança; a aplicação só insere e lê. Consulta só pelo administrador da barbearia (`GET /v1/acessos/auditoria`). Os outros três grupos chegam nas Fases 2 e 3.
 
+**Implementado (spec 0007):** grupo `profissionais` (ativado, desativado, conta associada, conta removida), com `contaId` em `detalhes` nas duas últimas; associar e remover também geram os registros de vínculo do grupo `acesso`. Criar, renomear e trocar serviços não são auditados. Não há rota de consulta do grupo `profissionais`. Esse grupo não está entre os quatro aprovados acima (premissa não confirmada).
+
 > ⚠ A DEFINIR: retenção da auditoria e campos adicionais (os atuais são premissa) — impacto: LGPD — dono: Bruno Lucildo
 
 ## 7. Dependências e resposta a incidentes
@@ -125,6 +131,7 @@ Registro de operações administrativas relevantes (contexto §7), nos grupos ap
 | Segredos por ambiente | A DEFINIR | R5B | infraestrutura | Bruno Lucildo |
 | Retenção da auditoria e campos adicionais | A DEFINIR | R5C | LGPD | Bruno Lucildo |
 | Guardas por padrão, leitura por conta, matriz da Fase 1, limite da entrada por código por conta e campos da auditoria | premissa não confirmada (ADRs 0025 e 0026) | spec 0005 | autorização | Bruno Lucildo |
+| Conta por e-mail (limite por conta do ator), acesso encerrado ao remover a conta e auditoria do grupo `profissionais` | premissa não confirmada (ADR 0029) | spec 0007 | autorização e LGPD | Bruno Lucildo |
 | Atualização de dependências e incidentes | A DEFINIR | — | CI e LGPD | Bruno Lucildo |
 | Argon2id m=19456 KiB, t=2, p=1 | decidido (confirmado pelo responsável) | spec 0003, 2026-12-22 | senhas | — |
 | Argon2id por `node:crypto` (maturidade da API no Node 24; `@node-rs/argon2` como alternativa), JWT HS256 com `jose`, `sessao` e `sessao_refresh`, tabelas globais com grants por coluna | premissa não confirmada (ADR 0021) | spec 0003 | autenticação | Bruno Lucildo |

@@ -32,3 +32,4 @@ O modelo está em `.docs/RULES.md`, seção 5. Crie ADR quando a decisão mudar 
 | 0026 | Auditoria das operações administrativas | proposto |
 | 0027 | Dinheiro em inteiro de centavos | proposto |
 | 0028 | Convenção de listagem: paginação, busca, filtros e ordenação | proposto |
+| 0029 | Associação conta–profissional e contratos entre módulos na mesma transação | proposto |

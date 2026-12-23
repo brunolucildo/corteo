@@ -2,7 +2,7 @@
 
 > **Público:** agentes de código e pessoas que vão atuar no projeto.
 > **Fonte de verdade:** este arquivo.
-> **Status:** alvo; cadastro com consentimento versionado (spec 0003, texto provisório) e auditoria de acesso (spec 0005) implementados
+> **Status:** alvo; cadastro com consentimento versionado (spec 0003, texto provisório), auditoria de acesso (spec 0005) e profissionais (spec 0007) implementados
 > **Última revisão aprovada por:** Bruno Lucildo em 2026-12-22
 
 > Este documento **não é parecer jurídico**. Onde o responsável não sabe a resposta, o item fica **A DEFINIR**, com quem deve responder.
@@ -44,17 +44,23 @@ Logs de requisição e de erro não têm e-mail, senha, token, cookie, IP, chave
 > ⚠ A DEFINIR: retenção de `sessao`, `sessao_refresh`, `limite_tentativa` e `consentimento` (hoje nada é apagado) — impacto: jobs de limpeza — dono: Bruno Lucildo (validar com profissional jurídico)
 > ⚠ A DEFINIR: texto e versão definitivos dos termos e da privacidade; base legal do tratamento da conta e dos registros de segurança — impacto: cadastro — dono: Bruno Lucildo
 
-### 3.2 Vínculos e auditoria (spec 0005, implementado)
+### 3.2 Vínculos, auditoria e profissionais (specs 0005 e 0007, implementado)
 
 | Dado | Onde | Observação |
 | --- | --- | --- |
 | Conta, barbearia, papel, estado e datas | `vinculo` | liga uma pessoa a uma barbearia; o administrador vê **nome**, papel, estado e data, sem e-mail; resposta sem cache |
 | Identificadores de ator e alvo, ação, data e papel anterior e novo | `auditoria` | sem nome, e-mail ou outro dado pessoal além de identificadores; consulta só pelo administrador |
+| Nome de exibição do profissional | `profissional` | visível a qualquer vínculo ativo da barbearia enquanto ativo |
+| Ligação do profissional à conta | `profissional.conta_id` | só o identificador; o administrador vê apenas se há conta |
+| E-mail informado para associar | não é gravado | usado só para localizar a conta; não é devolvido nem logado |
+| Conta associada ou removida | `auditoria` (`detalhes.contaId`) | só identificadores; sem consulta pela API |
+| HMAC da conta do ator e contador de buscas | `limite_tentativa` | segurança (enumeração de e-mails) |
 | Id da barbearia escolhida | `localStorage` do navegador (`corteo.barbearia`) | só o id; apagado ao sair pela interface |
 
 A CLI `vinculo:criar-administrador` recebe o e-mail como argumento e nunca o imprime; o argumento pode ficar no histórico do terminal de quem a executa.
 
 > ⚠ A DEFINIR: retenção de `vinculo` e `auditoria` e efeito da anonimização (ADR 0014) sobre eles — impacto: LGPD — dono: Bruno Lucildo (validar com profissional jurídico)
+> ⚠ A DEFINIR: retenção de `profissional` e efeito da anonimização (ADR 0014) sobre nome de exibição e ligação à conta — impacto: LGPD — dono: Bruno Lucildo (validar com profissional jurídico)
 
 ## 4. Pontos que precisam de parecer ou de decisão do responsável
 
@@ -73,6 +79,7 @@ A CLI `vinculo:criar-administrador` recebe o e-mail como argumento e nunca o imp
 | LGPD obrigatória desde o início | decidido | confirmação 2026-12-22 | todo o projeto | — |
 | Anonimização na exclusão | sugestão aprovada | R5C, 2026-12-22 | modelo de dados | — |
 | Lista de acessos sem e-mail e auditoria só com identificadores | premissa não confirmada (ADRs 0025 e 0026) | spec 0005 | LGPD | Bruno Lucildo |
+| Nome de exibição e ligação à conta; e-mail usado só para localizar | premissa não confirmada (ADR 0029) | spec 0007 | LGPD | Bruno Lucildo |
 | Consentimento com data e versão | sugestão aprovada | R5C, 2026-12-22 | cadastro | — |
 | Recuperação de senha: e-mail só com o link, token só como hash, sem e-mail/token/corpo em log, limite por origem 10/h e texto do e-mail provisórios | premissa não confirmada (ADR 0024) | spec 0004 | recuperação | Bruno Lucildo |
 | Dados da conta, aceite versionado provisório e minimização da sessão (sem IP nem origem) | premissa não confirmada (ADRs 0021 e 0022) | spec 0003 | cadastro | Bruno Lucildo |
