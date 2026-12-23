@@ -70,7 +70,9 @@ test.describe('web: barbearias e acessos (R11)', () => {
 
     await campo.fill(codigo.toLowerCase());
     await page.getByRole('button', { name: 'Entrar na barbearia' }).click();
-    await expect(page.getByRole('status')).toContainText(`Você entrou na barbearia ${nome}.`);
+    await expect(page.getByRole('status').filter({ hasText: 'Você entrou' })).toContainText(
+      `Você entrou na barbearia ${nome}.`,
+    );
     await expect(page.getByRole('heading', { name: 'Sua barbearia' })).toBeVisible();
     await expect(page.getByText(nome, { exact: true })).toBeVisible();
   });
@@ -119,7 +121,9 @@ test.describe('web: barbearias e acessos (R11)', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Barbearias' })).toBeVisible();
     await page.getByRole('textbox', { name: 'Código da barbearia' }).fill(y.codigo);
     await page.getByRole('button', { name: 'Entrar na barbearia' }).click();
-    await expect(page.getByRole('status')).toContainText(`Você entrou na barbearia ${y.nome}.`);
+    await expect(page.getByRole('status').filter({ hasText: 'Você entrou' })).toContainText(
+      `Você entrou na barbearia ${y.nome}.`,
+    );
 
     // Troca para a primeira.
     await page.getByRole('button', { name: `Escolher barbearia ${x.nome}` }).click();

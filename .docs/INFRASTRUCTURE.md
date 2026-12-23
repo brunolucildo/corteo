@@ -23,6 +23,8 @@ Não há staging separado.
 
 > ⚠ A DEFINIR: hospedagem de web, API e PostgreSQL (adiada para a spec de infraestrutura) — impacto: custo, backup e viabilidade do SSE — dono: Bruno Lucildo
 
+**Restrições do tempo real (spec 0013, ADR 0035):** a API roda em **uma instância** (as conexões e a entrega ficam em memória); a hospedagem precisa aceitar respostas longas sem guardar em buffer (`X-Accel-Buffering: no`) e sem cortar conexões com menos de 60 s ociosas (batimento a cada 25 s).
+
 ## 4. CI/CD
 
 - O repositório está no **GitHub**, acesso por HTTPS: `https://github.com/brunolucildo/corteo.git`, branch `main` (confirmado em 2026-12-22).
@@ -91,6 +93,7 @@ Nenhum custo previsto (só planos gratuitos). Contas de desenvolvedor das lojas,
 | Docker Compose no local | sugestão aprovada | R3b, 2026-12-22 | ambiente | — |
 | GitHub, HTTPS, repositório `brunolucildo/corteo` | decidido | R7A1 e G5, 2026-12-22 | CI | — |
 | Hospedagem | A DEFINIR (adiada) | R3b | custo e SSE | Bruno Lucildo |
+| Uma instância da API | decidido | spec 0013 | tempo real | — |
 | Pipeline de CI (`gate` e `complementar`) | premissa não confirmada (ADR 0016) | spec 0001 | merge | Bruno Lucildo |
 | Release e rollback | A DEFINIR | R7A1 | operação | Bruno Lucildo |
 | Lista de variáveis de ambiente (`.env.example`) e Compose com PostgreSQL 18 | premissa não confirmada (ADR 0016 e 0019) | spec 0001 | onboarding | Bruno Lucildo |

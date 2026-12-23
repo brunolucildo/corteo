@@ -1,3 +1,4 @@
+import type { PublicadorEventos } from '../../../../shared/eventos.js';
 import type {
   ExecutorTransacional,
   TransacaoBanco,
@@ -19,6 +20,7 @@ import {
 } from '../../domain/horarios/excecoes.js';
 import { textoDoMinuto } from '../../domain/horarios/horario.js';
 import { ProfissionalNaoEncontradoError } from '../erros.js';
+import { avisarDisponibilidade, type PeriodoAfetado } from './avisos.js';
 import type { RepositorioProfissional } from '../portas.js';
 import type {
   ConsultaExcecoes,
@@ -68,15 +70,18 @@ export abstract class ExcecoesDoProfissional<D, V extends Identificada> {
     private readonly fusoDaBarbearia: ConsultarFusoDaBarbearia,
     private readonly validar: (entrada: EntradaExcecao, atual?: D) => D,
     private readonly ver: (registro: Registro<D>) => V,
+    private readonly publicador: PublicadorEventos,
+    private readonly periodo: (dados: D) => NonNullable<PeriodoAfetado>,
   ) {}
 
   async criar(alvo: Alvo, entrada: EntradaExcecao): Promise<V> {
     const dados = this.validar(entrada);
-    return this.escrever(alvo, async (tx, id) =>
-      this.ver(
+    return this.escrever(alvo, async (tx, id) => ({
+      resultado: this.ver(
         await this.repositorio.inserir(tx, alvo.barbeariaId, id, dados, this.relogio.agora()),
       ),
-    );
+      afetados: [this.periodo(dados)],
+    }));
   }
 
   async listar(
@@ -105,17 +110,16 @@ export abstract class ExcecoesDoProfissional<D, V extends Identificada> {
       const mudou = (Object.keys(dados as object) as (keyof D)[]).some(
         (campo) => dados[campo] !== atual[campo],
       );
-      if (!mudou) return this.ver(atual);
-      return this.ver(
-        await this.repositorio.atualizar(
-          tx,
-          alvo.barbeariaId,
-          id,
-          atual.id,
-          dados,
-          this.relogio.agora(),
-        ),
+      if (!mudou) return { resultado: this.ver(atual), afetados: [] };
+      const gravado = await this.repositorio.atualizar(
+        tx,
+        alvo.barbeariaId,
+        id,
+        atual.id,
+        dados,
+        this.relogio.agora(),
       );
+      return { resultado: this.ver(gravado), afetados: this.afetadosPor(atual, dados) };
     });
   }
 
@@ -123,7 +127,20 @@ export abstract class ExcecoesDoProfissional<D, V extends Identificada> {
     await this.escrever(alvo, async (tx, id) => {
       const atual = await this.exigir(tx, alvo.barbeariaId, id, regraId);
       await this.repositorio.remover(tx, alvo.barbeariaId, id, atual.id);
+      return { resultado: undefined, afetados: [this.periodo(atual)] };
     });
+  }
+
+  /** A data antiga e a nova. Mudar só o motivo ou o tipo não mexe na agenda. */
+  private afetadosPor(antes: D, depois: D): NonNullable<PeriodoAfetado>[] {
+    const naAgenda = (Object.keys(depois as object) as (keyof D)[]).filter(
+      (campo) => campo !== 'motivo' && campo !== 'tipo',
+    );
+    if (naAgenda.every((campo) => depois[campo] === antes[campo])) return [];
+    const antigo = this.periodo(antes);
+    const novo = this.periodo(depois);
+    const mesmo = antigo.dataInicio === novo.dataInicio && antigo.dataFim === novo.dataFim;
+    return mesmo ? [novo] : [antigo, novo];
   }
 
   /** Inexistente, alheia ou de outro profissional: o mesmo erro. */
@@ -145,18 +162,28 @@ export abstract class ExcecoesDoProfissional<D, V extends Identificada> {
     return profissionalId.toLowerCase();
   }
 
-  /** Toda escrita trava o profissional antes, na mesma transação. */
+  /**
+   * Toda escrita trava o profissional antes, na mesma transação. O aviso sai só depois do commit.
+   */
   private async escrever<T>(
     alvo: Alvo,
-    trabalho: (tx: TransacaoBanco, profissionalId: string) => Promise<T>,
+    trabalho: (
+      tx: TransacaoBanco,
+      profissionalId: string,
+    ) => Promise<{ resultado: T; afetados: PeriodoAfetado[] }>,
   ): Promise<T> {
     const id = this.idDe(alvo);
-    return this.executor.comBarbearia(alvo.barbeariaId, async (tx) => {
-      if (!(await this.profissionais.travar(tx, alvo.barbeariaId, id))) {
-        throw new ProfissionalNaoEncontradoError();
-      }
-      return trabalho(tx, id);
-    });
+    const { resultado, afetados } = await this.executor.comBarbearia(
+      alvo.barbeariaId,
+      async (tx) => {
+        if (!(await this.profissionais.travar(tx, alvo.barbeariaId, id))) {
+          throw new ProfissionalNaoEncontradoError();
+        }
+        return trabalho(tx, id);
+      },
+    );
+    await avisarDisponibilidade(this.publicador, alvo.barbeariaId, id, afetados);
+    return resultado;
   }
 }
 
@@ -173,11 +200,22 @@ export class GerirFolgas extends ExcecoesDoProfissional<DadosFolga, FolgaVista> 
     folgas: RepositorioFolgas,
     relogio: Relogio,
     fuso: ConsultarFusoDaBarbearia,
+    publicador: PublicadorEventos,
   ) {
-    super(executor, profissionais, folgas, relogio, fuso, validarFolga, (r) => ({
-      ...identificacao(r),
-      data: r.data,
-    }));
+    super(
+      executor,
+      profissionais,
+      folgas,
+      relogio,
+      fuso,
+      validarFolga,
+      (r) => ({
+        ...identificacao(r),
+        data: r.data,
+      }),
+      publicador,
+      (d) => ({ dataInicio: d.data, dataFim: d.data }),
+    );
   }
 }
 
@@ -188,14 +226,25 @@ export class GerirAusencias extends ExcecoesDoProfissional<DadosAusencia, Ausenc
     ausencias: RepositorioAusencias,
     relogio: Relogio,
     fuso: ConsultarFusoDaBarbearia,
+    publicador: PublicadorEventos,
   ) {
-    super(executor, profissionais, ausencias, relogio, fuso, validarAusencia, (r) => ({
-      ...identificacao(r),
-      tipo: r.tipo,
-      dataInicio: r.dataInicio,
-      dataFim: r.dataFim,
-      motivo: r.motivo,
-    }));
+    super(
+      executor,
+      profissionais,
+      ausencias,
+      relogio,
+      fuso,
+      validarAusencia,
+      (r) => ({
+        ...identificacao(r),
+        tipo: r.tipo,
+        dataInicio: r.dataInicio,
+        dataFim: r.dataFim,
+        motivo: r.motivo,
+      }),
+      publicador,
+      (d) => ({ dataInicio: d.dataInicio, dataFim: d.dataFim }),
+    );
   }
 }
 
@@ -206,13 +255,24 @@ export class GerirBloqueios extends ExcecoesDoProfissional<DadosBloqueio, Bloque
     bloqueios: RepositorioBloqueios,
     relogio: Relogio,
     fuso: ConsultarFusoDaBarbearia,
+    publicador: PublicadorEventos,
   ) {
-    super(executor, profissionais, bloqueios, relogio, fuso, validarBloqueio, (r) => ({
-      ...identificacao(r),
-      data: r.data,
-      inicio: textoDoMinuto(r.inicioMinuto),
-      fim: textoDoMinuto(r.fimMinuto),
-      motivo: r.motivo,
-    }));
+    super(
+      executor,
+      profissionais,
+      bloqueios,
+      relogio,
+      fuso,
+      validarBloqueio,
+      (r) => ({
+        ...identificacao(r),
+        data: r.data,
+        inicio: textoDoMinuto(r.inicioMinuto),
+        fim: textoDoMinuto(r.fimMinuto),
+        motivo: r.motivo,
+      }),
+      publicador,
+      (d) => ({ dataInicio: d.data, dataFim: d.data }),
+    );
   }
 }

@@ -39,6 +39,30 @@ export interface AgendamentoCancelado extends EventoDominio, DadosDeEventoDeAgen
 
 export type EventoDeAgendamento = AgendamentoCriado | AgendamentoCancelado;
 
+/** Mudou de horário ou de profissional. Sem produtor até as specs 0014 e 0017. */
+export interface AgendamentoAlterado extends EventoDominio, DadosDeEventoDeAgendamento {
+  nome: 'AgendamentoAlterado';
+  /** Como era, para avisar o profissional e as datas antigas. */
+  anterior: { profissionalId: string; inicio: string; fim: string };
+}
+
+/** Sem produtor até a spec 0019. */
+export interface AgendamentoStatusAlterado extends EventoDominio, DadosDeEventoDeAgendamento {
+  nome: 'AgendamentoStatusAlterado';
+  /** `true` quando a mudança devolve o horário à agenda. */
+  liberouHorario: boolean;
+}
+
+/** Jornada ou exceção do profissional mudou (spec 0013). Sem datas: vale para qualquer data. */
+export interface DisponibilidadeDoProfissionalAlterada extends EventoDominio {
+  nome: 'DisponibilidadeDoProfissionalAlterada';
+  tenantId: string;
+  profissionalId: string;
+  /** Datas locais da barbearia (`AAAA-MM-DD`), inclusivas. */
+  dataInicio: string | null;
+  dataFim: string | null;
+}
+
 /**
  * Porta mínima de publicação. Publique só DEPOIS do commit. `publicar` espera os consumidores e nunca
  * lança. Sem garantia de entrega na Fase 1 (queda do processo perde o evento;

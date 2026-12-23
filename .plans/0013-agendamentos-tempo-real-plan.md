@@ -1,6 +1,6 @@
 # Plano — Tempo real da agenda (SSE)
 
-- **Status:** pronto para implementar
+- **Status:** implementado (aguarda PR e revisão)
 - **Slug:** agendamentos-tempo-real
 - **Spec:** `.specs/0013-agendamentos-tempo-real.md`
 - **Data:** 2026-12-22
@@ -174,12 +174,12 @@ Fonte: eventos de domínio da 0011 (e 0014, 0017, 0019, 0008) por barramento em 
 ## Fatias de implementação
 | # | Fatia | Requisitos | Testes | Status |
 | - | ----- | ---------- | ------ | ------ |
-| 1 | Caminho mais fino: `GET /v1/eventos` autenticado com `X-Barbearia`, envia um evento `agendamento.criado` publicado pela 0011 após o commit, e um cliente mínimo em `packages/` o recebe | R1, R2, R9 | Integração: 401 sem sessão e 403 vínculo inativo; E2E API Playwright: duas sessões, uma cria, a outra recebe; spike registrado do SSE no app (ADR) | pendente |
-| 2 | Isolamento por barbearia e por papel | R4, R8 | Integração: A×B; barbeiro não recebe agendamento de outro profissional; cliente só os seus; evento endereçado à conta X não chega ao administrador | pendente |
-| 3 | Payload sem PII e catálogo completo (alterado, cancelado, status, disponibilidade) | R5, R2, R3 | Unitário: schema do payload (só ids, tipo, instante); integração: cada tipo chega após o evento de domínio correspondente; disponibilidade com profissional e data | pendente |
-| 4 | Batimento, expiração do token e limite de conexões | R6, R7, R10 | Integração com relógio injetável: batimento periódico; token expira → encerra com motivo; 6ª conexão aplica a política escolhida; ociosa encerrada | pendente |
-| 5 | Cliente reutilizável: reconexão, renovação, retomada | R6, R7, R9 | Unitário: backoff crescente, reabertura com token novo, `Last-Event-ID`; componente no app e na web: estado "conectando" e "indisponível" | pendente |
-| 6 | Uso mínimo na web e no app e fechamento (E2E, docs, ADR) | R9, R1–R10 | E2E Playwright: abertura, evento após criação, isolamento entre barbearias; teste de componente do app com o cliente | pendente |
+| 1 | Caminho mais fino: `GET /v1/eventos` autenticado com `X-Barbearia`, envia um evento `agendamento.criado` publicado pela 0011 após o commit, e um cliente mínimo em `packages/` o recebe | R1, R2, R9 | Integração: 401 sem sessão e 403 vínculo inativo; E2E API Playwright: duas sessões, uma cria, a outra recebe; spike registrado do SSE no app (ADR) | feita |
+| 2 | Isolamento por barbearia e por papel | R4, R8 | Integração: A×B; barbeiro não recebe agendamento de outro profissional; cliente só os seus; evento endereçado à conta X não chega ao administrador | feita |
+| 3 | Payload sem PII e catálogo completo (alterado, cancelado, status, disponibilidade) | R5, R2, R3 | Unitário: schema do payload (só ids, tipo, instante); integração: cada tipo chega após o evento de domínio correspondente; disponibilidade com profissional e data | feita |
+| 4 | Batimento, expiração do token e limite de conexões | R6, R7, R10 | Integração com relógio injetável: batimento periódico; token expira → encerra com motivo; 6ª conexão aplica a política escolhida; ociosa encerrada | feita |
+| 5 | Cliente reutilizável: leitor de SSE, reconexão e renovação (sem retomada) | R6, R7, R9 | Unitário (`packages/cliente-api`): blocos partidos, espera crescente, renovação única, `401`, `acesso_alterado`, `limite`, `sair`, exceção de quem consome. Não há `Last-Event-ID` | feita |
+| 6 | Uso mínimo na web e no app e fechamento (E2E, docs, ADR) | R9, R1–R10 | E2E Playwright: indicador na web (queda, retorno, aba oculta, sair, troca de barbearia) e API (evento após criação, isolamento); componente do app: conectando, ao vivo, indisponível e segundo plano. A web não tem teste de componente | feita |
 
 ## Arquivos previstos
 - `apps/api/src/modules/agendamentos/presentation/eventos.controller.ts` e `application/` do barramento — endpoint e assinatura (ou módulo transversal `eventos` em `apps/api/src/shared/` se não couber em um módulo; decidir no ADR)
@@ -216,3 +216,23 @@ Fonte: eventos de domínio da 0011 (e 0014, 0017, 0019, 0008) por barramento em 
 | Biblioteca de SSE no React Native (dependência nova) | mobile, ADR | Não (spike na fatia 1; confirmar antes de adicionar) | Bruno Lucildo |
 | Limite de conexões, batimento e política ao exceder | operação | Não (premissas acima) | Bruno Lucildo |
 | "Disponibilidade alterada" também nas regras da 0008 | R3 | Não (default: sim) | Bruno Lucildo |
+
+## Execução e evidência (2026-12-23)
+
+Fatias 1 a 6 feitas. Contagens dos gates em `.docs/QA.md` §1.
+
+**Emulador Android** (AVD `Medium_Phone_API_37.0`, Expo Go, API real, dados fictícios; capturas não versionadas):
+- O corpo do fluxo chega em partes pelo `fetch` do Expo (pedaços a cada 3 s, UTF-8 correto); nenhuma biblioteca.
+- Após o login o indicador sumiu (ao vivo) e a mesma conexão durou cerca de 2 min, além dos 60 s de silêncio.
+- Wi-Fi e dados desligados: "Atualização ao vivo indisponível"; religados, voltou sozinho. A conexão reaberta caiu uma vez 33 s depois e reconectou (causa não verificada).
+- Segundo plano: o fluxo fechou (log da API). Log sem token, e-mail ou senha.
+
+**Desvios:** `DadosContaAutenticada` e `TokenAcesso.validar` ganharam `expiraEm`; o pulso tem tolerância de meio período (22,5 s); mudar só o motivo ou o tipo de uma exceção não emite; o evento de status tem `liberouHorario`; o log de requisição registra também no `close` (com `abortada: true` sem `finish`); o segundo `acesso_alterado` sem abertura no meio para o cliente; duas asserções de `e2e/web/barbearias.spec.ts` passaram a filtrar a região `status`.
+
+**Pendências:**
+- Retorno do segundo plano não provado no emulador (só no teste de componente).
+- Queda e reinício da API e vencimento do token com o fluxo aberto não provados no emulador.
+- iOS não verificado (sem macOS).
+- Revalidação em lotes: a cada volta, `pulsar()` revalida de uma vez todas as conexões vencidas no prazo; com muitas, pode ocupar o pool do banco. Limitar a concorrência antes de ter volume.
+- Desligamento com cliente parado (que não lê): não provado que `app.close()` termina sem esperar o socket; falta teste e, se preciso, um prazo para destruir a conexão.
+- A confirmar pelo responsável: janela de revogação de ~25 s e ausência de buffer de retomada (ADR 0035).

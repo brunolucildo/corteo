@@ -18,7 +18,10 @@ export abstract class TokenAcesso {
   /** JWT HS256 de 15 minutos; `iat`/`exp` vêm do relógio injetado. */
   abstract emitir(dados: DadosToken, agora: Date): Promise<{ token: string; expiraEm: Date }>;
   /** `undefined` para qualquer falha (assinatura, emissor, público, prazo, claims). */
-  abstract validar(token: string, agora: Date): Promise<DadosToken | undefined>;
+  abstract validar(
+    token: string,
+    agora: Date,
+  ): Promise<(DadosToken & { expiraEm: Date }) | undefined>;
 }
 
 export interface RefreshGerado {

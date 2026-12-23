@@ -9,13 +9,13 @@
 
 ## 1. Baseline
 
-Medido em 2026-12-22 (Windows 11, Node 24.20.0): esqueleto da spec 0001, atualizado em 2026-12-23, com o código da spec 0012:
+Medido em 2026-12-22 (Windows 11, Node 24.20.0): esqueleto da spec 0001, atualizado em 2026-12-23, com o código da spec 0013:
 
 | Suíte | Comando | Resultado |
 | --- | --- | --- |
-| Unitário e de app (sem Docker) | `pnpm test` | 914 testes (772 em `apps/api`, 39 em `apps/web`, 34 em `packages/cliente-api` e 69 em `apps/mobile`), todos passando (spec 0012) |
-| Integração (exige Docker) | `pnpm test:integration` | 470 testes, todos passando (spec 0012) |
-| E2E Playwright (chromium) | `pnpm test:e2e` | 197 testes (API, web e cliente em modo `corpo`), todos passando (spec 0012) |
+| Unitário e de app (sem Docker) | `pnpm test` | 999 testes (826 em `apps/api`, 39 em `apps/web`, 61 em `packages/cliente-api` e 73 em `apps/mobile`), todos passando (spec 0013) |
+| Integração (exige Docker) | `pnpm test:integration` | 484 testes, todos passando (spec 0013) |
+| E2E Playwright (chromium) | `pnpm test:e2e` | 203 testes (API, web e cliente em modo `corpo`), todos passando (spec 0013) |
 
 Cobertura e tempo de CI não foram medidos. `QUALITY.md` não existe e deve nascer quando houver a primeira medição de cobertura.
 
@@ -94,6 +94,7 @@ Ordem obrigatória: `db:up` → `db:papeis` → `db:migrate`. Um `.env` criado a
 - [ ] Tema claro e escuro; estados vazio, carregando e erro.
 - [ ] Permissão e recebimento de notificação push (Fase 2 em diante).
 - [ ] Roteiro específico da spec, no plano (0010: `.plans/0010-app-esqueleto-login-plan.md` §6). **Ainda não executado; iOS não verificado (sem macOS).**
+- [ ] Tempo real (0013): stream em partes, ao vivo, rede cortada e devolvida, segundo plano executados no emulador Android; retorno do segundo plano, reinício da API e iOS pendentes (evidência no plano).
 
 **API**
 - [ ] Resposta de erro no formato definido em `API.md`.

@@ -231,7 +231,9 @@ describe('clientes: HTTP (app, sem Docker)', () => {
       .useValue({
         verificar: async (token: string) => {
           const contaId = CONTAS[token];
-          return contaId ? { contaId, sessaoId: 'sessao-ficticia' } : undefined;
+          return contaId
+            ? { contaId, sessaoId: 'sessao-ficticia', expiraEm: new Date('2999-01-01') }
+            : undefined;
         },
       })
       .overrideProvider(ResolvedorVinculo)

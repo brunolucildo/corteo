@@ -137,6 +137,14 @@ As regras de agenda dependem de data e hora; nenhum código de negócio deve cha
 - **E2E:** consulta, criação com profissional escolhido e com "qualquer" e campo do intervalo na web; datas sempre relativas a hoje.
 - **Desempenho medido:** 20 profissionais, passo de 1 minuto, 21 a 23 ms; 13 consultas, sem crescer com os profissionais. O plano de `ocupacoes` depende das estatísticas; o teste não impõe limite apertado de tempo.
 
+### 4.12 Tempo real (spec 0013, implementado; ADR 0035)
+
+- **Unitário:** matriz do filtro, mapeamento (chaves exatas, fuso e meia-noite), conexões com relógio fixo e `pulsar()`; no cliente, leitor de SSE e reconexão com tempo falso.
+- **App (`eventos.app.spec.ts`, sem Docker):** `401`/`400`/`403`/`503`, cabeçalhos, log sem dados e corte do cliente que não lê. `supertest` não lê o fluxo: use `test/fluxo-sse.ts`.
+- **Integração (`eventos.integration.spec.ts` e `horarios.integration.spec.ts`):** isolamento, papéis, sessão, vínculo e papel revogados, limite, vencimento, desligamento e emissão após o commit.
+- **E2E:** `e2e/api/eventos.spec.ts` (o `request` do Playwright não lê o fluxo: usa o cliente de `packages/` em modo `corpo`), `e2e/web/eventos.spec.ts` e `eventos-ciclo.spec.ts` (aba oculta, sair, trocar de barbearia).
+- **App mobile:** `__tests__/ao-vivo.test.tsx`, com `fluxoFalso()` (o `Response` do Jest não transmite em partes).
+
 > ⚠ A DEFINIR: dublês de Mercado Pago, Supabase Storage e Expo Push (fake, sandbox ou dublê) — impacto: specs de integração — dono: Bruno Lucildo
 
 ## 5. Testes que o projeto exige por decisão

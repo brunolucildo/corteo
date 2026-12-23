@@ -21,9 +21,10 @@ export class TokenAcessoFalso extends TokenAcesso {
     });
   }
 
-  validar(token: string): Promise<DadosToken | undefined> {
+  validar(token: string): Promise<(DadosToken & { expiraEm: Date }) | undefined> {
     const [, contaId, sessaoId] = token.split('.');
-    return Promise.resolve(contaId && sessaoId ? { contaId, sessaoId } : undefined);
+    const expiraEm = new Date('2999-01-01T00:00:00.000Z');
+    return Promise.resolve(contaId && sessaoId ? { contaId, sessaoId, expiraEm } : undefined);
   }
 }
 

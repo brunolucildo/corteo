@@ -3,7 +3,7 @@
 > Spec executável. Preencha todas as seções; `TODO` é lacuna, não requisito.
 > Use `create-spec` para criar, `refine-spec` para auditar e `implement-me` para executar.
 
-- **Status:** pronta
+- **Status:** implementado (aguarda PR e revisão)
 - **Slug:** agendamentos-tempo-real
 - **Data:** 2026-12-22
 - **Atualizado em:** 2026-12-22

@@ -11,6 +11,8 @@ import { FusoDaBarbearia } from '../../../../nucleo/barbearia/application/portas
 import { barbearia } from '../../../../infrastructure/esquema/barbearia.js';
 import type { TransacaoBanco } from '../../../../shared/executor-transacional.js';
 import { ExecutorTransacionalPostgres } from '../../../../infrastructure/executor-transacional-postgres.js';
+import type { DisponibilidadeDoProfissionalAlterada } from '../../../../shared/eventos.js';
+import { PublicadorEventosEmProcesso } from '../../../../infrastructure/publicador-eventos-em-processo.js';
 import { AlterarDiaDaJornada, ConsultarJornada } from '../../application/horarios/jornada.js';
 import { ConsultarDisponibilidade } from '../../application/horarios/consultar-disponibilidade.js';
 import {
@@ -74,6 +76,12 @@ describe('horários do profissional (PostgreSQL real, spec 0008)', () => {
   let folgas: GerirFolgas;
   let ausencias: GerirAusencias;
   let bloqueios: GerirBloqueios;
+  const publicador = new PublicadorEventosEmProcesso();
+  const avisos: DisponibilidadeDoProfissionalAlterada[] = [];
+  publicador.assinar<DisponibilidadeDoProfissionalAlterada>(
+    'DisponibilidadeDoProfissionalAlterada',
+    async (aviso) => void avisos.push(aviso),
+  );
 
   beforeAll(async () => {
     ambiente = await subirAmbienteBanco();
@@ -101,7 +109,7 @@ describe('horários do profissional (PostgreSQL real, spec 0008)', () => {
     const profissionais = new RepositorioProfissionalPostgres();
     const jornadas = new RepositorioJornadaPostgres();
     const fuso = new ConsultarFusoDaBarbearia(new FusoDaBarbeariaDoBanco());
-    alterarDia = new AlterarDiaDaJornada(executor, profissionais, jornadas, relogio);
+    alterarDia = new AlterarDiaDaJornada(executor, profissionais, jornadas, relogio, publicador);
     consultarJornada = new ConsultarJornada(executor, profissionais, jornadas);
     disponibilidade = new ConsultarDisponibilidade(
       executor,
@@ -117,6 +125,7 @@ describe('horários do profissional (PostgreSQL real, spec 0008)', () => {
       new RepositorioFolgasPostgres(),
       relogio,
       fuso,
+      publicador,
     );
     ausencias = new GerirAusencias(
       executor,
@@ -124,6 +133,7 @@ describe('horários do profissional (PostgreSQL real, spec 0008)', () => {
       new RepositorioAusenciasPostgres(),
       relogio,
       fuso,
+      publicador,
     );
     bloqueios = new GerirBloqueios(
       executor,
@@ -131,6 +141,7 @@ describe('horários do profissional (PostgreSQL real, spec 0008)', () => {
       new RepositorioBloqueiosPostgres(),
       relogio,
       fuso,
+      publicador,
     );
   }, 180_000);
 
@@ -724,6 +735,7 @@ describe('horários do profissional (PostgreSQL real, spec 0008)', () => {
         new RepositorioFolgasPostgres(),
         relogioDia,
         new ConsultarFusoDaBarbearia(new FusoDaBarbeariaDoBanco()),
+        publicador,
       );
       for (const data of ['2026-12-21', '2026-12-22', '2026-12-23', '2027-01-10']) {
         await gerir.criar(alvo(BARBEARIA_A, prof), { data });
@@ -753,6 +765,7 @@ describe('horários do profissional (PostgreSQL real, spec 0008)', () => {
         new RepositorioAusenciasPostgres(),
         relogioDia,
         new ConsultarFusoDaBarbearia(new FusoDaBarbeariaDoBanco()),
+        publicador,
       );
       const prof = await novoProfissional(BARBEARIA_A, 'Ausencia Periodo Ficticia');
       await gerir.criar(alvo(BARBEARIA_A, prof), {
@@ -865,6 +878,86 @@ describe('horários do profissional (PostgreSQL real, spec 0008)', () => {
         dias: '1',
       });
       expect(JSON.stringify(r)).not.toContain('Motivo sensivel fictício');
+    });
+  });
+  describe('aviso de disponibilidade depois do commit (spec 0013)', () => {
+    let prof: string;
+    const periodos = () => avisos.map((a) => [a.dataInicio, a.dataFim]);
+
+    beforeAll(async () => {
+      prof = await novoProfissional(BARBEARIA_A, 'Avisos Ficticia');
+    });
+
+    it('jornada: avisa (qualquer data) só quando muda', async () => {
+      const pedido = {
+        barbeariaId: BARBEARIA_A,
+        profissionalId: prof,
+        diaSemana: '1',
+        entrada: dia({ faixas: [faixa('09:00', '12:00')] }),
+      };
+      avisos.length = 0;
+      await alterarDia.executar(pedido);
+      expect(avisos).toEqual([
+        {
+          nome: 'DisponibilidadeDoProfissionalAlterada',
+          tenantId: BARBEARIA_A,
+          profissionalId: prof,
+          dataInicio: null,
+          dataFim: null,
+        },
+      ]);
+      avisos.length = 0;
+      await alterarDia.executar(pedido);
+      expect(avisos).toEqual([]);
+    });
+
+    it('folga: criar, mudar a data (antiga e nova) e remover; repetida (desfeita) não avisa', async () => {
+      avisos.length = 0;
+      const folga = await folgas.criar(alvo(BARBEARIA_A, prof), { data: '2028-03-01' });
+      expect(periodos()).toEqual([['2028-03-01', '2028-03-01']]);
+
+      avisos.length = 0;
+      await expect(
+        folgas.criar(alvo(BARBEARIA_A, prof), { data: '2028-03-01' }),
+      ).rejects.toBeInstanceOf(FolgaRepetidaError);
+      expect(avisos).toEqual([]);
+
+      await folgas.alterar(alvo(BARBEARIA_A, prof), folga.id, { data: '2028-03-02' });
+      expect(periodos()).toEqual([
+        ['2028-03-01', '2028-03-01'],
+        ['2028-03-02', '2028-03-02'],
+      ]);
+
+      avisos.length = 0;
+      await folgas.alterar(alvo(BARBEARIA_A, prof), folga.id, { data: '2028-03-02' });
+      expect(avisos).toEqual([]);
+      await folgas.remover(alvo(BARBEARIA_A, prof), folga.id);
+      expect(periodos()).toEqual([['2028-03-02', '2028-03-02']]);
+    });
+
+    it('ausência cobre o intervalo; mudar só o motivo não avisa', async () => {
+      avisos.length = 0;
+      const ausencia = await ausencias.criar(alvo(BARBEARIA_A, prof), {
+        tipo: 'ferias',
+        dataInicio: '2028-04-01',
+        dataFim: '2028-04-10',
+      });
+      expect(periodos()).toEqual([['2028-04-01', '2028-04-10']]);
+      avisos.length = 0;
+      await ausencias.alterar(alvo(BARBEARIA_A, prof), ausencia.id, { motivo: 'Motivo fictício' });
+      expect(avisos).toEqual([]);
+    });
+
+    it('bloqueio avisa a data, sem o motivo', async () => {
+      avisos.length = 0;
+      await bloqueios.criar(alvo(BARBEARIA_A, prof), {
+        data: '2028-05-01',
+        inicio: '09:00',
+        fim: '10:00',
+        motivo: 'Motivo sensivel fictício',
+      });
+      expect(periodos()).toEqual([['2028-05-01', '2028-05-01']]);
+      expect(JSON.stringify(avisos)).not.toContain('sensivel');
     });
   });
 });

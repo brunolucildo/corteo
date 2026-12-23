@@ -171,11 +171,19 @@ Aprovada como **gate-alvo**. Ferramenta escolhida na spec 0001: **dependency-cru
 - Grava `evento_dominio` (`src/infrastructure/registro-eventos.ts`) na transação e publica `AgendamentoCriado` e `AgendamentoCancelado` em processo após o commit. O job que consome a tabela é da spec 0020.
 - **Horários disponíveis (spec 0012, ADR 0034 `proposto`):** grade e janela são domínio puro em `domain/disponibilidade/`; a consulta e a escolha de "qualquer profissional" usam os contratos `ServicosDaBarbearia.lerParaConsulta`, `ProfissionaisDaBarbearia.consultar`, `candidatos` e `horariosDe` e `ClientesDaBarbearia.estaAtivo`, com leitura em lote, sem trava na consulta. Na criação, uma transação por candidato.
 
+### 6.9 Módulo transversal `tempo-real` (spec 0013, ADR 0035 `proposto`)
+
+- Fora dos nove módulos de domínio; só `application` (filtro, mapeamento, conexões em memória, revalidação) e `presentation` (`GET /v1/eventos`). Nenhum módulo o importa.
+- Assina o `PublicadorEventos` (`shared`) e lê escopo e fuso pelos contratos públicos de `profissionais`, `clientes` e do núcleo. A publicação não consulta o banco.
+- `profissionais` publica `DisponibilidadeDoProfissionalAlterada` após o commit (jornada e exceções), sem gravar em `evento_dominio`.
+- As conexões vivem na memória de **uma** instância; o desligamento as encerra antes de fechar o servidor.
+- O cliente fica em `packages/cliente-api` e é o mesmo na web e no app.
+
 ## 7. Fronteiras e contratos
 
 - API REST; OpenAPI gerado do NestJS; cliente tipado gerado para web e mobile (ADR 0011). Detalhes em `API.md`.
 - Mobile: app **único** "Corteo"; o cliente entra em uma barbearia por código ou link.
-- Tempo real: SSE do servidor para o cliente (ADR 0012).
+- Tempo real: SSE do servidor para o cliente (ADR 0012), implementado no módulo transversal `tempo-real` (§6.9).
 
 ## 8. Integrações
 
@@ -224,8 +232,9 @@ Mercado Pago (gateway), Resend (e-mail), Supabase Storage (arquivos), Expo Notif
 | 0032 | App mobile: navegação, armazenamento, testes e cliente em modo corpo | proposto |
 | 0033 | Agendamentos: restrição de exclusão, ordem das travas, idempotência, tabela de eventos e 400 x 422 | proposto |
 | 0034 | Horários disponíveis: grade de inícios, janela do cliente, "qualquer profissional" e leituras em lote | proposto |
+| 0035 | Tempo real: SSE sobre `fetch`, filtro único, revogação por revalidação e instância única | proposto |
 
-Os ADRs 0001 a 0015 foram aceitos no G4 do bloco 1 (2026-12-22). Os ADRs 0016 a 0034 estão `propostos`: só viram `aceito` com a decisão explícita do responsável.
+Os ADRs 0001 a 0015 foram aceitos no G4 do bloco 1 (2026-12-22). Os ADRs 0016 a 0035 estão `propostos`: só viram `aceito` com a decisão explícita do responsável.
 
 ## 11. Dívidas e lacunas conhecidas
 
