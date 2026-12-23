@@ -106,7 +106,11 @@ Web (spec 0003, sem Tailwind nem shadcn por ora): telas de cadastro, entrar, ár
 - **Detalhe:** única tela, além da edição, com o CPF completo; data formatada sem o fuso do navegador.
 - **Desativar:** a confirmação avisa que não apaga dados nem tira o acesso da conta (`ativacao.tsx`, propriedade `advertencia`).
 
-Mobile e demais telas: nada implementado.
+**App mobile (spec 0010, premissas não confirmadas):** cadastro, login, termos e privacidade provisórios, entrada por código, escolha de barbearia e início por papel (administrador é orientado a usar a web). Tema claro e escuro seguindo o sistema, com as cores neutras da web; controles com rótulo e alvo de 48; formulários com `KeyboardAvoidingView`; estados carregando, vazio e erro com "Tentar novamente". Não verificados em aparelho: TalkBack, fonte ampliada, telas pequenas, teclado cobrindo campos e iOS.
+
+> ⚠ Pendência: as **bordas** têm contraste baixo (cerca de 1,4 a 1,6:1 sobre fundo e superfície), abaixo dos 3:1 da WCAG 1.4.11 para o contorno de campos; vale para web e app — impacto: acessibilidade — dono: Bruno Lucildo
+
+Demais telas do app: nada implementado.
 
 ## Decisões e premissas
 

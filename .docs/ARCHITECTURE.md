@@ -11,7 +11,7 @@ Plataforma SaaS multi-tenant para barbearias, composta por **web administrativa*
 
 ## 2. Escopo deste documento
 
-Tudo aqui é **alvo**, exceto o que a seção 4 marca como implementado. Hoje, em `apps/api/src/modules/`, existem só `identidade-acesso`, `servicos`, `profissionais` e `clientes`; nada do mobile existe.
+Tudo aqui é **alvo**, exceto o que a seção 4 marca como implementado. Hoje, em `apps/api/src/modules/`, existem só `identidade-acesso`, `servicos`, `profissionais` e `clientes`; do mobile, só o esqueleto de acesso (`apps/mobile`, spec 0010, ADR 0032).
 
 ## 3. Stack
 
@@ -34,7 +34,7 @@ Tudo aqui é **alvo**, exceto o que a seção 4 marca como implementado. Hoje, e
 | E2E | Playwright (web e API) | `@playwright/test` ^1.66 | regra fixa do fluxo |
 | Testes e qualidade | Vitest 5, ESLint 10, Prettier 3, dependency-cruiser 18, Husky 9 | premissa não confirmada | ADR 0016 |
 
-> Versões: as da coluna acima vêm dos manifestos (`package.json`); as marcadas como premissa dependem da aceitação dos ADRs 0016 a 0020. ⚠ A DEFINIR: versões de mobile, Tailwind, shadcn/ui, pg-boss e Expo (ainda não instalados) — dono: Bruno Lucildo
+> Versões: as da coluna acima vêm dos manifestos (`package.json`); as marcadas como premissa dependem da aceitação dos ADRs 0016 a 0020. Versões do mobile (Expo SDK 58, NativeWind 4, Tailwind 3) no ADR 0032. ⚠ A DEFINIR: versões de Tailwind e shadcn/ui na web e de pg-boss (ainda não instalados) — dono: Bruno Lucildo
 > ⚠ A DEFINIR: Redis — o contexto inicial diz "quando necessário"; hoje nenhum caso de uso o exige (jobs usam pg-boss) — impacto: infraestrutura — dono: Bruno Lucildo
 
 ## 4. Estrutura do repositório (alvo e estado atual)
@@ -47,7 +47,7 @@ apps/
 packages/     código compartilhado (contratos, cliente gerado etc.)
 ```
 
-**Estado atual (spec 0001):** existem `apps/api`, `apps/web` e `packages/cliente-api` (cliente tipado gerado do OpenAPI; arquivos gerados não versionados), além de `e2e/`, `scripts/`, `docker-compose.yml` e `.github/`. **Faltam:** `apps/mobile` (Fase 4), cinco dos nove módulos em `apps/api/src/modules/` (existem `identidade-acesso`, spec 0003, `servicos`, spec 0006, `profissionais`, spec 0007, e `clientes`, spec 0009) e qualquer outro pacote em `packages/`. Na API, `src/saude/` (rota de saúde), `src/shared/` e `src/infrastructure/` ficam fora dos módulos. A spec 0002 acrescentou `src/nucleo/` (núcleo da plataforma: hoje só `barbearia/`, com `domain`, `application` e `infrastructure`, fora dos nove módulos e da RLS), `src/cli/` (CLI que usa o papel administrativo) e, em `apps/api/`, `scripts/` (`db-papeis.ts`) e `test/` (helpers dos testes de integração). Detalhes: `DEVELOPMENT.md` §0.1 e ADR 0018.
+**Estado atual (spec 0001):** existem `apps/api`, `apps/web`, `apps/mobile` (spec 0010: `app/` com as rotas e `src/` com `api`, `sessao`, `telas`, `componentes` e `tema`) e `packages/cliente-api` (cliente tipado gerado do OpenAPI; arquivos gerados não versionados), além de `e2e/`, `scripts/`, `docker-compose.yml` e `.github/`. **Faltam:** cinco dos nove módulos em `apps/api/src/modules/` (existem `identidade-acesso`, spec 0003, `servicos`, spec 0006, `profissionais`, spec 0007, e `clientes`, spec 0009) e qualquer outro pacote em `packages/`. Na API, `src/saude/` (rota de saúde), `src/shared/` e `src/infrastructure/` ficam fora dos módulos. A spec 0002 acrescentou `src/nucleo/` (núcleo da plataforma: hoje só `barbearia/`, com `domain`, `application` e `infrastructure`, fora dos nove módulos e da RLS), `src/cli/` (CLI que usa o papel administrativo) e, em `apps/api/`, `scripts/` (`db-papeis.ts`) e `test/` (helpers dos testes de integração). Detalhes: `DEVELOPMENT.md` §0.1 e ADR 0018.
 
 > ⚠ A DEFINIR: nomes e conteúdo de pacotes futuros em `packages/` além de `cliente-api` — impacto: fronteiras entre apps — dono: Bruno Lucildo
 
@@ -213,8 +213,9 @@ Mercado Pago (gateway), Resend (e-mail), Supabase Storage (arquivos), Expo Notif
 | 0029 | Associação conta–profissional e contratos entre módulos na mesma transação | proposto |
 | 0030 | Horários recorrentes em minutos locais e disponibilidade configurada | proposto |
 | 0031 | Clientes: ligação com a conta, consumidor do evento, reconciliação e máscara | proposto |
+| 0032 | App mobile: navegação, armazenamento, testes e cliente em modo corpo | proposto |
 
-Os ADRs 0001 a 0015 foram aceitos no G4 do bloco 1 (2026-12-22). Os ADRs 0016 a 0031 estão `propostos`: só viram `aceito` com a decisão explícita do responsável.
+Os ADRs 0001 a 0015 foram aceitos no G4 do bloco 1 (2026-12-22). Os ADRs 0016 a 0032 estão `propostos`: só viram `aceito` com a decisão explícita do responsável.
 
 ## 11. Dívidas e lacunas conhecidas
 
@@ -240,7 +241,8 @@ Os ADRs 0001 a 0015 foram aceitos no G4 do bloco 1 (2026-12-22). Os ADRs 0016 a 
 | Pasta raiz dos módulos `apps/api/src/modules` | sugestão aprovada | R4b, 2026-12-22 | `refactor-slices` | — |
 | Stack e integrações (tabela da seção 3) | decidido / sugestão aprovada | R3 e R3b, 2026-12-22 | todo o projeto | — |
 | Versões das tecnologias instaladas (Node 24.20.0, pnpm 12.18.0, TypeScript 6.0.3, PostgreSQL 18 etc.) | premissa não confirmada (ADR 0016) | spec 0001 | reprodutibilidade | Bruno Lucildo |
-| Versões de mobile, Tailwind, shadcn/ui e pg-boss | A DEFINIR | R3 | reprodutibilidade | Bruno Lucildo |
+| Versões do mobile (ADR 0032) | premissa não confirmada | spec 0010 | reprodutibilidade | Bruno Lucildo |
+| Versões de Tailwind e shadcn/ui na web e de pg-boss | A DEFINIR | R3 | reprodutibilidade | Bruno Lucildo |
 | Redis | A DEFINIR | contexto §6 | infraestrutura | Bruno Lucildo |
 | Tabela de dependência entre camadas (seção 5.2) | decidido | confirmação G4, 2026-12-22 | gate de arquitetura | — |
 | Propagação do tenant à RLS: configuração local à transação; papéis de banco aplicação (sem `BYPASSRLS`) e administrativo | decidido | quiz da Fase 1, 2026-12-22 | modelo de acesso a dados | — |

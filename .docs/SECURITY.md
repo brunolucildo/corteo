@@ -2,7 +2,7 @@
 
 > **Público:** agentes de código e pessoas que vão atuar no projeto.
 > **Fonte de verdade:** este arquivo.
-> **Status:** alvo; autenticação implementada na spec 0003 (login, sessões, limite de tentativas), recuperação de senha na spec 0004 (ADR 0024), vínculos, permissões por papel e auditoria de acesso na spec 0005 (ADRs 0025 e 0026) e profissionais com conta associada na spec 0007 (ADR 0029); cadastro de clientes na spec 0009 (ADR 0031)
+> **Status:** alvo; autenticação implementada na spec 0003 (login, sessões, limite de tentativas), recuperação de senha na spec 0004 (ADR 0024), vínculos, permissões por papel e auditoria de acesso na spec 0005 (ADRs 0025 e 0026) e profissionais com conta associada na spec 0007 (ADR 0029); cadastro de clientes na spec 0009 (ADR 0031); app mobile com token no cofre do aparelho na spec 0010 (ADR 0032)
 > **Última revisão aprovada por:** Bruno Lucildo em 2026-12-22
 
 ## 1. Ameaças identificadas a partir dos requisitos
@@ -72,6 +72,14 @@ A web esconde o que o papel não permite, mas quem decide é a API.
 **Horários (spec 0008, ADR 0030 `proposto`):** regras (ler e gravar) só com `@Papeis('administrador')`; a disponibilidade é dos três papéis e devolve apenas janelas. Regra é buscada por barbearia **e** profissional, com `404` único, o que impede alterar regra alheia trocando o id; FK composta barra no banco a referência a profissional de outra barbearia. Entradas limitadas (10 trechos por lista, 7 dias por consulta, motivo de 200). O `motivo` não vai para log, erro, auditoria nem disponibilidade. O ator não é reconfirmado dentro da transação (diferente da associação de conta) e horários não são auditados (premissas).
 
 **Clientes (spec 0009, ADR 0031 `proposto`):** dado pessoal; as quatro rotas só com `@Papeis('administrador')`, com filtro por `tenant_id` além da RLS. CPF mascarado na lista e nas respostas de escrita; completo só no detalhe. `contaId` não sai nem entra. Entrar por código não se liga a cadastro manual com o mesmo e-mail (não verificado). O `409` de CPF não identifica o outro cliente. O erro do driver traz o CPF: o repositório o troca por erro de domínio, e logs registram só o tipo. Na web, o termo buscado e o CPF não vão para a URL nem para o `localStorage`. O ator não é reconfirmado na transação e a leitura do CPF não é auditada (premissas).
+
+### 2.4 App mobile (spec 0010, ADR 0032 `proposto`)
+
+- Usa o modo `corpo`: sem cookie nem cabeçalho de CSRF. Só o **refresh** é persistido, no `expo-secure-store` (`WHEN_UNLOCKED_THIS_DEVICE_ONLY`), junto do id da barbearia escolhida; o token de acesso fica em memória.
+- Sair sempre apaga os tokens do aparelho; sem rede, a sessão pode seguir ativa no servidor, e o app avisa. `401` mesmo após renovar também apaga o refresh.
+- O app não escreve em log (`no-console` no ESLint e teste do fluxo), não mostra corpo bruto de erro e não põe dado pessoal nem token em parâmetro de rota.
+- HTTP simples só em desenvolvimento; build de loja exige HTTPS (Fase 4). `EXPO_PUBLIC_*` é público: nunca pôr segredo.
+- **Não verificado:** comportamento do cofre em aparelho real; no iOS, o Keychain pode sobreviver à desinstalação; `logcat` em execução.
 
 ## 3. Segredos
 

@@ -2,6 +2,7 @@
 
 - **Status:** proposto
 - **Data:** 2026-12-22
+- **Nota (2026-12-23):** `apps/mobile` foi antecipado para a Fase 1 (spec 0010, ADR 0032); o trecho abaixo sobre a Fase 4 está superado.
 
 ## Contexto
 O ADR 0010 decidiu monorepo pnpm, com os nomes dos pacotes `A DEFINIR`. A spec 0001 criou o esqueleto e precisou escolher nomes e locais. Registrado como **premissa não confirmada**.

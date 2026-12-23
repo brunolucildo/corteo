@@ -2,6 +2,7 @@ import createClient from 'openapi-fetch';
 import type { components, paths } from './gerado/api';
 
 export type { components, paths };
+export { VERSAO_PRIVACIDADE, VERSAO_TERMOS } from './documentos';
 export type RespostaSaude = components['schemas']['RespostaSaudeDto'];
 export type ProblemaSaude = components['schemas']['ProblemaSaudeDto'];
 export type ContaCadastrada = components['schemas']['ContaCadastradaDto'];
@@ -89,6 +90,9 @@ export type SituacaoRenovacao = 'ativa' | 'anonima' | 'indisponivel';
 
 export type Resultado<T> = { ok: true; dados: T } | { ok: false; erro: ErroApi };
 
+/** `tokenNoAparelho`: só no modo `corpo`, quando a saída não apagou o cofre nem chegou ao servidor. */
+export type ResultadoSaida = Resultado<null> & { tokenNoAparelho?: true };
+
 /** Cabeçalho próprio exigido pela API nas rotas em modo cookie (defesa contra CSRF; ADR 0023). */
 export const CABECALHO_REQUISICAO = 'X-Corteo-Requisicao';
 export const VALOR_CABECALHO_REQUISICAO = 'web';
@@ -152,22 +156,79 @@ async function comTrava<T>(nome: string, fn: () => Promise<T>): Promise<T> {
   return travas.request(nome, fn);
 }
 
+/** Onde o app nativo guarda o token de renovação (no app, o armazenamento seguro da plataforma). */
+export interface ArmazenamentoRenovacao {
+  ler(): Promise<string | null>;
+  gravar(token: string): Promise<void>;
+  apagar(): Promise<void>;
+}
+
+/** Clientes não-web (ADR 0023): o refresh vai e volta no corpo, sem cookie nem cabeçalho de CSRF. */
+export interface OpcoesModoCorpo {
+  modo: 'corpo';
+  armazenamento: ArmazenamentoRenovacao;
+  /** Enviados em todas as chamadas (ex.: `User-Agent`). */
+  cabecalhos?: Record<string, string>;
+  /** Tempo limite das chamadas; a renovação tem o seu, maior. */
+  tempoLimiteMs?: number;
+}
+
+const TEMPO_LIMITE_MS = 10_000;
+const TEMPO_LIMITE_RENOVACAO_MS = 30_000;
+
+/**
+ * `fetch` com tempo limite. Só `GET` é repetido (uma vez) em falha de rede: repetir a renovação
+ * reapresentaria o refresh, e a API trata reuso como ataque.
+ */
+function criarFetchComLimite(tempoLimiteMs: number): (requisicao: Request) => Promise<Response> {
+  return async (requisicao) => {
+    const limite = requisicao.url.endsWith('/v1/autenticacao/renovar')
+      ? TEMPO_LIMITE_RENOVACAO_MS
+      : tempoLimiteMs;
+    const tentar = async (): Promise<Response> => {
+      const controle = new AbortController();
+      const relogio = setTimeout(() => controle.abort(), limite);
+      try {
+        return await fetch(requisicao, { signal: controle.signal });
+      } finally {
+        clearTimeout(relogio);
+      }
+    };
+    try {
+      return await tentar();
+    } catch (erro) {
+      if (requisicao.method !== 'GET') throw erro;
+      return tentar();
+    }
+  };
+}
+
 /**
  * Cliente tipado da API. O tipo vem do OpenAPI gerado (`pnpm cliente:gerar`, não versionado):
  * mudar o contrato na API quebra a compilação de quem usa estas funções.
  *
  * O token de acesso vive só na memória desta instância (nunca em `localStorage`, `sessionStorage`
  * ou cookie): recarregar a página o perde e `restaurarSessao` o recupera pelo cookie de refresh.
+ * No modo `corpo` (app nativo), o que permite recuperá-lo é o refresh guardado em `armazenamento`.
  */
-export function criarClienteApi(baseUrl: string) {
-  // Saúde: sem credenciais nem cabeçalho próprio (não dispara pré-verificação de CORS).
-  const clienteSaude = createClient<paths>({ baseUrl });
-  // Autenticação: cookie de refresh (credentials) e cabeçalho próprio em toda chamada.
-  const cliente = createClient<paths>({
+export function criarClienteApi(baseUrl: string, opcoes?: OpcoesModoCorpo) {
+  // `credentials: 'omit'` é explícito: o `fetch` do Expo usa `include` por padrão.
+  const comum = opcoes && {
     baseUrl,
-    credentials: 'include',
-    headers: { [CABECALHO_REQUISICAO]: VALOR_CABECALHO_REQUISICAO },
-  });
+    credentials: 'omit' as const,
+    headers: { ...opcoes.cabecalhos },
+    fetch: criarFetchComLimite(opcoes.tempoLimiteMs ?? TEMPO_LIMITE_MS),
+  };
+  // Saúde: sem credenciais nem cabeçalho próprio (não dispara pré-verificação de CORS).
+  const clienteSaude = createClient<paths>(comum ?? { baseUrl });
+  // Autenticação na web: cookie de refresh (credentials) e cabeçalho próprio em toda chamada.
+  const cliente = createClient<paths>(
+    comum ?? {
+      baseUrl,
+      credentials: 'include',
+      headers: { [CABECALHO_REQUISICAO]: VALOR_CABECALHO_REQUISICAO },
+    },
+  );
 
   let tokenAcesso: string | null = null;
   let renovacaoEmAndamento: Promise<SituacaoRenovacao> | null = null;
@@ -206,26 +267,135 @@ export function criarClienteApi(baseUrl: string) {
 
   function perderSessao(): void {
     tokenAcesso = null;
+    // Depois de `sair`, o 401 de uma chamada que ficou no ar não é uma sessão perdida.
+    if (encerrada) return;
     for (const ouvinte of ouvintesPerda) ouvinte();
   }
 
-  /** Renova o acesso pelo cookie. Uma única chamada por vez: promessa compartilhada + trava entre abas. */
+  // Estado do modo `corpo`. `undefined`: ainda não lido do armazenamento. Depois de lido, a memória
+  // é a fonte: se a gravação falhar, o refresh antigo do armazenamento não é reapresentado.
+  let tokenRenovacao: string | null | undefined;
+  let encerrada = false;
+
+  async function lerRenovacao(armazenamento: ArmazenamentoRenovacao): Promise<string | null> {
+    if (tokenRenovacao === undefined) {
+      const guardado = await armazenamento.ler();
+      tokenRenovacao ??= guardado;
+    }
+    return tokenRenovacao;
+  }
+
+  async function guardarRenovacao(
+    armazenamento: ArmazenamentoRenovacao,
+    token: string,
+  ): Promise<void> {
+    tokenRenovacao = token;
+    try {
+      await armazenamento.gravar(token);
+    } catch {
+      // O guardado já foi consumido: melhor nenhum que um antigo na próxima abertura do app.
+      await apagarRenovacao(armazenamento);
+    }
+  }
+
+  /** `false`: o armazenamento recusou a remoção (a memória já foi limpa). */
+  async function apagarRenovacao(armazenamento: ArmazenamentoRenovacao): Promise<boolean> {
+    try {
+      await armazenamento.apagar();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Descarta o refresh, sem deixar uma renovação em andamento regravá-lo. */
+  async function esquecerRenovacao(armazenamento: ArmazenamentoRenovacao): Promise<void> {
+    await renovacaoEmAndamento;
+    tokenRenovacao = null;
+    await apagarRenovacao(armazenamento);
+  }
+
+  async function renovarPorCorpo(
+    armazenamento: ArmazenamentoRenovacao,
+  ): Promise<SituacaoRenovacao> {
+    try {
+      const atual = await lerRenovacao(armazenamento);
+      if (atual === null) {
+        tokenAcesso = null;
+        return 'anonima';
+      }
+      const retorno = await cliente.POST('/v1/autenticacao/renovar', {
+        body: { tokenRenovacao: atual },
+      });
+      if (retorno.data?.tokenRenovacao !== undefined) {
+        // Grava o novo ANTES de liberar quem espera esta renovação.
+        await guardarRenovacao(armazenamento, retorno.data.tokenRenovacao);
+        tokenAcesso = retorno.data.tokenAcesso;
+        return 'ativa';
+      }
+      tokenAcesso = null;
+      if (retorno.response.status !== 401) return 'indisponivel';
+      tokenRenovacao = null;
+      await apagarRenovacao(armazenamento);
+      return 'anonima';
+    } catch {
+      return 'indisponivel';
+    }
+  }
+
+  /** Sair no modo `corpo`: os tokens do aparelho são apagados mesmo que o servidor não responda. */
+  async function sairPorCorpo(armazenamento: ArmazenamentoRenovacao): Promise<ResultadoSaida> {
+    encerrada = true;
+    // Espera a renovação em andamento, para ela não regravar o token depois da remoção.
+    await renovacaoEmAndamento;
+    let atual: string | null = null;
+    let leu = true;
+    try {
+      atual = await lerRenovacao(armazenamento);
+    } catch {
+      // Sem leitura não há o que informar ao servidor; a remoção local segue.
+      leu = false;
+    }
+    tokenRenovacao = null;
+    tokenAcesso = null;
+    const apagou = await apagarRenovacao(armazenamento);
+    const marcar = (resultado: Resultado<null>): ResultadoSaida =>
+      resultado.ok || apagou ? resultado : { ...resultado, tokenNoAparelho: true };
+    if (atual === null) {
+      // Sem leitura, a sessão pode seguir ativa no servidor: a saída não está confirmada.
+      return leu && apagou
+        ? { ok: true, dados: null }
+        : marcar({ ok: false, erro: { tipo: 'indisponivel' } });
+    }
+    const token = atual;
+    return marcar(
+      await protegerRede(async () =>
+        interpretarSemCorpo(
+          await cliente.POST('/v1/autenticacao/sair', { body: { tokenRenovacao: token } }),
+        ),
+      ),
+    );
+  }
+
+  async function renovarPorCookie(): Promise<SituacaoRenovacao> {
+    try {
+      const retorno = await cliente.POST('/v1/autenticacao/renovar', { body: {} });
+      if (retorno.data) {
+        tokenAcesso = retorno.data.tokenAcesso;
+        return 'ativa';
+      }
+      tokenAcesso = null;
+      return retorno.response.status === 401 ? 'anonima' : 'indisponivel';
+    } catch {
+      return 'indisponivel';
+    }
+  }
+
+  /** Renova o acesso. Uma única chamada por vez: promessa compartilhada + trava entre abas. */
   function renovar(): Promise<SituacaoRenovacao> {
-    renovacaoEmAndamento ??= comTrava(
-      NOME_TRAVA_RENOVACAO,
-      async (): Promise<SituacaoRenovacao> => {
-        try {
-          const retorno = await cliente.POST('/v1/autenticacao/renovar', { body: {} });
-          if (retorno.data) {
-            tokenAcesso = retorno.data.tokenAcesso;
-            return 'ativa';
-          }
-          tokenAcesso = null;
-          return retorno.response.status === 401 ? 'anonima' : 'indisponivel';
-        } catch {
-          return 'indisponivel';
-        }
-      },
+    if (opcoes && encerrada) return Promise.resolve('anonima');
+    renovacaoEmAndamento ??= comTrava(NOME_TRAVA_RENOVACAO, () =>
+      opcoes ? renovarPorCorpo(opcoes.armazenamento) : renovarPorCookie(),
     ).finally(() => {
       renovacaoEmAndamento = null;
     });
@@ -263,6 +433,8 @@ export function criarClienteApi(baseUrl: string) {
         if (erro) return { ok: false, erro };
         retorno = await executar();
         if (retorno.response.status === 401) {
+          // Sem isto, a próxima abertura do app renovaria sozinha a sessão que acabou de cair.
+          if (opcoes) await esquecerRenovacao(opcoes.armazenamento);
           perderSessao();
           return { ok: false, erro: { tipo: 'nao_autenticado' } };
         }
@@ -305,13 +477,23 @@ export function criarClienteApi(baseUrl: string) {
       );
     },
 
-    /** Entra com e-mail e senha; o refresh fica no cookie HttpOnly e o acesso, só na memória. */
+    /**
+     * Entra com e-mail e senha; o acesso fica só na memória. O refresh vai para o cookie HttpOnly
+     * (web) ou para o `armazenamento` (modo `corpo`).
+     */
     entrar(email: string, senha: string): Promise<Resultado<null>> {
       return protegerRede(async () => {
+        if (opcoes) await renovacaoEmAndamento;
         const retorno = await cliente.POST('/v1/autenticacao/entrar', {
-          body: { email, senha, modo: 'cookie' },
+          body: { email, senha, modo: opcoes ? 'corpo' : 'cookie' },
         });
         if (retorno.data) {
+          if (opcoes) {
+            const { tokenRenovacao: novo } = retorno.data;
+            if (novo === undefined) return { ok: false, erro: { tipo: 'indisponivel' } };
+            await guardarRenovacao(opcoes.armazenamento, novo);
+          }
+          encerrada = false;
           tokenAcesso = retorno.data.tokenAcesso;
           return { ok: true, dados: null };
         }
@@ -320,7 +502,7 @@ export function criarClienteApi(baseUrl: string) {
     },
 
     /**
-     * Recupera o acesso pelo cookie (ao carregar/recarregar a página). `anonima` quando não há sessão.
+     * Recupera o acesso (ao carregar a página ou abrir o app). `anonima` quando não há sessão.
      * Reentrante: chamadas simultâneas (e de outras abas) viram uma só renovação por vez.
      */
     async restaurarSessao(): Promise<SituacaoRenovacao> {
@@ -329,11 +511,13 @@ export function criarClienteApi(baseUrl: string) {
     },
 
     /**
-     * Encerra a sessão no servidor (idempotente). Só esquece o acesso local se o servidor confirmou:
-     * erro de rede ou resposta não 2xx volta como erro, para a interface não anunciar uma saída que
-     * não aconteceu.
+     * Encerra a sessão no servidor (idempotente). Na web, só esquece o acesso local se o servidor
+     * confirmou: erro de rede ou resposta não 2xx volta como erro, para a interface não anunciar uma
+     * saída que não aconteceu. No modo `corpo`, os tokens do aparelho são sempre apagados; o erro diz
+     * apenas que o servidor não confirmou.
      */
-    async sair(): Promise<Resultado<null>> {
+    async sair(): Promise<ResultadoSaida> {
+      if (opcoes) return sairPorCorpo(opcoes.armazenamento);
       const resultado = await protegerRede(async () =>
         interpretarSemCorpo(await cliente.POST('/v1/autenticacao/sair', { body: {} })),
       );

@@ -39,7 +39,11 @@ Requisitos já aprovados:
 
 ## 5. Componentes atuais
 
-Nenhum. Nada foi implementado.
+Web: padrões em `DESIGN.md` §9.
+
+App (`apps/mobile/src/componentes`, spec 0010): `Tela`, `Botao` (principal e secundário), `Campo`, `Aceite`, `Texto` e `Alerta`, com NativeWind; alvo de toque de 48 em `style` (o `rem` do NativeWind no nativo é 14). Tokens em `apps/mobile/src/tema/tokens.ts`, copiados das cores neutras de `apps/web/app/globals.css` (duplicados; sem pacote compartilhado). O teste cobre o contraste de texto.
+
+> ⚠ Pendência: cor `borda` com contraste de cerca de 1,4 a 1,6:1 (claro e escuro), abaixo de 3:1 (WCAG 1.4.11) — impacto: acessibilidade de campos e botões secundários — dono: Bruno Lucildo
 
 ## 6. Receita para adicionar um componente
 

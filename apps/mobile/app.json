@@ -1,0 +1,12 @@
+{
+  "expo": {
+    "name": "Corteo",
+    "slug": "corteo",
+    "version": "0.0.0",
+    "scheme": "corteo",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "platforms": ["android", "ios"],
+    "plugins": ["expo-router", "expo-secure-store"]
+  }
+}

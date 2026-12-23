@@ -9,13 +9,13 @@
 
 ## 1. Baseline
 
-Medido em 2026-12-22 (Windows 11, Node 24.20.0): esqueleto da spec 0001, atualizado em 2026-12-23, ao fim da spec 0009:
+Medido em 2026-12-22 (Windows 11, Node 24.20.0): esqueleto da spec 0001, atualizado em 2026-12-23, com o código da spec 0010:
 
 | Suíte | Comando | Resultado |
 | --- | --- | --- |
-| Unitário e de app (sem Docker) | `pnpm test` | 648 testes (609 em `apps/api` e 39 em `apps/web`, lógica pura; sem testes de componente), todos passando (spec 0009) |
-| Integração (exige Docker) | `pnpm test:integration` | 385 testes, todos passando (spec 0009) |
-| E2E Playwright (chromium) | `pnpm test:e2e` | 170 testes (API e web), todos passando (spec 0009) |
+| Unitário e de app (sem Docker) | `pnpm test` | 748 testes (609 em `apps/api`, 39 em `apps/web` com lógica pura, 31 em `packages/cliente-api` e 69 em `apps/mobile`, de componente e unitários), todos passando (spec 0010) |
+| Integração (exige Docker) | `pnpm test:integration` | 385 testes, todos passando (spec 0010) |
+| E2E Playwright (chromium) | `pnpm test:e2e` | 177 testes (API, web e cliente em modo `corpo`), todos passando (spec 0010) |
 
 Cobertura e tempo de CI não foram medidos. `QUALITY.md` não existe e deve nascer quando houver a primeira medição de cobertura.
 
@@ -49,7 +49,7 @@ Ferramentas e versões: ADR 0016 (`proposto`).
 | `pnpm test:integration` | testes `*.integration.spec.ts`, com PostgreSQL real em contêiner próprio | sim |
 | `pnpm deps:verificar` | regras de dependência de `ARCHITECTURE.md` §5.2 (dependency-cruiser) | não |
 | `pnpm deps:verificar:prova` | prova que a verificação detecta violação | não |
-| `pnpm verificar:contrato` | prova que mudar o OpenAPI quebra o typecheck da web | não |
+| `pnpm verificar:contrato` | prova que mudar o OpenAPI quebra o typecheck da web e do app | não |
 | `pnpm test:all` | `test`, `test:integration` e `test:e2e` em sequência, parando na primeira falha | sim |
 
 **Convenção:** arquivo `*.integration.spec.ts` = exige Docker; só roda em `pnpm test:integration`. `*.spec.ts` comum roda sem Docker.
@@ -76,7 +76,7 @@ pnpm --filter @corteo/api run build && pnpm --filter @corteo/api run start
 pnpm --filter @corteo/web run dev
 ```
 
-Ordem obrigatória: `db:up` → `db:papeis` → `db:migrate`. Um `.env` criado antes da spec 0002 precisa ser refeito a partir de `.env.example` (nova `DATABASE_ADMIN_URL`; `DATABASE_URL` passa a usar `corteo_app`). Para criar uma barbearia: `pnpm --filter @corteo/api run barbearia:criar --nome <nome> --fuso <IANA>`. Para o primeiro administrador (a conta precisa já estar cadastrada): `pnpm --filter @corteo/api run vinculo:criar-administrador --email <e-mail> --codigo <código>`. O app mobile ainda não existe (Fase 4).
+Ordem obrigatória: `db:up` → `db:papeis` → `db:migrate`. Um `.env` criado antes da spec 0002 precisa ser refeito a partir de `.env.example` (nova `DATABASE_ADMIN_URL`; `DATABASE_URL` passa a usar `corteo_app`). Para criar uma barbearia: `pnpm --filter @corteo/api run barbearia:criar --nome <nome> --fuso <IANA>`. Para o primeiro administrador (a conta precisa já estar cadastrada): `pnpm --filter @corteo/api run vinculo:criar-administrador --email <e-mail> --codigo <código>`. O app mobile roda com `pnpm --filter @corteo/mobile run android` (`DEVELOPMENT.md` §0.0).
 
 ## 5. Checklist manual
 
@@ -93,6 +93,7 @@ Ordem obrigatória: `db:up` → `db:papeis` → `db:migrate`. Um `.env` criado a
 - [ ] Android e iOS (aparelho ou emulador), em telas pequenas e grandes.
 - [ ] Tema claro e escuro; estados vazio, carregando e erro.
 - [ ] Permissão e recebimento de notificação push (Fase 2 em diante).
+- [ ] Roteiro específico da spec, no plano (0010: `.plans/0010-app-esqueleto-login-plan.md` §6). **Ainda não executado; iOS não verificado (sem macOS).**
 
 **API**
 - [ ] Resposta de erro no formato definido em `API.md`.

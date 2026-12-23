@@ -9,12 +9,14 @@
   "scripts": {
     "gerar": "openapi-typescript ../../apps/api/openapi.json -o src/gerado/api.d.ts",
     "lint": "eslint .",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
   },
   "dependencies": {
     "openapi-fetch": "^0.17.0"
   },
   "devDependencies": {
-    "openapi-typescript": "^7.13.0"
+    "openapi-typescript": "^7.13.0",
+    "vitest": "^5.1.2"
   }
 }

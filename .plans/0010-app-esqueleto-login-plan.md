@@ -1,6 +1,6 @@
 # Plano — Esqueleto do app mobile com login
 
-- **Status:** pronto para implementar
+- **Status:** implementação feita; **NÃO concluído** (checklist manual em Android pendente; iOS não verificado)
 - **Slug:** app-esqueleto-login
 - **Spec:** `.specs/0010-app-esqueleto-login.md`
 - **Data:** 2026-12-22
@@ -8,6 +8,20 @@
 - **Branch sugerida:** feat/0010-app-esqueleto-login
 - **Depende de (planos):** 0001-plataforma-esqueleto-plan, 0003-identidade-login-plan, 0005-identidade-vinculos-papeis-plan (os arquivos desses planos são escritos por outros agentes)
 - **Bloqueios herdados da spec:** nenhuma pergunta bloqueante na spec. Bloqueios do plano: comandos dos gates de `QA.md` ainda "A DEFINIR" até a 0001; validação do Advisor pendente (ver Perguntas abertas).
+
+## Situação (2026-12-23)
+- Fatias 1 a 7: código, testes e documentos (ADR 0032) prontos.
+- **Falta:** executar o checklist §6 no emulador Android e registrar a evidência. O app nunca rodou em emulador, aparelho ou Expo Go.
+- **iOS: não verificado (sem macOS); só o bundle foi gerado.**
+
+### Pendências para o PR
+- Checklist manual em Android (§6) não executado; iOS não verificado.
+- Cliente em modo `corpo`: o tempo limite vale até os cabeçalhos; a leitura do corpo da resposta não tem limite.
+- Aviso positivo (conta criada, entrada concluída) usa o estilo de erro; o anúncio do aviso no iOS não foi tratado (`accessibilityLiveRegion` é do Android).
+- A tela de login mostra o estado da saúde em texto técnico ("API ok, banco ok").
+- `userInterfaceStyle` em build próprio no Android pode exigir `expo-system-ui` (no Expo Go não é preciso); a conferir.
+- O `override` de `@react-native/metro-config` é global ao monorepo; rever ao atualizar o SDK.
+- Bordas com contraste abaixo de 3:1 (`DESIGN.md`).
 
 ## Reconciliação com o Advisor (2026-12-23)
 **Prevalece** sobre as seções seguintes (rotas, caminhos, fatias, riscos e perguntas antigas).
@@ -100,7 +114,7 @@
 E2E nativo fica fora (exceção em RULES §2.4).
 
 ### 6. Checklist manual no emulador
-**Preparo** (hoje não há SDK Android nem Java na máquina): instalar o Android Studio com SDK, Platform-Tools e um AVD com Google Play; definir `ANDROID_HOME` e pôr `platform-tools` no `PATH`; `adb devices` deve listar o emulador. O Expo Go do SDK 58 é instalado pelo próprio Expo CLI; não é preciso compilar o app.
+**Situação: não executado.** **Preparo** (`DEVELOPMENT.md` §0.0): instalar o Android Studio com SDK, Platform-Tools e um AVD com Google Play; definir `ANDROID_HOME` (ex.: `D:\Android\Sdk`) e pôr `platform-tools` no `PATH`; `adb devices` deve listar o emulador. O Expo Go do SDK 58 é instalado pelo próprio Expo CLI; não é preciso compilar o app.
 
 1. `pnpm db:up`, `db:papeis`, `db:migrate`; criar duas barbearias (`barbearia:criar`); subir API e web; `pnpm --filter @corteo/mobile run android`.
 2. No navegador do emulador, abrir `http://10.0.2.2:3000/v1/saude`. Se falhar: `adb reverse tcp:3000 tcp:3000` e `EXPO_PUBLIC_API_URL=http://localhost:3000`.
@@ -108,10 +122,10 @@ E2E nativo fica fora (exceção em RULES §2.4).
 4. Código inválido (mensagem única); código válido → nome da barbearia e papel "cliente".
 5. Fechar o app à força e reabrir → continua logado.
 6. Segundo código → trocar de barbearia → os dados mudam.
-7. Papéis: `vinculo:criar-administrador` em conta **ainda sem vínculo** naquela barbearia → orientação para a web; pela web, mudar um vínculo para barbeiro → o app mostra o papel.
+7. Papéis: `vinculo:criar-administrador` em conta **ainda sem vínculo** naquela barbearia → orientação para a web; pela web, mudar um vínculo para barbeiro → **fechar e reabrir o app** → mostra o papel (o app não recarrega os vínculos sozinho).
 8. Renovação: esperar mais de 15 min e agir → segue sem login. Encerrar a sessão pela web → próxima ação leva ao login.
 9. Modo avião: erro com "Tentar novamente", sem perder o digitado nem a sessão; sair sem rede → login e aviso.
-10. Tema escuro e claro; TalkBack nos controles; fonte ampliada; um AVD pequeno e um grande.
+10. Tema escuro e claro; TalkBack nos controles; fonte ampliada; um AVD pequeno e um grande; teclado aberto no login, cadastro e código sem cobrir o campo nem o botão.
 11. `adb logcat` durante o fluxo: sem e-mail, senha ou token. Sair, reabrir → login.
 12. Registrar no modelo de `QA.md` §7, sem dados pessoais, com "**iOS: não verificado (sem macOS); só o bundle foi gerado**".
 
@@ -174,13 +188,13 @@ API própria via cliente gerado (`packages/`), timeout curto com retry só em le
 ## Fatias de implementação
 | # | Fatia | Requisitos | Testes | Status |
 | - | ----- | ---------- | ------ | ------ |
-| 1 | Caminho mais fino: `apps/mobile` sobe, abre o login e chama uma função tipada do cliente gerado (ex.: saúde da API), com o runner de componente configurado | R1, R9 | Componente: a tela de login renderiza; integração leve: a função tipada é chamada com a base URL configurada; gate de tipos e lint (comandos A DEFINIR na 0001) | pendente |
-| 2 | Sessão: login, logout, armazenamento seguro, renovação transparente | R3, R4, R10 | Componente: login válido/ inválido, sair remove tokens, sessão persiste ao remontar; unitário: fila única de refresh, refresh recusado → login; teste de log sem PII | pendente |
-| 3 | Cadastro com aceite dos termos e login automático | R2, R10 | Componente: validação por campo, termos obrigatórios, sucesso parcial → login normal | pendente |
-| 4 | Entrada por código e vazio "sem vínculo" | R5 | Componente: código válido cria vínculo e segue; inválido mostra mensagem única; estado vazio | pendente |
-| 5 | Escolha da barbearia ativa e cabeçalho em todas as chamadas | R6 | Unitário: o cliente HTTP envia `X-Barbearia` da barbearia ativa; componente: trocar muda os dados exibidos | pendente |
-| 6 | Início por papel (cliente, barbeiro, administrador→web) | R7 | Componente: nome da barbearia e papel; mensagem do administrador | pendente |
-| 7 | Tema, estados, acessibilidade e fechamento (checklist manual, docs, ADR) | R8, R9, R10 | Componente: tema escuro, rótulos, área tocável 44 pt/48 dp; manual: checklist `QA.md` §5 em Android e iOS (quando possível); E2E nativo fora do escopo | pendente |
+| 1 | Caminho mais fino: `apps/mobile` sobe, abre o login e chama uma função tipada do cliente gerado (ex.: saúde da API), com o runner de componente configurado | R1, R9 | Componente: a tela de login renderiza; integração leve: a função tipada é chamada com a base URL configurada; gate de tipos e lint (comandos A DEFINIR na 0001) | concluída |
+| 2 | Sessão: login, logout, armazenamento seguro, renovação transparente | R3, R4, R10 | Componente: login válido/ inválido, sair remove tokens, sessão persiste ao remontar; unitário: fila única de refresh, refresh recusado → login; teste de log sem PII | concluída |
+| 3 | Cadastro com aceite dos termos e login automático | R2, R10 | Componente: validação por campo, termos obrigatórios, sucesso parcial → login normal | concluída |
+| 4 | Entrada por código e vazio "sem vínculo" | R5 | Componente: código válido cria vínculo e segue; inválido mostra mensagem única; estado vazio | concluída |
+| 5 | Escolha da barbearia ativa e cabeçalho em todas as chamadas | R6 | Unitário: o cliente HTTP envia `X-Barbearia` da barbearia ativa; componente: trocar muda os dados exibidos | concluída |
+| 6 | Início por papel (cliente, barbeiro, administrador→web) | R7 | Componente: nome da barbearia e papel; mensagem do administrador | concluída |
+| 7 | Tema, estados, acessibilidade e fechamento (checklist manual, docs, ADR) | R8, R9, R10 | Componente: tema escuro, rótulos, área tocável 44 pt/48 dp; manual: checklist `QA.md` §5 em Android e iOS (quando possível); E2E nativo fora do escopo | concluída (checklist manual pendente) |
 
 ## Arquivos previstos
 - `apps/mobile/` (`app/` rotas, `src/api`, `src/sessao`, `src/telas`, `src/tema`, config Expo e NativeWind) — o app
