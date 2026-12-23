@@ -19,16 +19,20 @@ export interface CampoExcecao {
   obrigatorio?: (valores: Valores) => boolean;
 }
 
-interface Propriedades {
+interface Propriedades<T> {
   rotulo: string;
   botao: string;
   sucesso: string;
   campos: CampoExcecao[];
   /** Presente na edição: os valores salvos, nos formatos dos campos. */
   inicial?: Valores;
+  /** Na criação: valores já preenchidos. */
+  padrao?: Valores;
+  /** Para quem fecha o formulário por fora (diálogo) saber se há o que descartar. */
+  aoMudarSujo?: (sujo: boolean) => void;
   /** Na criação recebe todos os campos; na edição, só os alterados. */
-  enviar: (valores: Valores) => Promise<Resultado<unknown>>;
-  aoSalvar: (aviso: string) => void;
+  enviar: (valores: Valores) => Promise<Resultado<T>>;
+  aoSalvar: (aviso: string, dados: T) => void;
   aoProibir: () => Promise<void>;
   /** Fecha a edição sem salvar. */
   aoCancelar?: () => void;
@@ -37,14 +41,16 @@ interface Propriedades {
 }
 
 /** Criação ou edição de uma exceção: erro por campo, foco no primeiro e aviso de saída. */
-export function FormularioExcecao(propriedades: Propriedades) {
+export function FormularioExcecao<T>(propriedades: Propriedades<T>) {
   const { rotulo, botao, sucesso, campos, inicial, enviar } = propriedades;
-  const { aoSalvar, aoProibir, aoCancelar, aoSumir } = propriedades;
+  const { aoSalvar, aoProibir, aoCancelar, aoSumir, padrao, aoMudarSujo } = propriedades;
   const editando = inicial !== undefined;
   const prefixo = useId();
   const formulario = useRef<HTMLFormElement>(null);
   const vazios = (): Valores =>
-    Object.fromEntries(campos.map((campo) => [campo.nome, campo.opcoes?.[0]?.[0] ?? '']));
+    Object.fromEntries(
+      campos.map((campo) => [campo.nome, padrao?.[campo.nome] ?? campo.opcoes?.[0]?.[0] ?? '']),
+    );
   const [base] = useState(() => inicial ?? vazios());
   const [valores, setValores] = useState(base);
   const [erros, setErros] = useState<Valores>({});
@@ -52,6 +58,7 @@ export function FormularioExcecao(propriedades: Propriedades) {
   const [enviando, setEnviando] = useState(false);
   const sujo = campos.some(({ nome }) => valores[nome] !== base[nome]);
   useAvisoDeSaida(sujo);
+  useEffect(() => aoMudarSujo?.(sujo), [sujo, aoMudarSujo]);
 
   // Ao abrir a edição, o foco vai para o primeiro campo.
   useEffect(() => {
@@ -98,7 +105,7 @@ export function FormularioExcecao(propriedades: Propriedades) {
     setEnviando(false);
     if (resultado.ok) {
       if (!editando) setValores(base);
-      aoSalvar(sucesso);
+      aoSalvar(sucesso, resultado.dados);
       return;
     }
     const { erro } = resultado;

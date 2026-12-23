@@ -66,6 +66,7 @@ Guardas globais que negam por padrão (`GuardaAutenticacao` e depois `GuardaBarb
 | Agendamentos: consultar (0011) | os seus | os do seu profissional | todos |
 | Agendamentos: cancelar (0011) | o seu, até 2 h antes | não | antes do início |
 | Agendamentos: observações / motivo e ator do histórico (0011) | sim / não | sim / não | sim / sim |
+| Agenda: editar, ler a agenda, contagem e profissionais disponíveis (0014) | não | não | sim |
 | Horários disponíveis: consultar (0012) | sim, de 1 h a 7 dias | sim | sim |
 | Horários disponíveis: desconsiderar um agendamento (0012) | só o seu | não | qualquer um |
 
@@ -80,6 +81,8 @@ A web esconde o que o papel não permite, mas quem decide é a API.
 **Clientes (spec 0009, ADR 0031 `proposto`):** dado pessoal; as quatro rotas só com `@Papeis('administrador')`, com filtro por `tenant_id` além da RLS. CPF mascarado na lista e nas respostas de escrita; completo só no detalhe. `contaId` não sai nem entra. Entrar por código não se liga a cadastro manual com o mesmo e-mail (não verificado). O `409` de CPF não identifica o outro cliente. O erro do driver traz o CPF: o repositório o troca por erro de domínio, e logs registram só o tipo. Na web, o termo buscado e o CPF não vão para a URL nem para o `localStorage`. O ator não é reconfirmado na transação e a leitura do CPF não é auditada (premissas).
 
 **Agendamentos (spec 0011, ADR 0033 `proposto`):** o escopo do papel é somado a toda consulta, além da RLS; consulta fora do escopo é `404`, cancelamento alheio na mesma barbearia é `403`. Do cliente, barbeiro e cliente recebem só o nome. Observações são texto livre e podem conter dado pessoal; também o barbeiro do agendamento as lê. Observações e motivo não vão para log, erro, evento nem auditoria: o erro do banco que os traz é trocado por erro de domínio sem `cause`. O `409` não revela o outro agendamento. O ator não é reconfirmado na transação (premissa).
+
+**Agenda do administrador (spec 0014, ADR 0036 `proposto`):** as rotas novas e o `PATCH` só com `@Papeis('administrador')`, com filtro por `tenant_id` além da RLS; agendamento de outra barbearia é `404`. A agenda não traz observações nem motivo (de exceção ou de cancelamento). O aviso de afetados devolve só identificador, data e hora. No banco, `cliente_id`, `origem` e autor continuam sem `UPDATE`, e o item só pode ser apagado, não alterado. O ator não é reconfirmado na transação (premissa).
 
 **Horários disponíveis (spec 0012, ADR 0034 `proposto`):** a resposta só traz instantes e horas; não revela cliente, agendamento, motivo da indisponibilidade nem qual profissional está livre em "qualquer". Toda leitura filtra por barbearia, além da RLS; agendamento a desconsiderar de outra barbearia é `404`, e o de outro cliente, `403`. A janela do cliente também vale na criação. Entradas limitadas (uma data, até 20 serviços); não há limite de requisições próprio para a rota.
 
@@ -135,7 +138,7 @@ Registro de operações administrativas relevantes (contexto §7), nos grupos ap
 
 **Implementado (spec 0009):** grupo `clientes` (criado, alterado, ativado, desativado), alvo `cliente`; `detalhes.campos` traz só os **nomes** dos campos alterados. O cadastro automático tem como ator a conta que causou o vínculo; a migration e a CLI, `cli`. Sem rota de consulta. Grupo fora dos quatro aprovados acima (premissa não confirmada).
 
-**Implementado (spec 0011):** grupo `agendamentos` (criado, cancelado), só quando o ator é administrador, alvo `agendamento`, sem `detalhes`. Gravado na transação do fato. Sem rota de consulta. Editar e reagendar chegam na spec 0014.
+**Implementado (spec 0011):** grupo `agendamentos` (criado, cancelado), só quando o ator é administrador, alvo `agendamento`, sem `detalhes`. Gravado na transação do fato. Sem rota de consulta. **Spec 0014:** `agendamento.alterado`, só quando o ator é administrador e houve mudança, com `detalhes.campos` contendo apenas NOMES (`profissionalId`, `servicos`, `inicio`, `observacoes`).
 
 > ⚠ A DEFINIR: retenção da auditoria e campos adicionais (os atuais são premissa) — impacto: LGPD — dono: Bruno Lucildo
 

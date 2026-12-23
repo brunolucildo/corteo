@@ -12,6 +12,7 @@ export function MenuLinks() {
     { href: '/area/barbearias', rotulo: 'Barbearias' },
     ...(selecionada?.papel === 'administrador'
       ? [
+          { href: '/area/agenda', rotulo: 'Agenda' },
           { href: '/area/clientes', rotulo: 'Clientes' },
           { href: '/area/profissionais', rotulo: 'Profissionais' },
           { href: '/area/servicos', rotulo: 'Serviços' },

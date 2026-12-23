@@ -3,6 +3,7 @@ import { ConsultarFusoDaBarbearia } from '../../nucleo/barbearia/application/con
 import { PublicadorEventos } from '../../shared/eventos.js';
 import { ExecutorTransacional } from '../../shared/executor-transacional.js';
 import { Relogio } from '../../shared/relogio.js';
+import { AgendamentosAfetados } from './application/horarios/afetados.js';
 import { ConsultarDisponibilidade } from './application/horarios/consultar-disponibilidade.js';
 import { GerirAusencias, GerirBloqueios, GerirFolgas } from './application/horarios/excecoes.js';
 import { AlterarDiaDaJornada, ConsultarJornada } from './application/horarios/jornada.js';
@@ -83,8 +84,17 @@ export const PROVIDERS_DE_HORARIOS: Provider[] = [
       relogio: Relogio,
       fuso: ConsultarFusoDaBarbearia,
       publicador: PublicadorEventos,
+      agendamentos: AgendamentosAfetados,
     ): GerirFolgas =>
-      new GerirFolgas(executor, profissionais, repositorio, relogio, fuso, publicador),
+      new GerirFolgas(
+        executor,
+        profissionais,
+        repositorio,
+        relogio,
+        fuso,
+        publicador,
+        agendamentos,
+      ),
     inject: [
       ExecutorTransacional,
       RepositorioProfissional,
@@ -92,6 +102,7 @@ export const PROVIDERS_DE_HORARIOS: Provider[] = [
       Relogio,
       ConsultarFusoDaBarbearia,
       PublicadorEventos,
+      AgendamentosAfetados,
     ],
   },
   { provide: RepositorioAusencias, useFactory: () => new RepositorioAusenciasPostgres() },
@@ -104,8 +115,17 @@ export const PROVIDERS_DE_HORARIOS: Provider[] = [
       relogio: Relogio,
       fuso: ConsultarFusoDaBarbearia,
       publicador: PublicadorEventos,
+      agendamentos: AgendamentosAfetados,
     ): GerirAusencias =>
-      new GerirAusencias(executor, profissionais, repositorio, relogio, fuso, publicador),
+      new GerirAusencias(
+        executor,
+        profissionais,
+        repositorio,
+        relogio,
+        fuso,
+        publicador,
+        agendamentos,
+      ),
     inject: [
       ExecutorTransacional,
       RepositorioProfissional,
@@ -113,6 +133,7 @@ export const PROVIDERS_DE_HORARIOS: Provider[] = [
       Relogio,
       ConsultarFusoDaBarbearia,
       PublicadorEventos,
+      AgendamentosAfetados,
     ],
   },
   { provide: RepositorioBloqueios, useFactory: () => new RepositorioBloqueiosPostgres() },
@@ -125,8 +146,17 @@ export const PROVIDERS_DE_HORARIOS: Provider[] = [
       relogio: Relogio,
       fuso: ConsultarFusoDaBarbearia,
       publicador: PublicadorEventos,
+      agendamentos: AgendamentosAfetados,
     ): GerirBloqueios =>
-      new GerirBloqueios(executor, profissionais, repositorio, relogio, fuso, publicador),
+      new GerirBloqueios(
+        executor,
+        profissionais,
+        repositorio,
+        relogio,
+        fuso,
+        publicador,
+        agendamentos,
+      ),
     inject: [
       ExecutorTransacional,
       RepositorioProfissional,
@@ -134,6 +164,7 @@ export const PROVIDERS_DE_HORARIOS: Provider[] = [
       Relogio,
       ConsultarFusoDaBarbearia,
       PublicadorEventos,
+      AgendamentosAfetados,
     ],
   },
 ];

@@ -13,7 +13,9 @@ export const eventoDominio = pgTable(
     tenantId: colunaTenantId(),
     tipo: text('tipo').notNull(),
     agregadoId: uuid('agregado_id').notNull(),
-    dados: jsonb('dados').$type<Record<string, string>>().notNull(),
+    dados: jsonb('dados')
+      .$type<Record<string, string | boolean | Record<string, string>>>()
+      .notNull(),
     ocorridoEm: timestamp('ocorrido_em', { withTimezone: true }).notNull(),
   },
   (t) => [indicePorTenant('evento_dominio', t.tenantId)],

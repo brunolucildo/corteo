@@ -29,7 +29,8 @@ const STATUS_SQL = sql.raw(STATUS.map((s) => `'${s}'`).join(', '));
 
 /**
  * Agendamento (spec 0011). Com RLS por barbearia; a aplicação nunca apaga e só altera `status`,
- * `motivo_cancelamento` e `atualizado_em`. A não sobreposição por profissional é a restrição de
+ * `motivo_cancelamento`, `atualizado_em` e, na edição (migration 0017), `profissional_id`, `inicio`,
+ * `fim` e `observacoes`. A não sobreposição por profissional é a restrição de
  * exclusão `agendamento_sem_sobreposicao`, escrita em SQL na migration (o Drizzle não a representa).
  * TEXTO LIVRE (`observacoes`, `motivo_cancelamento`): nunca em log, evento, auditoria ou erro.
  */
@@ -88,7 +89,7 @@ export const agendamento = pgTable(
   ],
 );
 
-/** Cópia do serviço no momento da criação (R2). Inserido, nunca alterado nem apagado. */
+/** Cópia do serviço no momento em que entrou (R2). Nunca alterado; só a edição o apaga (0017). */
 export const agendamentoItem = pgTable(
   'agendamento_item',
   {

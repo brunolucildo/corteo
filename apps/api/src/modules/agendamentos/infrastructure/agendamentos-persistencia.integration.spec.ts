@@ -337,15 +337,15 @@ describe('agendamentos: persistência, concorrência, grants, RLS, FKs, itens, e
   });
 
   describe('grants, RLS e chaves estrangeiras entre barbearias', () => {
-    it('papel da aplicação não altera nem apaga o que é fato: só status, motivo e atualizado_em mudam', async () => {
+    it('papel da aplicação não altera nem apaga o que é fato: cliente, origem, autor, item e histórico', async () => {
       const prof = await novoProfissional('Grants');
       const criado = await criarAdmin(prof, '17:00');
       const tentativas: Array<[string, string]> = [
-        ["update agendamento set inicio = inicio + interval '1 hour' where id = $1", criado.id],
-        ["update agendamento set observacoes = 'x' where id = $1", criado.id],
+        ['update agendamento set cliente_id = gen_random_uuid() where id = $1', criado.id],
+        ["update agendamento set origem = 'cliente' where id = $1", criado.id],
+        ['update agendamento set criado_por_conta_id = gen_random_uuid() where id = $1', criado.id],
         ['delete from agendamento where id = $1', criado.id],
         ["update agendamento_item set nome = 'x' where agendamento_id = $1", criado.id],
-        ['delete from agendamento_item where agendamento_id = $1', criado.id],
         [
           "update agendamento_historico_status set status_novo = 'x' where agendamento_id = $1",
           criado.id,

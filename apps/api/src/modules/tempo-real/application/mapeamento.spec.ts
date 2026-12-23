@@ -110,6 +110,8 @@ describe('mapeamento dos eventos de domínio para o tempo real', () => {
     const evento: AgendamentoAlterado = {
       nome: 'AgendamentoAlterado',
       ...dados,
+      mudouHorario: true,
+      mudouProfissional: true,
       anterior: {
         profissionalId: 'p-0',
         inicio: '2027-01-08T13:00:00.000Z',
@@ -127,10 +129,45 @@ describe('mapeamento dos eventos de domínio para o tempo real', () => {
     expect(envios[2]!.evento).toMatchObject({ profissionalId: 'p-0', dataInicio: '2027-01-08' });
   });
 
+  it('editar só observações não emite disponibilidade.alterada (só o agendamento)', () => {
+    const evento: AgendamentoAlterado = {
+      nome: 'AgendamentoAlterado',
+      ...dados,
+      mudouHorario: false,
+      mudouProfissional: false,
+      anterior: {
+        profissionalId: 'p-1',
+        inicio: dados.inicio,
+        fim: dados.fim,
+      },
+    };
+    expect(mapearCom(evento).map((e) => e.evento.tipo)).toEqual(['agendamento.alterado']);
+  });
+
+  it('mudar só o fim (serviços) libera o trecho: emite disponibilidade.alterada', () => {
+    const evento: AgendamentoAlterado = {
+      nome: 'AgendamentoAlterado',
+      ...dados,
+      mudouHorario: false,
+      mudouProfissional: false,
+      anterior: {
+        profissionalId: 'p-1',
+        inicio: dados.inicio,
+        fim: '2027-01-11T15:00:00.000Z',
+      },
+    };
+    expect(mapearCom(evento).map((e) => e.evento.tipo)).toEqual([
+      'agendamento.alterado',
+      'disponibilidade.alterada',
+    ]);
+  });
+
   it('remarcar no mesmo dia e com o mesmo profissional não avisa a data antiga', () => {
     const evento: AgendamentoAlterado = {
       nome: 'AgendamentoAlterado',
       ...dados,
+      mudouHorario: true,
+      mudouProfissional: true,
       anterior: {
         profissionalId: 'p-1',
         inicio: '2027-01-11T15:00:00.000Z',
@@ -149,6 +186,8 @@ describe('mapeamento dos eventos de domínio para o tempo real', () => {
     const evento: AgendamentoAlterado = {
       nome: 'AgendamentoAlterado',
       ...dados,
+      mudouHorario: true,
+      mudouProfissional: true,
       anterior: {
         profissionalId: 'p-0',
         inicio: '2027-01-11T15:00:00.000Z',
@@ -161,6 +200,17 @@ describe('mapeamento dos eventos de domínio para o tempo real', () => {
       { tipo: 'disponibilidade.alterada', profissionalId: 'p-1', dataInicio: '2027-01-11' },
       { tipo: 'disponibilidade.alterada', profissionalId: 'p-0', dataInicio: '2027-01-11' },
     ]);
+  });
+
+  it('editar sem mudar horário, fim nem profissional não avisa disponibilidade', () => {
+    const evento: AgendamentoAlterado = {
+      nome: 'AgendamentoAlterado',
+      ...dados,
+      mudouHorario: false,
+      mudouProfissional: false,
+      anterior: { profissionalId: 'p-1', inicio: dados.inicio, fim: dados.fim },
+    };
+    expect(mapearCom(evento).map((e) => e.evento.tipo)).toEqual(['agendamento.alterado']);
   });
 
   it.each([

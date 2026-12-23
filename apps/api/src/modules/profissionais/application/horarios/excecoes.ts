@@ -4,7 +4,7 @@ import type {
   TransacaoBanco,
 } from '../../../../shared/executor-transacional.js';
 import type { ConsultarFusoDaBarbearia } from '../../../../nucleo/barbearia/application/consultar-fuso-da-barbearia.js';
-import { dataLocal } from '../../../../shared/fuso.js';
+import { dataLocal, minutoLocal, primeiroInstante } from '../../../../shared/fuso.js';
 import type { Paginacao } from '../../../../shared/paginacao.js';
 import type { Relogio } from '../../../../shared/relogio.js';
 import { ehUuid } from '../../../../shared/uuid.js';
@@ -18,8 +18,9 @@ import {
   type EntradaExcecao,
   type TipoAusencia,
 } from '../../domain/horarios/excecoes.js';
-import { textoDoMinuto } from '../../domain/horarios/horario.js';
+import { MINUTOS_DO_DIA, textoDoMinuto } from '../../domain/horarios/horario.js';
 import { ProfissionalNaoEncontradoError } from '../erros.js';
+import type { AgendamentosAfetados } from './afetados.js';
 import { avisarDisponibilidade, type PeriodoAfetado } from './avisos.js';
 import type { RepositorioProfissional } from '../portas.js';
 import type {
@@ -52,6 +53,32 @@ export type BloqueioVisto = Identificada & {
   motivo: string | null;
 };
 
+/** Só identificador e início, para o aviso (spec 0014, R15). */
+export interface AgendamentoNoAviso {
+  id: string;
+  inicio: Date;
+  /** Data e hora locais da barbearia. */
+  data: string;
+  hora: string;
+}
+
+export type Criada<V> = V & { agendamentosAfetados: AgendamentoNoAviso[] };
+
+/** Datas e minutos locais que a exceção cobre: `[dataInicio minutoInicio, dataFim minutoFim)`. */
+export interface Cobertura {
+  dataInicio: string;
+  minutoInicio: number;
+  dataFim: string;
+  minutoFim: number;
+}
+
+const DIA_INTEIRO = (dataInicio: string, dataFim: string): Cobertura => ({
+  dataInicio,
+  minutoInicio: 0,
+  dataFim,
+  minutoFim: MINUTOS_DO_DIA,
+});
+
 export interface Alvo {
   barbeariaId: string;
   profissionalId: string;
@@ -71,17 +98,51 @@ export abstract class ExcecoesDoProfissional<D, V extends Identificada> {
     private readonly validar: (entrada: EntradaExcecao, atual?: D) => D,
     private readonly ver: (registro: Registro<D>) => V,
     private readonly publicador: PublicadorEventos,
-    private readonly periodo: (dados: D) => NonNullable<PeriodoAfetado>,
+    private readonly cobertura: (dados: D) => Cobertura,
+    private readonly agendamentos: AgendamentosAfetados,
   ) {}
 
-  async criar(alvo: Alvo, entrada: EntradaExcecao): Promise<V> {
+  /** Só avisa: a exceção é criada mesmo sobre agendamentos, que ficam como estão (R15). */
+  async criar(alvo: Alvo, entrada: EntradaExcecao): Promise<Criada<V>> {
     const dados = this.validar(entrada);
-    return this.escrever(alvo, async (tx, id) => ({
-      resultado: this.ver(
-        await this.repositorio.inserir(tx, alvo.barbeariaId, id, dados, this.relogio.agora()),
-      ),
-      afetados: [this.periodo(dados)],
-    }));
+    return this.escrever(alvo, async (tx, id) => {
+      const gravado = await this.repositorio.inserir(
+        tx,
+        alvo.barbeariaId,
+        id,
+        dados,
+        this.relogio.agora(),
+      );
+      const agendamentosAfetados = await this.cobertos(tx, alvo.barbeariaId, id, dados);
+      return {
+        resultado: { ...this.ver(gravado), agendamentosAfetados },
+        afetados: [this.periodo(dados)],
+      };
+    });
+  }
+
+  private async cobertos(
+    tx: TransacaoBanco,
+    barbeariaId: string,
+    profissionalId: string,
+    dados: D,
+  ): Promise<AgendamentoNoAviso[]> {
+    const { dataInicio, minutoInicio, dataFim, minutoFim } = this.cobertura(dados);
+    const fuso = await this.fusoDaBarbearia.executar(tx, barbeariaId);
+    const de = primeiroInstante(dataInicio, minutoInicio, fuso);
+    const ate = primeiroInstante(dataFim, minutoFim, fuso);
+    // Trecho inteiro dentro de um salto de horário de verão não cobre nada.
+    if (de >= ate) return [];
+    const achados = await this.agendamentos.noPeriodo(tx, barbeariaId, profissionalId, de, ate);
+    return achados.map(({ id, inicio }) => {
+      const data = dataLocal(inicio, fuso);
+      return { id, inicio, data, hora: textoDoMinuto(minutoLocal(data, inicio, fuso)) };
+    });
+  }
+
+  private periodo(dados: D): NonNullable<PeriodoAfetado> {
+    const { dataInicio, dataFim } = this.cobertura(dados);
+    return { dataInicio, dataFim };
   }
 
   async listar(
@@ -201,6 +262,7 @@ export class GerirFolgas extends ExcecoesDoProfissional<DadosFolga, FolgaVista> 
     relogio: Relogio,
     fuso: ConsultarFusoDaBarbearia,
     publicador: PublicadorEventos,
+    agendamentos: AgendamentosAfetados,
   ) {
     super(
       executor,
@@ -214,7 +276,8 @@ export class GerirFolgas extends ExcecoesDoProfissional<DadosFolga, FolgaVista> 
         data: r.data,
       }),
       publicador,
-      (d) => ({ dataInicio: d.data, dataFim: d.data }),
+      (d) => DIA_INTEIRO(d.data, d.data),
+      agendamentos,
     );
   }
 }
@@ -227,6 +290,7 @@ export class GerirAusencias extends ExcecoesDoProfissional<DadosAusencia, Ausenc
     relogio: Relogio,
     fuso: ConsultarFusoDaBarbearia,
     publicador: PublicadorEventos,
+    agendamentos: AgendamentosAfetados,
   ) {
     super(
       executor,
@@ -243,7 +307,8 @@ export class GerirAusencias extends ExcecoesDoProfissional<DadosAusencia, Ausenc
         motivo: r.motivo,
       }),
       publicador,
-      (d) => ({ dataInicio: d.dataInicio, dataFim: d.dataFim }),
+      (d) => DIA_INTEIRO(d.dataInicio, d.dataFim),
+      agendamentos,
     );
   }
 }
@@ -256,6 +321,7 @@ export class GerirBloqueios extends ExcecoesDoProfissional<DadosBloqueio, Bloque
     relogio: Relogio,
     fuso: ConsultarFusoDaBarbearia,
     publicador: PublicadorEventos,
+    agendamentos: AgendamentosAfetados,
   ) {
     super(
       executor,
@@ -272,7 +338,13 @@ export class GerirBloqueios extends ExcecoesDoProfissional<DadosBloqueio, Bloque
         motivo: r.motivo,
       }),
       publicador,
-      (d) => ({ dataInicio: d.data, dataFim: d.data }),
+      (d) => ({
+        dataInicio: d.data,
+        minutoInicio: d.inicioMinuto,
+        dataFim: d.data,
+        minutoFim: d.fimMinuto,
+      }),
+      agendamentos,
     );
   }
 }

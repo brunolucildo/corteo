@@ -24,10 +24,12 @@ interface Propriedades {
   /** Completa a frase "Só administradores veem …". */
   recurso: string;
   children: (barbearia: Vinculo) => ReactNode;
+  /** Telas em grade (agenda). */
+  largo?: boolean;
 }
 
 /** Página só para administrador da barbearia selecionada (quem decide o acesso de fato é a API). */
-export function GuardaAdministrador({ titulo, recurso, children }: Propriedades) {
+export function GuardaAdministrador({ titulo, recurso, children, largo }: Propriedades) {
   const roteador = useRouter();
   const { estado, selecionada } = useBarbearia();
   const destino =
@@ -42,7 +44,7 @@ export function GuardaAdministrador({ titulo, recurso, children }: Propriedades)
   }, [destino, roteador]);
 
   return (
-    <main id="conteudo" className="principal">
+    <main id="conteudo" className={largo ? 'principal principal-larga' : 'principal'}>
       <h1>{titulo}</h1>
       <EstadoBarbearias />
       {selecionada &&

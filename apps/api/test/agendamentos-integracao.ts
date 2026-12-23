@@ -4,8 +4,9 @@
 import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
 import { Global, Module } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
+import { Test, type TestingModule } from '@nestjs/testing';
 import pg from 'pg';
+import { AgendamentosAfetadosModule } from '../src/modules/agendamentos/agendamentos-afetados.module.js';
 import { AgendamentosModule } from '../src/modules/agendamentos/agendamentos.module.js';
 import { CancelarAgendamento } from '../src/modules/agendamentos/application/cancelar-agendamento.js';
 import { ConsultarHorarios } from '../src/modules/agendamentos/application/consultar-horarios.js';
@@ -51,6 +52,9 @@ export class PublicadorGravado extends PublicadorEventos {
 
 export interface Montagem {
   pool: pg.Pool;
+  /** Para os casos de uso sem atalho próprio. */
+  modulo: TestingModule;
+  executor: ExecutorTransacional;
   relogio: RelogioFixo;
   publicador: PublicadorGravado;
   repositorio: RepositorioAgendamento;
@@ -109,7 +113,11 @@ export async function montar(
   const repositorio = opcoes.repositorio?.(new RepositorioAgendamentoPostgres());
 
   let construtor = Test.createTestingModule({
-    imports: [recursosDeTeste(executor, relogio, publicador), AgendamentosModule],
+    imports: [
+      recursosDeTeste(executor, relogio, publicador),
+      AgendamentosAfetadosModule,
+      AgendamentosModule,
+    ],
   });
   if (repositorio) {
     construtor = construtor.overrideProvider(RepositorioAgendamento).useValue(repositorio);
@@ -117,6 +125,8 @@ export async function montar(
   const modulo = await construtor.compile();
   return {
     pool,
+    modulo,
+    executor,
     relogio,
     publicador,
     repositorio: modulo.get(RepositorioAgendamento, { strict: false }),

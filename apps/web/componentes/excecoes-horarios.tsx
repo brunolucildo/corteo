@@ -32,7 +32,7 @@ const CAMPOS_AUSENCIA: CampoExcecao[] = [
   },
 ];
 
-const CAMPOS_BLOQUEIO: CampoExcecao[] = [
+export const CAMPOS_BLOQUEIO: CampoExcecao[] = [
   { nome: 'data', rotulo: 'Data do bloqueio', tipo: 'date', ...LIMITES_DE_DATA },
   { nome: 'inicio', rotulo: 'Hora inicial', tipo: 'time' },
   {
@@ -105,7 +105,7 @@ export function ExcecoesDeHorario({ barbeariaId, profissionalId, ...acoes }: Pro
             enviar={(valores) =>
               cliente.criarFolga(barbeariaId, profissionalId, { data: valores['data'] ?? '' })
             }
-            aoSalvar={aoCriar}
+            aoSalvar={(aviso, dados) => aoCriar(aviso, dados.agendamentosAfetados)}
             aoProibir={acoes.aoProibir}
           />
         )}
@@ -157,7 +157,7 @@ export function ExcecoesDeHorario({ barbeariaId, profissionalId, ...acoes }: Pro
                 motivo: valores['motivo'] || null,
               })
             }
-            aoSalvar={aoCriar}
+            aoSalvar={(aviso, dados) => aoCriar(aviso, dados.agendamentosAfetados)}
             aoProibir={acoes.aoProibir}
           />
         )}
@@ -215,7 +215,7 @@ export function ExcecoesDeHorario({ barbeariaId, profissionalId, ...acoes }: Pro
                 motivo: valores['motivo'] || null,
               })
             }
-            aoSalvar={aoCriar}
+            aoSalvar={(aviso, dados) => aoCriar(aviso, dados.agendamentosAfetados)}
             aoProibir={acoes.aoProibir}
           />
         )}

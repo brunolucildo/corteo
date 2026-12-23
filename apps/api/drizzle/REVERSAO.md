@@ -183,3 +183,13 @@ Exercitada em 2026-12-23 num contêiner descartável: reverter e reaplicar.
 -- Reverta antes o código que a usa. Depois, remova o registro da migration para reaplicar.
 ALTER TABLE servico DROP COLUMN IF EXISTS intervalo_inicio_minutos;
 ```
+
+## 0017_edicao_agendamento
+
+Exercitada em 2026-12-23 num contêiner descartável: reverter, remover o registro e reaplicar.
+
+```sql
+-- Só privilégios: nenhum dado é perdido. Reverta antes o código da edição, que passaria a falhar.
+REVOKE UPDATE ("profissional_id", "inicio", "fim", "observacoes") ON TABLE "agendamento" FROM corteo_app;
+REVOKE DELETE ON TABLE "agendamento_item" FROM corteo_app;
+```

@@ -54,7 +54,7 @@ function este(barbeariaId: string, id: string) {
 const FOLGA_DE_OCUPACAO = 48 * 3_600_000;
 
 /** Itens de cada agendamento, na ordem pedida. */
-async function itensDe(
+export async function itensDe(
   tx: TransacaoBanco,
   barbeariaId: string,
   ids: string[],
@@ -318,7 +318,7 @@ export class RepositorioAgendamentoPostgres extends RepositorioAgendamento {
   auditar(
     tx: TransacaoBanco,
     barbeariaId: string,
-    { acao, agendamentoId, atorContaId, ocorridaEm }: AuditoriaAgendamento,
+    { acao, agendamentoId, atorContaId, ocorridaEm, campos }: AuditoriaAgendamento,
   ): Promise<void> {
     return registrarAuditoria(tx, {
       barbeariaId,
@@ -326,6 +326,7 @@ export class RepositorioAgendamentoPostgres extends RepositorioAgendamento {
       acao,
       ator: { tipo: 'conta', contaId: atorContaId },
       alvo: { tipo: 'agendamento', id: agendamentoId },
+      ...(campos === undefined ? {} : { detalhes: { campos } }),
       ocorridaEm,
     });
   }

@@ -84,6 +84,15 @@ export function mapear(
     },
   ];
   if (origem.nome === 'AgendamentoStatusAlterado' && !origem.liberouHorario) return envios;
+  // Editar só observações (ou serviços sem mudar o fim) não muda o que está livre.
+  if (
+    anterior &&
+    anterior.profissionalId === profissionalId &&
+    anterior.inicio === origem.inicio &&
+    anterior.fim === origem.fim
+  ) {
+    return envios;
+  }
   envios.push(disponibilidade(profissionalId, dataInicio, dataFim));
   if (anterior) {
     const antes = datasDe(anterior.inicio, anterior.fim, fuso);

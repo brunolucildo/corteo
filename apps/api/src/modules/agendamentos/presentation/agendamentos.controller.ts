@@ -1,4 +1,15 @@
-import { Body, Controller, Get, Headers, HttpCode, Param, Post, Query, Res } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Headers,
+  HttpCode,
+  Param,
+  Patch,
+  Post,
+  Query,
+  Res,
+} from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiCreatedResponse,
@@ -21,11 +32,24 @@ import {
 import { objeto } from '../../../shared/corpo-requisicao.js';
 import { TAMANHO_PAGINA_MAXIMO, TAMANHO_PAGINA_PADRAO } from '../../../shared/paginacao.js';
 import { CancelarAgendamento } from '../application/cancelar-agendamento.js';
+import {
+  ConsultarAgenda,
+  ContarAgendamentosPorDia,
+  VISOES,
+} from '../application/consultar-agenda.js';
+import { ConsultarProfissionaisDisponiveis } from '../application/consultar-profissionais-disponiveis.js';
+import { EditarAgendamento } from '../application/editar-agendamento.js';
 import { ConsultarAgendamento, ListarAgendamentos } from '../application/consultar-agendamentos.js';
 import { ConsultarHorarios } from '../application/consultar-horarios.js';
 import { CriarAgendamento } from '../application/criar-agendamento.js';
 import { STATUS_AGENDAMENTO } from '../application/portas.js';
 import type { AgendamentoDetalhado, AgendamentoResumido } from '../application/visao.js';
+import {
+  AgendaDto,
+  ContagemPorDiaDto,
+  EditarAgendamentoDto,
+  ProfissionalDisponivelDto,
+} from './agenda.dto.js';
 import {
   AgendamentoDetalhadoDto,
   AgendamentoDto,
@@ -34,6 +58,7 @@ import {
   CriarAgendamentoDto,
   HorariosDisponiveisDto,
 } from './agendamentos.dto.js';
+import { lerConsultaDaAgenda, lerConsultaDaContagem } from './consulta-agenda.js';
 import { lerConsultaDeAgendamentos } from './consulta-agendamentos.js';
 import { lerConsultaDeHorarios } from './consulta-horarios.js';
 import { traduzirErros } from './erros-http.js';
@@ -89,6 +114,10 @@ export class AgendamentosController {
     private readonly consultarAgendamento: ConsultarAgendamento,
     private readonly listarAgendamentos: ListarAgendamentos,
     private readonly consultarHorarios: ConsultarHorarios,
+    private readonly consultarAgenda: ConsultarAgenda,
+    private readonly contarPorDia: ContarAgendamentosPorDia,
+    private readonly profissionaisDisponiveis: ConsultarProfissionaisDisponiveis,
+    private readonly editarAgendamento: EditarAgendamento,
   ) {}
 
   @Papeis('administrador', 'barbeiro', 'cliente')
@@ -184,6 +213,77 @@ export class AgendamentosController {
     });
   }
 
+  @Papeis('administrador')
+  @Get('agenda')
+  @Rota('consultarAgenda', 'Agenda do dia ou da semana (administrador)')
+  @ApiQuery({ name: 'visao', required: false, enum: VISOES, description: 'Padrão `dia`.' })
+  @ApiQuery({ name: 'data', required: false, type: String, description: 'Padrão: hoje no fuso.' })
+  @ApiQuery({ name: 'profissionalId', required: false, type: String })
+  @ApiOkResponse({ type: AgendaDto })
+  async agenda(
+    @Query() consulta: Record<string, unknown>,
+    @VinculoAutenticado() vinculo: VinculoResolvido,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<AgendaDto> {
+    res.setHeader('Cache-Control', 'no-store');
+    const agenda = await this.consultarAgenda.executar(
+      vinculo.barbeariaId,
+      lerConsultaDaAgenda(consulta),
+    );
+    return { ...agenda, agendamentos: agenda.agendamentos.map(resumoParaDto) };
+  }
+
+  @Papeis('administrador')
+  @Get('contagem-por-dia')
+  @Rota('contarAgendamentosPorDia', 'Total por dia do mês (administrador)')
+  @ApiQuery({ name: 'mes', required: false, type: String, description: 'AAAA-MM; padrão: atual.' })
+  @ApiQuery({ name: 'profissionalId', required: false, type: String })
+  @ApiQuery({ name: 'servicoId', required: false, type: String })
+  @ApiQuery({
+    name: 'status',
+    required: false,
+    type: String,
+    description: 'Um ou mais, por vírgula. Sem ele, cancelados não contam.',
+  })
+  @ApiOkResponse({ type: ContagemPorDiaDto })
+  async contagem(
+    @Query() consulta: Record<string, unknown>,
+    @VinculoAutenticado() vinculo: VinculoResolvido,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<ContagemPorDiaDto> {
+    res.setHeader('Cache-Control', 'no-store');
+    return this.contarPorDia.executar(vinculo.barbeariaId, lerConsultaDaContagem(consulta));
+  }
+
+  @Papeis('administrador')
+  @Get(':id/profissionais-disponiveis')
+  @Rota('consultarProfissionaisDisponiveis', 'Quem pode ficar com o agendamento (administrador)')
+  @ApiQuery({ name: 'inicio', required: false, type: String, description: 'Padrão: o atual.' })
+  @ApiQuery({
+    name: 'servicoIds',
+    required: false,
+    type: String,
+    description: 'Por vírgula; padrão: os atuais.',
+  })
+  @ApiOkResponse({ type: [ProfissionalDisponivelDto] })
+  @ApiResponse({ status: 404, description: 'Inexistente nesta barbearia.' })
+  @ApiResponse({ status: 422, description: 'Não editável, serviço ou horário recusado.' })
+  async disponiveis(
+    @Param('id') id: string,
+    @Query() consulta: Record<string, unknown>,
+    @VinculoAutenticado() vinculo: VinculoResolvido,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<ProfissionalDisponivelDto[]> {
+    res.setHeader('Cache-Control', 'no-store');
+    const { inicio, servicoIds } = consulta;
+    return traduzirErros(() =>
+      this.profissionaisDisponiveis.executar(vinculo.barbeariaId, id, {
+        inicio,
+        servicoIds: typeof servicoIds === 'string' ? servicoIds.split(',') : servicoIds,
+      }),
+    );
+  }
+
   @Papeis('administrador', 'barbeiro', 'cliente')
   @Get(':id')
   @Rota('consultarAgendamento', 'Detalhe com histórico')
@@ -204,6 +304,35 @@ export class AgendamentosController {
           vinculo.papel,
           id,
         ),
+      ),
+    );
+  }
+
+  @Papeis('administrador')
+  @Patch(':id')
+  @Rota('editarAgendamento', 'Edita serviços, profissional, horário e observações (administrador)')
+  @ApiOkResponse({ type: AgendamentoDetalhadoDto, description: 'Também sem mudança nenhuma.' })
+  @ApiResponse({ status: 404, description: 'Inexistente nesta barbearia.' })
+  @ApiResponse({ status: 409, description: 'Horário não disponível (conflito).' })
+  @ApiResponse({ status: 422, description: 'Status, início ou regra violada.' })
+  async editar(
+    @Param('id') id: string,
+    @Body() corpo: EditarAgendamentoDto,
+    @VinculoAutenticado() vinculo: VinculoResolvido,
+    @ContaAutenticada() autenticada: DadosContaAutenticada,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<AgendamentoDetalhadoDto> {
+    res.setHeader('Cache-Control', 'no-store');
+    const { profissionalId, servicoIds, inicio, observacoes } = objeto(corpo);
+    return traduzirErros(async () =>
+      paraDto(
+        await this.editarAgendamento.executar({
+          barbeariaId: vinculo.barbeariaId,
+          contaId: autenticada.contaId,
+          papel: vinculo.papel,
+          id,
+          entrada: { profissionalId, servicoIds, inicio, observacoes },
+        }),
       ),
     );
   }

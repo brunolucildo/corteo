@@ -41,11 +41,15 @@ export abstract class ServicosDaBarbearia {
     barbeariaId: string,
     ids: string[],
   ): Promise<ServicoParaAgendar[]>;
-  /** Dentre `ids`, os serviços ativos, sem trava. */
+  /**
+   * Dentre `ids`, os serviços ativos, sem trava. `incluirInativos` serve aos que já são itens de um
+   * agendamento (spec 0014).
+   */
   abstract lerParaConsulta(
     tx: TransacaoBanco,
     barbeariaId: string,
     ids: string[],
+    opcoes?: { incluirInativos: boolean },
   ): Promise<ServicoParaConsulta[]>;
   /** Os serviços da barbearia dentre `ids`, ativos ou não, em ordem de nome. */
   abstract resumir(
