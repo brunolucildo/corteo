@@ -219,7 +219,9 @@ a {
 
 .campo input[type='text'],
 .campo input[type='email'],
-.campo input[type='password'] {
+.campo input[type='password'],
+.campo input[type='search'],
+.campo textarea {
   width: 100%;
   min-height: 44px;
   padding: 0.5rem 0.75rem;
@@ -231,6 +233,8 @@ a {
 }
 
 .campo input[aria-invalid='true'],
+.campo textarea[aria-invalid='true'],
+.campo select[aria-invalid='true'],
 .aceite input[aria-invalid='true'] {
   border-color: var(--erro);
   outline-color: var(--erro);
@@ -321,7 +325,7 @@ a {
   list-style: none;
 }
 
-.menu-area a[aria-current='page'] {
+.menu-area a[aria-current] {
   color: var(--texto);
   font-weight: 700;
 }
@@ -432,4 +436,57 @@ a {
 
 .paginacao p {
   margin: 0;
+}
+
+.campo textarea {
+  resize: vertical;
+}
+
+.campo select {
+  max-width: 100%;
+}
+
+.filtros {
+  margin-block-end: 1rem;
+}
+
+.esqueleto {
+  display: block;
+  height: 2.5rem;
+  background: var(--borda);
+  border-radius: 0.375rem;
+  opacity: 0.5;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .esqueleto {
+    animation: pulsar 1.2s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes pulsar {
+  to {
+    opacity: 0.2;
+  }
+}
+
+.botao:hover:not([aria-disabled='true']) {
+  filter: brightness(1.12);
+}
+
+.botao-secundario:hover {
+  background: var(--superficie);
+}
+
+a:hover {
+  text-decoration-thickness: 2px;
+}
+
+.sessao-data {
+  font-variant-numeric: tabular-nums;
+}
+
+.campo label,
+.aviso {
+  overflow-wrap: anywhere;
 }

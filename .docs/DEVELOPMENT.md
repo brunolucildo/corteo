@@ -29,17 +29,17 @@ apps/
   api/                NestJS (@corteo/api), ESM
     src/
       main.ts, app.module.ts
-      modules/        `identidade-acesso/` (spec 0003); os outros oito módulos de ARCHITECTURE §5.1 virão nas specs seguintes
+      modules/        `identidade-acesso/` (spec 0003) e `servicos/` (spec 0006); os outros sete módulos de ARCHITECTURE §5.1 virão nas specs seguintes
       nucleo/         núcleo da plataforma fora dos nove módulos (spec 0002): barbearia/{domain,application,infrastructure}
       cli/            CLI com o papel administrativo (criar-barbearia, criar-administrador, conexao-admin); a API nunca a importa
       saude/          GET /v1/saude (fora dos nove módulos)
-      shared/         logger JSON, correlação, filtro problem+json, configurar-app, portas ExecutorTransacional, Relogio e LimiteRequisicoes, configuracao (segredos e TRUST_PROXY), autenticacao/ (guardas globais, @Publica, @SemBarbearia, @Papeis, @ContaAutenticada, @VinculoAutenticado), eventos e paginacao
-      infrastructure/ conexão com o banco (Drizzle + pg), executor transacional, RelogioSistema, LimiteRequisicoesPostgres, publicador de eventos em processo, registro de auditoria, sonda de saúde, esquema/ (barbearia, helper de tenant, identidade, vínculo e auditoria)
+      shared/         logger JSON, correlação, filtro problem+json, configurar-app, portas ExecutorTransacional, Relogio e LimiteRequisicoes, configuracao (segredos e TRUST_PROXY), autenticacao/ (guardas globais, @Publica, @SemBarbearia, @Papeis, @ContaAutenticada, @VinculoAutenticado), eventos, paginacao, listagem e corpo-requisicao
+      infrastructure/ conexão com o banco (Drizzle + pg), executor transacional, RelogioSistema, LimiteRequisicoesPostgres, publicador de eventos em processo, registro de auditoria, tradução de erro do PostgreSQL, sonda de saúde, esquema/ (barbearia, helper de tenant, identidade, vínculo, auditoria, categoria e serviço)
       openapi/        geração do openapi.json (não versionado)
     scripts/          db-papeis.ts (provisiona os papéis de banco)
     test/             helpers dos testes de integração (ambiente de banco, isolamento, catálogo)
     drizzle/          migrations SQL e REVERSAO.md
-  web/                Next.js (@corteo/web); app/ (telas de cadastro, entrar, área, sessões, barbearias e acessos, termos e privacidade provisórios), componentes/ e sessao/ (provedor e cliente de sessão)
+  web/                Next.js (@corteo/web); app/ (telas de cadastro, entrar, área, sessões, barbearias, acessos, serviços e categorias, termos e privacidade provisórios), componentes/ e sessao/ (provedor e cliente de sessão)
 packages/
   cliente-api/        cliente tipado gerado do OpenAPI (src/gerado/ não versionado)
 e2e/                  Playwright (api/ e web/); playwright.config.ts na raiz
@@ -48,7 +48,7 @@ docker-compose.yml    PostgreSQL 18 de desenvolvimento
 .github/workflows/    ci.yml
 ```
 
-`apps/mobile` ainda não existe (Fase 4). Organização: ADR 0018.
+`pnpm test` roda o Vitest da API (unitários e de app) e o da web (`apps/web`, lógica pura). `apps/mobile` ainda não existe (Fase 4). Organização: ADR 0018.
 
 **Windows.** Os scripts de raiz que percorrem os workspaces (`lint`, `typecheck`, `build`, `test`, `db:migrate` etc.) chamam `scripts/*.mjs`, que executam o mesmo pnpm que iniciou o processo, sem shell. Isso evita a falha de `pnpm` aninhado no Windows com pnpm instalado via npm. Execute sempre por `pnpm <script>`, nunca `node scripts/...` direto.
 

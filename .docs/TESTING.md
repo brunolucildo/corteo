@@ -34,7 +34,7 @@ Quanto mais alto o teste, mais componentes reais. Banco, RLS e restrição de ex
 
 ### 4.1 Executor e convenções (implementado)
 
-- **Executor:** Vitest 5 com `unplugin-swc` (para os metadados de decorators do NestJS), em `apps/api` (`vitest.config.ts` e `vitest.integration.config.ts`). A web e o mobile ainda não têm testes de componente.
+- **Executor:** Vitest 5 com `unplugin-swc` (para os metadados de decorators do NestJS), em `apps/api` (`vitest.config.ts` e `vitest.integration.config.ts`). A web usa Vitest (`pnpm test`) só para lógica pura (`componentes/dinheiro.spec.ts`); web e mobile ainda não têm testes de componente.
 - **Nomes:** `*.spec.ts` roda sem Docker (`pnpm test`), inclusive os testes de app com `@nestjs/testing` e `supertest` (`*.app.spec.ts`). `*.integration.spec.ts` **exige Docker** e só roda em `pnpm test:integration`. Os arquivos ficam ao lado do código testado.
 - **Banco nos testes de integração:** `testcontainers` / `@testcontainers/postgresql` sobem um contêiner **próprio** `postgres:18-alpine` por arquivo e o derrubam ao final; o banco do `docker-compose.yml` não é usado (ADR 0019). Todo arquivo usa o helper único `subirAmbienteBanco()` de `apps/api/test/ambiente-banco.ts` (§4.3); nenhum teste cria contêiner ou papéis por conta própria. Timeouts: 60 s por teste e 120 s por hook; arquivos em série.
 - **E2E:** Playwright (chromium) em `e2e/api` e `e2e/web`, configuração em `playwright.config.ts`. Portas fixas em `e2e/portas.ts` (API 3100, API com banco fora 3101, porta sem servidor 3102, web 3200). Pré-requisito: `pnpm db:up` e migrations aplicadas; `pnpm test:e2e` faz o build antes (a URL da API é embutida no build da web).
@@ -85,6 +85,13 @@ As regras de agenda dependem de data e hora; nenhum código de negócio deve cha
 - **Integração:** `catalogo-vinculo` (exceção de política), `vinculo-isolamento` (leitura por conta e privilégios), `criar-administrador` (CLI), `leitura-vinculos-proprios`, `entrada-por-codigo` (simultâneas, evento, limite), `alteracao-acesso` (corrida entre administradores) e `vinculo-barbeiro-auditoria`.
 - **E2E:** `e2e/api/{acessos,vinculos,entrada-codigo,alteracao-acessos,auditoria-acessos}.spec.ts` e `e2e/web/barbearias.spec.ts`. A preparação (`e2e/web/auxiliar-barbearias.ts` e os specs de API) cria barbearia e administrador pelas CLIs compiladas de `apps/api/dist/cli/`, com `DATABASE_ADMIN_URL` no ambiente.
 
+### 4.5 Catálogo de serviços (spec 0006, implementado)
+
+- **Unitário:** `modules/servicos/domain/{servico,texto}.spec.ts`, `shared/listagem.spec.ts` e, na web, `componentes/dinheiro.spec.ts`.
+- **App (sem Docker):** `modules/servicos/servicos.app.spec.ts`, `servicos-alteracao.app.spec.ts` e `servicos-listagem.app.spec.ts`, com repositórios fictícios.
+- **Integração:** `modules/servicos/infrastructure/servicos{,-alteracao,-ativacao,-listagem}.integration.spec.ts`: catálogo e vazamento entre barbearias, FK composta, privilégios, unicidade, travas entre categoria e serviço, busca e ordenação.
+- **E2E:** `e2e/api/servicos.spec.ts` e `e2e/web/servicos.spec.ts`.
+
 > ⚠ A DEFINIR: dublês de Mercado Pago, Supabase Storage e Expo Push (fake, sandbox ou dublê) — impacto: specs de integração — dono: Bruno Lucildo
 
 ## 5. Testes que o projeto exige por decisão
@@ -126,4 +133,5 @@ O OpenAPI é gerado do código (`@nestjs/swagger`) e o cliente tipado é gerado 
 | Verificação do contrato (`verificar:contrato`) | premissa não confirmada (ADR 0018) | spec 0001 | web e mobile | Bruno Lucildo |
 | Dublê de e-mail: captura em arquivo e `fetch` simulado para o Resend | premissa não confirmada (ADR 0024) | spec 0004 | testes de recuperação | Bruno Lucildo |
 | Verificação de marcação de rotas, exceção de catálogo e E2E preparado pelas CLIs | premissa não confirmada (ADR 0025) | spec 0005 | testes de autorização | Bruno Lucildo |
+| Vitest na web para lógica pura | premissa não confirmada | spec 0006 | web | Bruno Lucildo |
 | Dublês de integrações (gateway, arquivos, push) | A DEFINIR | R5A | specs de integração | Bruno Lucildo |

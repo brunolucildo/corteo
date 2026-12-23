@@ -2,7 +2,7 @@
 
 > **Público:** agentes de código e pessoas que vão atuar no projeto.
 > **Fonte de verdade:** este arquivo (alvo); depois, o schema em `apps/api`.
-> **Status:** alvo; núcleo de barbearia e isolamento por tenant (spec 0002), tabelas de identidade (specs 0003 e 0004), vínculo e auditoria (spec 0005) implementados
+> **Status:** alvo; núcleo de barbearia e isolamento por tenant (spec 0002), tabelas de identidade (specs 0003 e 0004), vínculo e auditoria (spec 0005), categorias e serviços (spec 0006) implementados
 > **Última revisão aprovada por:** Bruno Lucildo em 2026-12-22
 
 ## 1. Princípios aprovados
@@ -26,7 +26,7 @@
 | Núcleo | barbearia (tenant), com fuso, código ou link de entrada e identidade visual (logo e cores); **implementado** nome, código, fuso e estado (seção 6), sem identidade visual ainda |
 | `clientes` | cliente (por barbearia) |
 | `profissionais` | profissional, jornada, intervalo, folga/férias/ausência, bloqueio, serviços executados, percentual de comissão |
-| `servicos` | serviço, categoria, exceção de percentual de comissão por serviço |
+| `servicos` | serviço, categoria (**implementados**, §9), exceção de percentual de comissão por serviço |
 | `agendamentos` | agendamento, itens de serviço (com **preço e duração no momento da criação**), histórico de status |
 | `assinaturas` | plano, serviços incluídos e utilizações, assinatura, consumo de benefício |
 | `pagamentos` | cobrança, pagamento, evento recebido do gateway (idempotência) |
@@ -52,7 +52,7 @@
 
 ## 5. Lacunas
 
-> **Decidido (2026-12-22):** dinheiro em **inteiro de centavos**, BRL.
+> **Decidido (2026-12-22):** dinheiro em **inteiro de centavos**, BRL (ADR 0027 `proposto`: colunas `integer` com sufixo `_centavos`).
 > ⚠ A DEFINIR: regra de arredondamento (comissão e rateio) — impacto: cálculos de comissão e cobrança — dono: Bruno Lucildo (decidir na spec da Fase 3)
 > ⚠ A DEFINIR: índices críticos e volumes esperados — impacto: desempenho da busca de disponibilidade — dono: Bruno Lucildo
 > **Parcialmente decidido:** local e CI aplicam as migrations por `pnpm db:migrate` com o papel administrativo (ADR 0019 e 0020).
@@ -133,6 +133,22 @@ Premissas não confirmadas até a aceitação dos ADRs 0025 e 0026. Migration `0
 
 Sem dado pessoal. Nada é apagado (retenção A DEFINIR).
 
+## 9. Categorias e serviços (spec 0006, implementado)
+
+Premissas não confirmadas até a aceitação dos ADRs 0027 e 0028. Migration `0009`; reversão em `apps/api/drizzle/REVERSAO.md`. As duas tabelas têm `tenant_id`, RLS habilitada e forçada com a política padrão (nenhuma extra), `REVOKE ALL … FROM PUBLIC`, único `(tenant_id, id)` e índice em `tenant_id`. Sem dado pessoal. Nada é apagado; o valor anterior não é guardado (a Fase 2 copia preço e duração ao agendar). Datas vêm do `Relogio`. O catálogo não é auditado.
+
+| Item | `categoria_servico` | `servico` |
+| --- | --- | --- |
+| Colunas | `id`, `tenant_id`, `nome`, `ativa`, `criado_em`, `atualizado_em` | `id`, `tenant_id`, `categoria_id`, `nome`, `descricao` (nulo), `preco_centavos`, `duracao_minutos`, `tempo_adicional_minutos`, `ativo`, `criado_em`, `atualizado_em` |
+| Unicidade parcial | `(tenant_id, lower(nome)) WHERE ativa` | `(tenant_id, lower(nome)) WHERE ativo` |
+| Referência | — | FK composta `(tenant_id, categoria_id)`, com índice |
+| `CHECK` | nome não vazio | nome não vazio, preço ≥ 0, duração > 0, tempo adicional ≥ 0 |
+| `UPDATE` de `corteo_app` | `nome`, `ativa`, `atualizado_em` | `categoria_id`, `nome`, `descricao`, `preco_centavos`, `duracao_minutos`, `tempo_adicional_minutos`, `ativo`, `atualizado_em` |
+
+`corteo_app` também tem `SELECT` e `INSERT`; nunca `DELETE`. Os tetos (nome 120, descrição 500, preço 10.000.000, minutos 1440) valem no domínio, não no banco.
+
+**Concorrência:** desativar categoria trava a linha (`FOR NO KEY UPDATE`) e depois conta os serviços ativos; criar, reativar ou trocar de categoria trava a categoria com `FOR SHARE` e confere se está ativa. A ordem é serviço, depois categoria.
+
 ## Decisões e premissas
 
 | Item | Estado | Origem | Impacto | Dono (se pendente) |
@@ -140,6 +156,7 @@ Sem dado pessoal. Nada é apagado (retenção A DEFINIR).
 | Tabelas `conta`, `consentimento`, `sessao`, `sessao_refresh` e `limite_tentativa`: globais, sem RLS, grants por coluna; `sessao` com rótulo do agente e sem origem; refresh só como SHA-256 | premissa não confirmada (ADRs 0021 e 0022) | spec 0003 | identidade | Bruno Lucildo |
 | `redefinicao_senha` global, sem `DELETE` para `corteo_app` e `UPDATE (senha_hash)` em `conta` | premissa não confirmada (ADR 0024) | spec 0004 | recuperação de senha | Bruno Lucildo |
 | `vinculo` com política extra de leitura por conta, `auditoria` só de inserção e leitura | premissa não confirmada (ADRs 0025 e 0026) | spec 0005 | autorização e LGPD | Bruno Lucildo |
+| `categoria_servico` e `servico`: nome único entre ativos, FK composta, sem `DELETE` | premissa não confirmada (ADRs 0027 e 0028) | spec 0006 | catálogo e agenda | Bruno Lucildo |
 | Retenção de `redefinicao_senha`, `sessao`, `sessao_refresh`, `limite_tentativa` e `consentimento` | A DEFINIR | spec 0003 | LGPD e jobs | Bruno Lucildo |
 | PostgreSQL | decidido (confirmado) | confirmação 2026-12-22 | todo o projeto | — |
 | Drizzle | decidido | R3, 2026-12-22 | acesso a dados | — |
