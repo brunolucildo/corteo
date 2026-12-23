@@ -4,6 +4,8 @@ import { createParamDecorator, type ExecutionContext } from '@nestjs/common';
 export interface DadosContaAutenticada {
   contaId: string;
   sessaoId: string;
+  /** Prazo do token apresentado: uma conexão aberta não entrega nada depois dele (spec 0013). */
+  expiraEm: Date;
 }
 
 export const CHAVE_REQUISICAO_CONTA = 'contaAutenticada';

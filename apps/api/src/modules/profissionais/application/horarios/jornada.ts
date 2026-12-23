@@ -1,3 +1,4 @@
+import type { PublicadorEventos } from '../../../../shared/eventos.js';
 import type { ExecutorTransacional } from '../../../../shared/executor-transacional.js';
 import type { Relogio } from '../../../../shared/relogio.js';
 import { ehUuid } from '../../../../shared/uuid.js';
@@ -11,6 +12,7 @@ import {
 import { ProfissionalNaoEncontradoError } from '../erros.js';
 import type { RepositorioProfissional } from '../portas.js';
 import type { Jornada, RepositorioJornada } from './portas.js';
+import { avisarDisponibilidade } from './avisos.js';
 import { verDia, type DiaVisto } from './visao.js';
 
 const DIAS_DA_SEMANA = 7;
@@ -58,6 +60,7 @@ export class AlterarDiaDaJornada {
     private readonly profissionais: RepositorioProfissional,
     private readonly jornadas: RepositorioJornada,
     private readonly relogio: Relogio,
+    private readonly publicador: PublicadorEventos,
   ) {}
 
   /** Trava o profissional, valida o estado resultante e só grava as listas que mudaram. */
@@ -66,14 +69,16 @@ export class AlterarDiaDaJornada {
     if (!ehUuid(pedido.profissionalId)) throw new ProfissionalNaoEncontradoError();
     const id = pedido.profissionalId.toLowerCase();
     const dia = lerDiaSemana(pedido.diaSemana);
-    return this.executor.comBarbearia(barbeariaId, async (tx) => {
+    const { visto, mudou } = await this.executor.comBarbearia(barbeariaId, async (tx) => {
       if (!(await this.profissionais.travar(tx, barbeariaId, id))) {
         throw new ProfissionalNaoEncontradoError();
       }
       const atual = doDia(await this.jornadas.ler(tx, barbeariaId, id), dia);
       const novo = alterarDia(atual, pedido.entrada);
+      let mudou = false;
       for (const lista of ['faixas', 'intervalos'] as const) {
         if (mesmosTrechos(atual[lista], novo[lista])) continue;
+        mudou = true;
         await this.jornadas.substituirDia(
           tx,
           barbeariaId,
@@ -84,7 +89,10 @@ export class AlterarDiaDaJornada {
           this.relogio.agora(),
         );
       }
-      return verDia(dia, novo);
+      return { visto: verDia(dia, novo), mudou };
     });
+    // Só depois do commit. A jornada é semanal: vale para qualquer data.
+    if (mudou) await avisarDisponibilidade(this.publicador, barbeariaId, id, [null]);
+    return visto;
   }
 }

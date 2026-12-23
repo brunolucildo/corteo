@@ -6,7 +6,10 @@ import type { LoggerJson } from './logger-json.js';
 export function criarMiddlewareLogRequisicao(logger: LoggerJson) {
   return (req: RequisicaoCorrelacionada, res: Response, proximo: NextFunction): void => {
     const inicio = process.hrtime.bigint();
-    res.on('finish', () => {
+    let registrado = false;
+    const registrar = (abortada: boolean) => {
+      if (registrado) return;
+      registrado = true;
       const duracaoMs = Number(process.hrtime.bigint() - inicio) / 1e6;
       logger.info('requisicao', {
         metodo: req.method,
@@ -14,8 +17,12 @@ export function criarMiddlewareLogRequisicao(logger: LoggerJson) {
         status: res.statusCode,
         duracaoMs: Math.round(duracaoMs * 100) / 100,
         correlationId: obterIdCorrelacao(req),
+        ...(abortada && { abortada }),
       });
-    });
+    };
+    res.on('finish', () => registrar(false));
+    // Conexão encerrada pelo cliente (ex.: o fluxo SSE) não dispara `finish`.
+    res.on('close', () => registrar(true));
     proximo();
   };
 }

@@ -249,8 +249,28 @@ Autenticação própria: token de acesso curto (JWT, 15 min) e refresh com rota�
 
 - O servidor avisa mudanças de disponibilidade da agenda por **SSE** (ADR 0012). A validação final é sempre do servidor, na confirmação do agendamento.
 
-> ⚠ A DEFINIR: biblioteca de SSE no React Native e autenticação do fluxo — impacto: app mobile — dono: Bruno Lucildo
-> ⚠ A DEFINIR: comportamento com mais de uma instância da API (hoje a hospedagem é A DEFINIR) — impacto: escala — dono: Bruno Lucildo
+Implementado na spec 0013 (ADR 0035 `proposto`).
+
+| Método e caminho | Resposta | Observação |
+| --- | --- | --- |
+| `GET /v1/eventos` | `200` `text/event-stream`; `401`, `400`, `403` e `503` `problem+json` antes do fluxo | `operationId: acompanharEventos`; `Authorization: Bearer` e `X-Barbearia`; os três papéis; o token nunca vai na URL |
+
+Cada evento vem em `data:` como JSON, com `id`, `tipo` e `instante`; só identificadores, sem dado pessoal. Os batimentos são comentários.
+
+| `tipo` | Outros campos | Quem recebe |
+| --- | --- | --- |
+| `agendamento.criado`, `.alterado`, `.cancelado`, `.status_alterado` | `agendamentoId`, `profissionalId`, `dataInicio`, `dataFim` | administrador, barbeiro dono (atual e anterior) e cliente dono |
+| `disponibilidade.alterada` | `profissionalId`, `dataInicio`, `dataFim` | todos da barbearia |
+| `conexao.aberta` | — | a própria conexão |
+| `conexao.encerrada` | `motivo`: `sessao_expirada`, `acesso_alterado`, `limite` ou `servidor` | a própria conexão |
+
+- `dataInicio` e `dataFim` são datas locais da barbearia; `null` nas duas significa "qualquer data".
+- `agendamento.alterado` e `.status_alterado` ainda não têm produtor.
+- Jornada, folga, ausência e bloqueio geram `disponibilidade.alterada` só quando algo muda.
+- Limites: 5 conexões por conta (a 6ª encerra a mais antiga), batimento a cada 25 s, corte de quem não lê (64 KiB) e fim no prazo do token.
+- Não há retomada (`Last-Event-ID`): a tela reconsulta a cada `conexao.aberta`.
+- Cliente (`acompanharEventos`, em `packages/cliente-api`): reabre com espera de 1 s a 30 s após queda ou 60 s de silêncio; renova o acesso em `sessao_expirada` e `401`; para em `limite`, `400`, `403` e no segundo `acesso_alterado` seguido.
+- A API roda em **uma instância**; com mais de uma, eventos se perdem.
 
 ## Decisões e premissas
 
@@ -273,5 +293,7 @@ Autenticação própria: token de acesso curto (JWT, 15 min) e refresh com rota�
 | Rotas de horários, erros 400/403/404/409, `periodo` e disponibilidade configurada | premissa não confirmada (ADR 0030) | spec 0008 | web, mobile e Fase 2 | Bruno Lucildo |
 | Rotas de clientes, CPF mascarado e só no detalhe, erros 400/404/409 e busca sem CPF | premissa não confirmada (ADR 0031) | spec 0009 | web, mobile e Fase 2 | Bruno Lucildo |
 | Rotas de agendamentos, `422`, `Idempotency-Key` sem expirar | premissa não confirmada (ADR 0033) | spec 0011 | web, mobile e specs 0012 a 0019 | Bruno Lucildo |
+| Fluxo `GET /v1/eventos`, catálogo, limites e reação do cliente | premissa não confirmada (ADR 0035) | spec 0013 | web, mobile e specs 0014 a 0020 | Bruno Lucildo |
 | Horários disponíveis, `"qualquer"`, janela do cliente, `422` do intervalo de início e criação sem exigir a grade | premissa não confirmada (ADR 0034) | spec 0012 | web, mobile e specs 0013 a 0019 | Bruno Lucildo |
-| SSE no React Native e em várias instâncias | A DEFINIR | R5A | mobile e escala | Bruno Lucildo |
+| SSE no React Native: leitor próprio sobre `fetch`, sem biblioteca | premissa não confirmada (ADR 0035; iOS não verificado) | spec 0013 | mobile | Bruno Lucildo |
+| Tempo real com uma instância da API (várias exigiriam um barramento) | decidido | spec 0013 | escala | — |

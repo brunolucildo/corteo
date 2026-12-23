@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef } from 'react';
 import { useBarbearia } from '../sessao/provedor-barbearia';
+import { AoVivo } from './ao-vivo';
 import { EstadoBarbearias } from './estado-barbearias';
 import { FormularioCodigo } from './formulario-codigo';
 import { ROTULO_PAPEL } from './papeis';
@@ -54,6 +55,8 @@ export function SecaoBarbearia({ aoAvisar }: { aoAvisar: (aviso: string) => void
       <h2 id="titulo-barbearia" ref={titulo} tabIndex={-1}>
         Sua barbearia
       </h2>
+      {/* `key`: trocar de barbearia recomeça o indicador. */}
+      <AoVivo key={selecionada.barbeariaId} barbeariaId={selecionada.barbeariaId} />
       <dl className="componentes">
         <div className="componente">
           <dt>Barbearia</dt>

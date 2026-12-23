@@ -10,6 +10,7 @@ import { ClientesModule } from './modules/clientes/index.js';
 import { IdentidadeAcessoModule } from './modules/identidade-acesso/index.js';
 import { ProfissionaisModule } from './modules/profissionais/index.js';
 import { ServicosModule } from './modules/servicos/index.js';
+import { TempoRealModule } from './modules/tempo-real/index.js';
 import { BarbeariaModule } from './nucleo/barbearia/barbearia.module.js';
 import { SaudeModule } from './saude/saude.module.js';
 import { GuardaAutenticacao, GuardaBarbearia } from './shared/autenticacao/index.js';
@@ -27,6 +28,7 @@ import { GuardaAutenticacao, GuardaBarbearia } from './shared/autenticacao/index
     ProfissionaisModule,
     ClientesModule,
     AgendamentosModule,
+    TempoRealModule,
     SaudeModule,
   ],
   // Guardas globais, nesta ordem, ambas negando por padrão: a de autenticação (só `@Publica()` abre) e

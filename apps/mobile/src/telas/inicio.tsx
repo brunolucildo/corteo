@@ -1,5 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { AoVivo } from '../componentes/ao-vivo';
 import { Botao } from '../componentes/botao';
 import { BotaoSair } from '../componentes/botao-sair';
 import { FormularioCodigo } from '../componentes/formulario-codigo';
@@ -68,6 +69,8 @@ export function TelaInicio() {
       {selecionada ? (
         <>
           <Texto>{`Seu papel: ${ROTULO_PAPEL[selecionada.papel]}`}</Texto>
+          {/* `key`: trocar de barbearia recomeça o indicador. */}
+          <AoVivo key={selecionada.barbeariaId} barbeariaId={selecionada.barbeariaId} />
           {selecionada.papel === 'administrador' ? (
             <Texto>Para administrar a barbearia, use a versão web do Corteo.</Texto>
           ) : null}

@@ -36,7 +36,10 @@ export class TokenAcessoJose extends TokenAcesso {
     return { token, expiraEm: new Date(expira * 1000) };
   }
 
-  async validar(token: string, agora: Date): Promise<DadosToken | undefined> {
+  async validar(
+    token: string,
+    agora: Date,
+  ): Promise<(DadosToken & { expiraEm: Date }) | undefined> {
     const chave = this.chave();
     try {
       const { payload } = await jwtVerify(token, chave, {
@@ -46,10 +49,11 @@ export class TokenAcessoJose extends TokenAcesso {
         currentDate: agora,
         requiredClaims: ['sub', 'sid', 'iat', 'exp'],
       });
-      const { sub, sid } = payload as { sub?: unknown; sid?: unknown };
+      const { sub, sid, exp } = payload as { sub?: unknown; sid?: unknown; exp?: unknown };
       if (typeof sub !== 'string' || typeof sid !== 'string') return undefined;
+      if (typeof exp !== 'number') return undefined;
       if (!UUID.test(sub) || !UUID.test(sid)) return undefined;
-      return { contaId: sub, sessaoId: sid };
+      return { contaId: sub, sessaoId: sid, expiraEm: new Date(exp * 1000) };
     } catch {
       return undefined;
     }

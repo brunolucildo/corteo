@@ -91,6 +91,13 @@ A web esconde o que o papel não permite, mas quem decide é a API.
 - HTTP simples só em desenvolvimento; build de loja exige HTTPS (Fase 4). `EXPO_PUBLIC_*` é público: nunca pôr segredo.
 - **Não verificado:** comportamento do cofre em aparelho real; no iOS, o Keychain pode sobreviver à desinstalação; `logcat` em execução.
 
+### 2.5 Fluxo de tempo real (spec 0013, ADR 0035 `proposto`)
+
+- `GET /v1/eventos` usa as mesmas guardas; o token vai só no cabeçalho, nunca na URL nem em log. O log do fim do fluxo não traz conta nem barbearia.
+- **Janela de revogação de até cerca de 25 s:** sair, encerrar a sessão, desativar o vínculo ou trocar o papel vale na hora nas rotas comuns, mas em uma conexão já aberta só na próxima revalidação. Passam apenas identificadores. Nada é entregue depois do fim do token.
+- Filtro único que nega por padrão: a barbearia é comparada primeiro; o payload não leva `clienteId`, ator, nome ou contato.
+- Limites contra abuso: 5 conexões por conta e corte de quem não lê (64 KiB). Não há limite de taxa para abrir o fluxo.
+
 ## 3. Segredos
 
 - Nunca commitar `.env`, chave, token ou credencial (`RULES.md`).
@@ -162,6 +169,7 @@ Registro de operações administrativas relevantes (contexto §7), nos grupos ap
 | Clientes só do administrador, CPF mascarado, auditoria do grupo `clientes` sem valores | premissa não confirmada (ADR 0031) | spec 0009 | autorização e LGPD | Bruno Lucildo |
 | Matriz e projeção de agendamentos, observações visíveis ao barbeiro, auditoria do grupo `agendamentos` | premissa não confirmada (ADR 0033) | spec 0011 | autorização e LGPD | Bruno Lucildo |
 | Consulta de horários para os três papéis, sem dado de terceiros, e desconsiderar por papel | premissa não confirmada (ADR 0034) | spec 0012 | autorização | Bruno Lucildo |
+| Fluxo de eventos: janela de revogação de ~25 s, limite de 5 conexões, sem retomada | premissa não confirmada (ADR 0035) | spec 0013 | autorização | Bruno Lucildo |
 | Atualização de dependências e incidentes | A DEFINIR | — | CI e LGPD | Bruno Lucildo |
 | Argon2id m=19456 KiB, t=2, p=1 | decidido (confirmado pelo responsável) | spec 0003, 2026-12-22 | senhas | — |
 | Argon2id por `node:crypto` (maturidade da API no Node 24; `@node-rs/argon2` como alternativa), JWT HS256 com `jose`, `sessao` e `sessao_refresh`, tabelas globais com grants por coluna | premissa não confirmada (ADR 0021) | spec 0003 | autenticação | Bruno Lucildo |

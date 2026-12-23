@@ -35,7 +35,67 @@ export const vinculos = (...itens: unknown[]): Rota => {
   return () => json({ itens });
 };
 
+export interface FluxoFalso {
+  rota: Rota;
+  /** Cada conexão aberta pelo app, na ordem. */
+  conexoes: {
+    enviar: (tipo: string, extra?: object) => void;
+    encerrar: () => void;
+    fechada: boolean;
+  }[];
+}
+
+/**
+ * `GET /v1/eventos` falso: o `Response` do ambiente de teste não transmite em partes, então o corpo é
+ * só o leitor que o cliente usa.
+ */
+export function fluxoFalso(): FluxoFalso {
+  const conexoes: FluxoFalso['conexoes'] = [];
+  const rota: Rota = () => {
+    const fila: Uint8Array[] = [];
+    let entregar: (() => void) | undefined;
+    let terminou = false;
+    const conexao = {
+      fechada: false,
+      enviar: (tipo: string, extra: object = {}) => {
+        const evento = { id: '1', instante: '2027-01-05T12:00:00.000Z', tipo, ...extra };
+        fila.push(new TextEncoder().encode(`data: ${JSON.stringify(evento)}\n\n`));
+        entregar?.();
+      },
+      encerrar: () => {
+        terminou = true;
+        entregar?.();
+      },
+    };
+    conexoes.push(conexao);
+    const leitor = {
+      read: async (): Promise<{ done: boolean; value?: Uint8Array }> => {
+        while (fila.length === 0 && !terminou) {
+          await new Promise<void>((resolver) => (entregar = resolver));
+        }
+        const value = fila.shift();
+        return value ? { done: false, value } : { done: true };
+      },
+      cancel: async (): Promise<void> => {
+        conexao.fechada = true;
+        conexao.encerrar();
+      },
+    };
+    return { ok: true, status: 200, body: { getReader: () => leitor } } as unknown as Response;
+  };
+  return { rota, conexoes };
+}
+
+/** Por padrão o fluxo abre e fica quieto: as demais telas não mudam. */
+const aoVivo: Rota = () => {
+  const fluxo = fluxoFalso();
+  const resposta = fluxo.rota();
+  fluxo.conexoes[0]!.enviar('conexao.aberta');
+  return resposta;
+};
+
 export const rotasPadrao: Record<string, Rota> = {
+  '/v1/eventos': aoVivo,
   '/v1/saude': () => json({ estado: 'ok', componentes: { api: 'ok', banco: 'ok' } }),
   '/v1/autenticacao/cadastro': () => json({ id: '1', nome: 'Pessoa Ficticia', email: EMAIL }, 201),
   '/v1/autenticacao/entrar': () => json({ tokenAcesso: 'acesso-1', tokenRenovacao: 'refresh-1' }),

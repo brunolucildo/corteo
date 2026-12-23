@@ -1,7 +1,9 @@
 import createClient from 'openapi-fetch';
+import { acompanharFluxo, type OuvintesDeEventos } from './eventos';
 import type { components, paths } from './gerado/api';
 
 export type { components, paths };
+export type { EstadoAoVivo, EventoTempoReal, OuvintesDeEventos } from './eventos';
 export { VERSAO_PRIVACIDADE, VERSAO_TERMOS } from './documentos';
 export type RespostaSaude = components['schemas']['RespostaSaudeDto'];
 export type ProblemaSaude = components['schemas']['ProblemaSaudeDto'];
@@ -235,6 +237,14 @@ export function criarClienteApi(baseUrl: string, opcoes?: OpcoesModoCorpo) {
   let tokenAcesso: string | null = null;
   let renovacaoEmAndamento: Promise<SituacaoRenovacao> | null = null;
   const ouvintesPerda = new Set<() => void>();
+  /** Fluxos de eventos abertos: sair e perder a sessão os fecham. */
+  const fluxos = new Set<() => void>();
+  let saindo = false;
+
+  function fecharFluxos(): void {
+    for (const fechar of fluxos) fechar();
+    fluxos.clear();
+  }
 
   async function obterSaude(): Promise<ResultadoSaude> {
     try {
@@ -269,6 +279,7 @@ export function criarClienteApi(baseUrl: string, opcoes?: OpcoesModoCorpo) {
 
   function perderSessao(): void {
     tokenAcesso = null;
+    fecharFluxos();
     // Depois de `sair`, o 401 de uma chamada que ficou no ar não é uma sessão perdida.
     if (encerrada) return;
     for (const ouvinte of ouvintesPerda) ouvinte();
@@ -519,12 +530,50 @@ export function criarClienteApi(baseUrl: string, opcoes?: OpcoesModoCorpo) {
      * apenas que o servidor não confirmou.
      */
     async sair(): Promise<ResultadoSaida> {
-      if (opcoes) return sairPorCorpo(opcoes.armazenamento);
-      const resultado = await protegerRede(async () =>
-        interpretarSemCorpo(await cliente.POST('/v1/autenticacao/sair', { body: {} })),
+      if (opcoes) {
+        fecharFluxos();
+        return sairPorCorpo(opcoes.armazenamento);
+      }
+      saindo = true;
+      try {
+        const resultado = await protegerRede(async () =>
+          interpretarSemCorpo(await cliente.POST('/v1/autenticacao/sair', { body: {} })),
+        );
+        if (resultado.ok) {
+          tokenAcesso = null;
+          fecharFluxos();
+        }
+        return resultado;
+      } finally {
+        saindo = false;
+      }
+    },
+
+    /**
+     * Acompanha `GET /v1/eventos` da barbearia, renovando o acesso e reconectando. Devolve a função
+     * de fechar; chame-a ao sair da tela ou ao escondê-la.
+     */
+    acompanharEventos(barbeariaId: string, ouvintes: OuvintesDeEventos): () => void {
+      const fechar = acompanharFluxo(
+        {
+          url: `${baseUrl.replace(/\/$/, '')}/v1/eventos`,
+          token: () => tokenAcesso,
+          renovar,
+          saindo: () => saindo,
+          perder: async () => {
+            // Como nas demais chamadas: sem isto, o app renovaria sozinho a sessão que caiu.
+            if (opcoes) await esquecerRenovacao(opcoes.armazenamento);
+            perderSessao();
+          },
+        },
+        barbeariaId,
+        ouvintes,
       );
-      if (resultado.ok) tokenAcesso = null;
-      return resultado;
+      fluxos.add(fechar);
+      return () => {
+        fluxos.delete(fechar);
+        fechar();
+      };
     },
 
     obterConta(): Promise<Resultado<ContaAtual>> {

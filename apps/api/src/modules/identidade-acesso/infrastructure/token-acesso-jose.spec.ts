@@ -30,11 +30,12 @@ describe('TokenAcessoJose', () => {
   });
 
   it('valida dentro do prazo e recusa no instante de expiração', async () => {
-    const { token } = await tokens.emitir(DADOS, relogio.agora());
-    expect(await tokens.validar(token, relogio.agora())).toEqual(DADOS);
-    expect(await tokens.validar(token, new Date(relogio.agora().getTime() + 899_000))).toEqual(
-      DADOS,
-    );
+    const { token, expiraEm } = await tokens.emitir(DADOS, relogio.agora());
+    expect(await tokens.validar(token, relogio.agora())).toEqual({ ...DADOS, expiraEm });
+    expect(await tokens.validar(token, new Date(relogio.agora().getTime() + 899_000))).toEqual({
+      ...DADOS,
+      expiraEm,
+    });
     expect(await tokens.validar(token, new Date(relogio.agora().getTime() + 900_000))).toBe(
       undefined,
     );
