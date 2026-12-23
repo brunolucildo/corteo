@@ -59,6 +59,7 @@ describe('entrar por código', () => {
         vinculoId: 'vinculo-ficticio',
         contaId: CONTA,
         tenantId: 'barbearia-ficticia',
+        atorContaId: CONTA,
       },
     ]);
     expect(limite.estados.size).toBe(0);

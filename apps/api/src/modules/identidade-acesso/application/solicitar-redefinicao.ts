@@ -1,7 +1,7 @@
 import { LimiteExcedidoError, LimiteRequisicoes } from '../../../shared/limite-requisicoes.js';
 import { Relogio } from '../../../shared/relogio.js';
 import { TrabalhoSegundoPlano } from '../../../shared/trabalho-segundo-plano.js';
-import { normalizarEmail } from '../domain/email.js';
+import { normalizarEmail } from '../../../shared/email.js';
 import { DadosRedefinicaoInvalidosError } from '../domain/erros.js';
 import {
   partesLimiteRedefinicaoConta,

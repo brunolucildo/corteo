@@ -1,6 +1,6 @@
 import { LimiteExcedidoError, type LimiteRequisicoes } from '../../../shared/limite-requisicoes.js';
 import type { Relogio } from '../../../shared/relogio.js';
-import { normalizarEmail } from '../domain/email.js';
+import { normalizarEmail } from '../../../shared/email.js';
 import { REGRA_LIMITE_BUSCA_CONTA } from '../domain/limites.js';
 import type { RepositorioConta } from '../domain/repositorios.js';
 

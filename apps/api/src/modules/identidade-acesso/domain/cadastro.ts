@@ -1,5 +1,5 @@
 import { CAMPO_ACEITE, validarAceite, type DocumentoConsentimento } from './consentimento.js';
-import { normalizarEmail } from './email.js';
+import { normalizarEmail } from '../../../shared/email.js';
 import { DadosCadastroInvalidosError, type ErroCampoDominio } from './erros.js';
 import { normalizarNome, TAMANHO_MAXIMO_NOME } from './nome.js';
 import { validarPoliticaSenha } from './senha.js';

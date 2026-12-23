@@ -106,6 +106,13 @@ As regras de agenda dependem de data e hora; nenhum código de negócio deve cha
 - **Integração:** `modules/profissionais/infrastructure/horarios/horarios.integration.spec.ts`: catálogo, grants, FK, `CHECK`, A×B, concorrência, `periodo` perto da meia-noite UTC com relógio fixo e datas de transição.
 - **E2E:** `e2e/api/profissionais-horarios.spec.ts` e `e2e/web/profissionais-horarios.spec.ts`, incluindo o navegador em outro fuso.
 
+### 4.8 Clientes (spec 0009, implementado)
+
+- **Unitário:** `modules/clientes/domain/{cliente,cpf,telefone,nome-de-conta}.spec.ts`, `shared/email.spec.ts` e, na web, `componentes/dados-cliente.spec.ts`. CPFs **gerados** (`apps/api/test/cpf-ficticio.ts`).
+- **App (sem Docker):** `modules/clientes/presentation/clientes.app.spec.ts`: papéis, `no-store`, `contaId`, `400`/`404`/`409`, máscara e PII fora de respostas e logs.
+- **Integração:** `modules/clientes/infrastructure/clientes.integration.spec.ts` (RLS, grants, FK, `CHECK`, CPF, fuso, auditoria, listagem, consumidor) e `cli/reconciliar-clientes.integration.spec.ts` (migration `0013` sobre base existente e CLI).
+- **E2E:** `e2e/api/clientes.spec.ts` e `e2e/web/clientes.spec.ts`.
+
 > ⚠ A DEFINIR: dublês de Mercado Pago, Supabase Storage e Expo Push (fake, sandbox ou dublê) — impacto: specs de integração — dono: Bruno Lucildo
 
 ## 5. Testes que o projeto exige por decisão

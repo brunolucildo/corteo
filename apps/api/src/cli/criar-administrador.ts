@@ -4,7 +4,7 @@
 // Saída: 0 criado · 1 erro (banco, configuração) · 2 entrada inválida · 3 conta já vinculada ·
 // 4 conta ou barbearia não encontrada. O e-mail nunca é impresso.
 import { parseArgs } from 'node:util';
-import { normalizarEmail } from '../modules/identidade-acesso/domain/email.js';
+import { normalizarEmail } from '../shared/email.js';
 import { RepositorioVinculoAdmin } from '../modules/identidade-acesso/infrastructure/repositorio-vinculo-admin.js';
 import { normalizarCodigoEntrada } from '../nucleo/barbearia/domain/codigo-entrada.js';
 import { CodigoEntradaInvalidoError } from '../nucleo/barbearia/domain/erros.js';

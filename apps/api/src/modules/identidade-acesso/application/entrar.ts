@@ -1,7 +1,7 @@
 import { Relogio } from '../../../shared/relogio.js';
 import { LimiteExcedidoError, LimiteRequisicoes } from '../../../shared/limite-requisicoes.js';
 import { rotuloAgente } from '../domain/agente.js';
-import { normalizarEmail } from '../domain/email.js';
+import { normalizarEmail } from '../../../shared/email.js';
 import { SenhaAlteradaError } from '../domain/erros.js';
 import { partesLimiteLogin, REGRA_LIMITE_LOGIN } from '../domain/limites.js';
 import { RepositorioConta, RepositorioSessao } from '../domain/repositorios.js';

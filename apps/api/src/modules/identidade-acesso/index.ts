@@ -15,3 +15,4 @@ export {
   LocalizarContaPorEmail,
   type ContaLocalizada,
 } from './application/localizar-conta-por-email.js';
+export { ConsultarNomeDaConta } from './application/consultar-nome-da-conta.js';

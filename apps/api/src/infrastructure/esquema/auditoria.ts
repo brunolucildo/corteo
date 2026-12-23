@@ -8,6 +8,8 @@ export interface DetalhesAuditoria {
   papelAnterior?: string;
   papelNovo?: string;
   contaId?: string;
+  /** Só NOMES de campos alterados, nunca valores. */
+  campos?: string[];
 }
 
 /**

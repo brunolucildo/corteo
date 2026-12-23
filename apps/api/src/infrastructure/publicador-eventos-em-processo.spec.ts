@@ -9,6 +9,7 @@ const EVENTO: VinculoDeClienteCriado = {
   vinculoId: 'vinculo-ficticio',
   contaId: 'conta-ficticia',
   tenantId: 'barbearia-ficticia',
+  atorContaId: 'conta-ficticia',
 };
 
 describe('publicador de eventos em processo', () => {

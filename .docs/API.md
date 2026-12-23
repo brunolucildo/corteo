@@ -2,7 +2,7 @@
 
 > **Público:** agentes de código e pessoas que vão atuar no projeto.
 > **Fonte de verdade:** este arquivo (alvo); depois, o OpenAPI gerado pela API.
-> **Status:** alvo; implementado até aqui: `GET /v1/saude`, `problem+json`, correlação, CORS e geração do OpenAPI (spec 0001), autenticação e sessões (specs 0003 e 0004), vínculos, acessos e auditoria de acesso (spec 0005), categorias e serviços com a convenção de listagem (spec 0006), profissionais (spec 0007) e horários dos profissionais (spec 0008)
+> **Status:** alvo; implementado até aqui: `GET /v1/saude`, `problem+json`, correlação, CORS e geração do OpenAPI (spec 0001), autenticação e sessões (specs 0003 e 0004), vínculos, acessos e auditoria de acesso (spec 0005), categorias e serviços com a convenção de listagem (spec 0006), profissionais (spec 0007), horários dos profissionais (spec 0008) e clientes (spec 0009)
 > **Última revisão aprovada por:** Bruno Lucildo em 2026-12-22
 
 ## 1. Estilo e contrato
@@ -122,6 +122,22 @@ Sob `/v1/profissionais/{id}`; todas exigem `Authorization: Bearer` e `X-Barbeari
 - **Disponibilidade:** `data` padrão é hoje no fuso; `dias` de 1 a 7 (padrão 1). Não traz motivo nem a causa da ausência de janelas e não considera agendamentos.
 - **Erros:** `400` por campo (`faixas`, `intervalos`, `diaSemana`, `data`, `dataInicio`, `dataFim`, `inicio`, `fim`, `tipo`, `motivo`, `periodo`, `dias`, `pagina`, `tamanho`); `PATCH` sem campo é `400`; `403` por papel; `404` único para profissional ou regra inexistente, de outra barbearia ou de outro profissional.
 
+### Rotas de clientes (spec 0009, ADR 0031 `proposto`)
+
+Todas exigem `Authorization: Bearer` e `X-Barbearia`, são **só do administrador** (barbeiro e cliente: `403`, inclusive para o próprio cadastro) e respondem `Cache-Control: no-store`. Não há exclusão.
+
+| Método e caminho | Resposta | `operationId` |
+| --- | --- | --- |
+| `GET /v1/clientes` (`busca`, `estado`, `ordenar`, `pagina`, `tamanho`) | `200` lista (§1.3); `400`; `403` | `listarClientes` |
+| `GET /v1/clientes/{id}` | `200` detalhe, **único** com `cpf` completo e `dataNascimento`; `403`; `404` | `consultarCliente` |
+| `POST /v1/clientes` `{ nome, telefone?, email?, cpf?, dataNascimento?, ativo? }` | `201` no formato da lista; `400`; `403`; `409` | `criarCliente` |
+| `PATCH /v1/clientes/{id}` (os mesmos campos, todos opcionais) | `200` no formato da lista; `400`; `403`; `404`; `409` | `alterarCliente` |
+
+- **Item:** `{ id, nome, telefone, email, cpfMascarado, ativo, temConta, criadoEm, atualizadoEm }`. O detalhe troca `cpfMascarado` por `cpf` e acrescenta `dataNascimento`. `contaId` nunca sai e é ignorado se enviado.
+- **Entrada:** `nome` de 1 a 120; telefone com DDD (10 ou 11 dígitos, gravado como `+55…`) ou com `+` e 8 a 15 dígitos; CPF com ou sem pontuação, com dígitos verificadores; nascimento `AAAA-MM-DD` de 1900-01-01 até hoje no fuso da barbearia. No `PATCH`, `null` ou vazio limpa o opcional; sem nenhum campo é `400` (em `nome`); sem mudança real é `200`, sem alterar `atualizadoEm` nem auditar.
+- **Busca:** trecho literal do nome ou e-mail (sem diferenciar caixa; acento importa) e, se o texto tiver só dígitos e pontuação com 3 ou mais dígitos, do telefone. **Não busca CPF.**
+- **Erros:** `400` por campo (`nome`, `telefone`, `email`, `cpf`, `dataNascimento`, `ativo`); `404` único (malformado, inexistente ou de outra barbearia); `409` em `cpf` (CPF já usado, inclusive por inativo), sem dizer de quem. Mensagens não repetem o valor enviado.
+
 ### Erros das rotas de autenticação (spec 0003)
 
 | Status | Quando | Corpo e cabeçalhos |
@@ -160,7 +176,7 @@ O prefixo global `v1` é aplicado a todas as rotas; a rota sem prefixo (`/saude`
 | `categoriaId` | só em `/v1/servicos` |
 | `servicoId` | só em `/v1/profissionais`; serviço inativo filtrado por quem não é administrador devolve lista vazia |
 
-**Campos de `ordenar`:** serviços: `nome`, `precoCentavos`, `duracaoMinutos`, `atualizadoEm`; categorias: `nome`, `atualizadoEm`; profissionais: `nomeExibicao` (padrão, no lugar de `nome`), `atualizadoEm`. Valor inválido ou parâmetro repetido é `400` com `erros` por campo; parâmetro desconhecido é ignorado. As listas de acessos e auditoria (spec 0005) só paginam.
+**Campos de `ordenar`:** serviços: `nome`, `precoCentavos`, `duracaoMinutos`, `atualizadoEm`; categorias: `nome`, `atualizadoEm`; profissionais: `nomeExibicao` (padrão, no lugar de `nome`), `atualizadoEm`; clientes: `nome`, `atualizadoEm` (a `busca` cobre nome, e-mail e telefone, ver as rotas de clientes). Valor inválido ou parâmetro repetido é `400` com `erros` por campo; parâmetro desconhecido é ignorado. As listas de acessos e auditoria (spec 0005) só paginam.
 
 ## 2. Autenticação
 
@@ -213,4 +229,5 @@ Autenticação própria: token de acesso curto (JWT, 15 min) e refresh com rota�
 | Rotas do catálogo, erros 400/404/409 e convenção de listagem | premissa não confirmada (ADRs 0027 e 0028) | spec 0006 | web, mobile e specs 0007 e 0009 | Bruno Lucildo |
 | Rotas de profissionais, conta por e-mail, erros 400/404/409/429 e filtro `servicoId` | premissa não confirmada (ADR 0029) | spec 0007 | web, mobile e specs 0008 e Fase 2 | Bruno Lucildo |
 | Rotas de horários, erros 400/403/404/409, `periodo` e disponibilidade configurada | premissa não confirmada (ADR 0030) | spec 0008 | web, mobile e Fase 2 | Bruno Lucildo |
+| Rotas de clientes, CPF mascarado e só no detalhe, erros 400/404/409 e busca sem CPF | premissa não confirmada (ADR 0031) | spec 0009 | web, mobile e Fase 2 | Bruno Lucildo |
 | SSE no React Native e em várias instâncias | A DEFINIR | R5A | mobile e escala | Bruno Lucildo |

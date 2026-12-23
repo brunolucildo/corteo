@@ -42,6 +42,7 @@ describe('alterar acesso', () => {
         vinculoId: ALVO,
         contaId: 'conta-ficticia',
         tenantId: BARBEARIA,
+        atorContaId: 'conta-ator',
       },
     ]);
   });

@@ -12,7 +12,7 @@ const execFileAsync = promisify(execFile);
 
 interface ClienteSql {
   connect(): Promise<void>;
-  query(texto: string, valores?: unknown[]): Promise<{ rows: { id: string }[] }>;
+  query<Linha = { id: string }>(texto: string, valores?: unknown[]): Promise<{ rows: Linha[] }>;
   end(): Promise<void>;
 }
 

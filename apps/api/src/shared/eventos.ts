@@ -9,6 +9,8 @@ export interface VinculoDeClienteCriado extends EventoDominio {
   vinculoId: string;
   contaId: string;
   tenantId: string;
+  /** Quem causou o vínculo: a própria conta (entrada por código) ou o administrador. */
+  atorContaId: string;
 }
 
 /**

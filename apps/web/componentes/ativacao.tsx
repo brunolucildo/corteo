@@ -1,17 +1,20 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 
 interface Propriedades {
   ativo: boolean;
   ocupado: boolean;
   /** Completa os nomes acessíveis, ex.: "serviço Corte" ou "categoria Cabelo". */
   alvo: string;
+  /** Explica o efeito junto da confirmação de desativar. */
+  advertencia?: string;
   aoAlternar: (ativo: boolean) => Promise<void>;
 }
 
 /** Ativar direto; desativar pede confirmação na própria linha. O foco acompanha a troca de botões. */
-export function Ativacao({ ativo, ocupado, alvo, aoAlternar }: Propriedades) {
+export function Ativacao({ ativo, ocupado, alvo, advertencia, aoAlternar }: Propriedades) {
+  const idAdvertencia = useId();
   const [confirmando, setConfirmando] = useState(false);
   const principal = useRef<HTMLButtonElement>(null);
   const confirmar = useRef<HTMLButtonElement>(null);
@@ -37,12 +40,18 @@ export function Ativacao({ ativo, ocupado, alvo, aoAlternar }: Propriedades) {
   if (ativo && confirmando) {
     return (
       <>
+        {advertencia && (
+          <p id={idAdvertencia} className="advertencia">
+            {advertencia}
+          </p>
+        )}
         <button
           ref={confirmar}
           type="button"
           className="botao"
           aria-disabled={ocupado}
           aria-label={`Confirmar desativação de ${alvo}`}
+          aria-describedby={advertencia ? idAdvertencia : undefined}
           onClick={() => void alternar(false)}
         >
           Confirmar desativação

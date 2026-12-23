@@ -85,6 +85,20 @@
       "when": 1798038145492,
       "tag": "0011_tabelas_horarios",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798042330628,
+      "tag": "0012_tabela_cliente",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798042332142,
+      "tag": "0013_reconciliacao_clientes",
+      "breakpoints": true
     }
   ]
 }

@@ -17,6 +17,7 @@ import { ConsultarVinculosAtivos } from './application/consultar-vinculos-ativos
 import { EncerrarSessao } from './application/encerrar-sessao.js';
 import { Entrar } from './application/entrar.js';
 import { EntrarPorCodigo } from './application/entrar-por-codigo.js';
+import { ConsultarNomeDaConta } from './application/consultar-nome-da-conta.js';
 import { ListarAcessos } from './application/listar-acessos.js';
 import { ListarAuditoriaAcesso } from './application/listar-auditoria-acesso.js';
 import { ListarSessoes } from './application/listar-sessoes.js';
@@ -26,6 +27,7 @@ import {
   GeradorRefresh,
   GeradorTokenRedefinicao,
   HashSenha,
+  LeituraNomeDaConta,
   TokenAcesso,
   VinculoDoBarbeiro,
 } from './application/portas.js';
@@ -55,6 +57,7 @@ import { RepositorioSessaoPostgres } from './infrastructure/repositorio-sessao-p
 import {
   AlteracaoAcessoPostgres,
   CadastroVinculoClientePostgres,
+  LeituraNomeDaContaPostgres,
   LeituraVinculosPropriosPostgres,
   RepositorioVinculoPostgres,
   VinculoDoBarbeiroPostgres,
@@ -333,6 +336,13 @@ import {
       ): LocalizarContaPorEmail => new LocalizarContaPorEmail(contas, limite, relogio),
       inject: [RepositorioConta, LimiteRequisicoes, Relogio],
     },
+    { provide: LeituraNomeDaConta, useFactory: () => new LeituraNomeDaContaPostgres() },
+    {
+      provide: ConsultarNomeDaConta,
+      useFactory: (leitura: LeituraNomeDaConta): ConsultarNomeDaConta =>
+        new ConsultarNomeDaConta(leitura),
+      inject: [LeituraNomeDaConta],
+    },
     {
       provide: ListarAcessos,
       useFactory: (vinculos: RepositorioVinculo): ListarAcessos => new ListarAcessos(vinculos),
@@ -351,6 +361,7 @@ import {
     LocalizarContaPorEmail,
     GarantirVinculoBarbeiro,
     DesativarVinculoBarbeiro,
+    ConsultarNomeDaConta,
   ],
 })
 export class IdentidadeAcessoModule {}

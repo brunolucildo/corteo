@@ -127,3 +127,23 @@ DROP TABLE IF EXISTS folga;
 DROP TABLE IF EXISTS jornada_intervalo;
 DROP TABLE IF EXISTS jornada_faixa;
 ```
+
+## 0012_tabela_cliente
+
+Exercitada em 2026-12-23 num contêiner descartável, junto com a 0013: reverter, remover os dois registros
+e reaplicar.
+
+```sql
+-- Apaga TODOS os clientes e os seus dados pessoais. Política, índices e privilégios somem com a tabela.
+-- Reverta antes o código que a usa (inclusive o consumidor do evento de vínculo e a CLI
+-- `cliente:reconciliar`). Precisa vir antes de reverter a 0008 (referencia `vinculo`). A auditoria do
+-- grupo `clientes` continua na tabela da 0008.
+DROP TABLE IF EXISTS cliente;
+```
+
+## 0013_reconciliacao_clientes
+
+```sql
+-- Só insere em `cliente` e em `auditoria`: não há esquema a desfazer. Remover a tabela (0012) apaga os
+-- cadastros criados. Para reaplicar só a 0013, remova o registro dela: repetir não duplica cliente.
+```

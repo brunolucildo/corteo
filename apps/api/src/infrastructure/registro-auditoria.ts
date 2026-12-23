@@ -18,6 +18,11 @@ type AssuntoAuditoria =
         | 'profissional.conta_associada'
         | 'profissional.conta_removida';
       alvo: { tipo: 'profissional'; id: string };
+    }
+  | {
+      grupo: 'clientes';
+      acao: 'cliente.criado' | 'cliente.alterado' | 'cliente.ativado' | 'cliente.desativado';
+      alvo: { tipo: 'cliente'; id: string };
     };
 
 export type RegistroAuditoria = AssuntoAuditoria & {

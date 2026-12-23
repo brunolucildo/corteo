@@ -29,9 +29,9 @@ apps/
   api/                NestJS (@corteo/api), ESM
     src/
       main.ts, app.module.ts
-      modules/        `identidade-acesso/` (spec 0003) e `servicos/` (spec 0006); os outros sete módulos de ARCHITECTURE §5.1 virão nas specs seguintes
+      modules/        `identidade-acesso/` (spec 0003), `servicos/` (spec 0006), `profissionais/` (spec 0007) e `clientes/` (spec 0009); os outros cinco módulos de ARCHITECTURE §5.1 virão nas specs seguintes
       nucleo/         núcleo da plataforma fora dos nove módulos (spec 0002): barbearia/{domain,application,infrastructure}
-      cli/            CLI com o papel administrativo (criar-barbearia, criar-administrador, conexao-admin); a API nunca a importa
+      cli/            CLI com o papel administrativo (criar-barbearia, criar-administrador, reconciliar-clientes, conexao-admin); a API nunca a importa
       saude/          GET /v1/saude (fora dos nove módulos)
       shared/         logger JSON, correlação, filtro problem+json, configurar-app, portas ExecutorTransacional, Relogio e LimiteRequisicoes, configuracao (segredos e TRUST_PROXY), autenticacao/ (guardas globais, @Publica, @SemBarbearia, @Papeis, @ContaAutenticada, @VinculoAutenticado), eventos, paginacao, listagem e corpo-requisicao
       infrastructure/ conexão com o banco (Drizzle + pg), executor transacional, RelogioSistema, LimiteRequisicoesPostgres, publicador de eventos em processo, registro de auditoria, tradução de erro do PostgreSQL, sonda de saúde, esquema/ (barbearia, helper de tenant, identidade, vínculo, auditoria, categoria e serviço)

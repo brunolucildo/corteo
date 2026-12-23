@@ -39,6 +39,7 @@ export class EntrarPorCodigo {
       vinculoId: criado.id,
       contaId,
       tenantId: barbearia.id,
+      atorContaId: contaId,
     });
     await this.limite.zerar(REGRA_LIMITE_ENTRADA_CODIGO, partes);
     return { barbeariaId: barbearia.id, barbeariaNome: barbearia.nome, papel: 'cliente' };
