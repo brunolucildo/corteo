@@ -15,9 +15,13 @@ export interface Chamada {
   caminho: string;
   corpo: string;
   barbearia: string | null;
+  /** Os parâmetros da URL. */
+  consulta: Record<string, string>;
+  /** Cabeçalho `Idempotency-Key`. */
+  chave: string | null;
 }
 
-export type Rota = () => Response | Promise<Response>;
+export type Rota = (chamada: Chamada) => Response | Promise<Response>;
 
 export function json(corpo: unknown, status = 200, cabecalhos: Record<string, string> = {}) {
   return new Response(JSON.stringify(corpo), {
@@ -87,9 +91,9 @@ export function fluxoFalso(): FluxoFalso {
 }
 
 /** Por padrão o fluxo abre e fica quieto: as demais telas não mudam. */
-const aoVivo: Rota = () => {
+const aoVivo: Rota = (chamada) => {
   const fluxo = fluxoFalso();
-  const resposta = fluxo.rota();
+  const resposta = fluxo.rota(chamada);
   fluxo.conexoes[0]!.enviar('conexao.aberta');
   return resposta;
 };
@@ -111,17 +115,21 @@ export function simularApi(rotas: Record<string, Rota> = {}): Chamada[] {
   const tabela = { ...rotasPadrao, ...rotas };
   jest.spyOn(globalThis, 'fetch').mockImplementation(async (entrada) => {
     const requisicao = entrada as Request;
-    const caminho = new URL(requisicao.url).pathname;
+    const url = new URL(requisicao.url);
+    const caminho = url.pathname;
     const metodo = requisicao.method;
-    chamadas.push({
+    const chamada: Chamada = {
       metodo,
       caminho,
       corpo: await requisicao.clone().text(),
       barbearia: requisicao.headers.get('X-Barbearia'),
-    });
+      consulta: Object.fromEntries(url.searchParams),
+      chave: requisicao.headers.get('Idempotency-Key'),
+    };
+    chamadas.push(chamada);
     const rota = tabela[`${metodo} ${caminho}`] ?? tabela[caminho];
     if (!rota) throw new Error(`rota inesperada: ${metodo} ${caminho}`);
-    return rota();
+    return rota(chamada);
   });
   return chamadas;
 }

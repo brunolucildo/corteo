@@ -1,9 +1,16 @@
 import type { TransacaoBanco } from '../../../../shared/executor-transacional.js';
 import type { Paginacao } from '../../../../shared/paginacao.js';
 import type { RegrasDeHorario } from '../../domain/horarios/disponibilidade.js';
-import type { DadosAusencia, DadosBloqueio, DadosFolga } from '../../domain/horarios/excecoes.js';
+import type {
+  DadosAusencia,
+  DadosBloqueio,
+  DadosFolga,
+  TipoAusencia,
+} from '../../domain/horarios/excecoes.js';
 
-export type ExcecoesDoPeriodo = Pick<RegrasDeHorario, 'folgas' | 'ausencias' | 'bloqueios'>;
+export type ExcecoesDoPeriodo = Pick<RegrasDeHorario, 'folgas' | 'bloqueios'> & {
+  ausencias: readonly { dataInicio: string; dataFim: string; tipo: TipoAusencia }[];
+};
 
 /** Folgas, ausências e bloqueios que alcançam algum dia de `[de, ate]`, sem motivo. */
 export abstract class ExcecoesNoPeriodo {

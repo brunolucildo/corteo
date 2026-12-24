@@ -923,3 +923,86 @@ test.describe('API: horários disponíveis e "qualquer profissional" (spec 0012)
     await criarOk(request, c.admin, { ...corpo, clienteId: ana.clienteId });
   });
 });
+
+test.describe('API: agendamento pelo app do cliente (spec 0015)', () => {
+  const camposDe = async (r: APIResponse): Promise<string[]> =>
+    ((await r.json()) as { erros?: { campo: string }[] }).erros?.map((e) => e.campo) ?? [];
+
+  test('consulta sem `data` é o hoje da barbearia; cadastro desativado recebe `clienteId` e nada é criado', async ({
+    request,
+  }) => {
+    const c = await criarCenario(request, 'Agenda App Desativado');
+    const ana = await clienteDaBarbearia(request, c, 'Ana');
+    const url = `${API}/v1/agendamentos/horarios-disponiveis?servicoIds=${c.corte}&profissionalId=qualquer`;
+
+    const antes = diaEmSaoPaulo(0);
+    const hoje = await request.get(url, { headers: comoAtor(ana) });
+    const depois = diaEmSaoPaulo(0);
+    expect(hoje.status()).toBe(200);
+    const corpo = (await hoje.json()) as { data: string; fuso: string };
+    expect([antes, depois]).toContain(corpo.data);
+    expect(corpo.fuso).toBe('America/Sao_Paulo');
+
+    const desativado = await request.patch(`${API}/v1/clientes/${ana.clienteId}`, {
+      headers: comoAtor(c.admin),
+      data: { ativo: false },
+    });
+    expect(desativado.status()).toBe(200);
+
+    const consulta = await request.get(url, { headers: comoAtor(ana) });
+    expect(consulta.status()).toBe(422);
+    expect(await camposDe(consulta)).toEqual(['clienteId']);
+    const criacao = await agendar(request, ana, {
+      profissionalId: 'qualquer',
+      servicoIds: [c.corte],
+      inicio: horario('10:00'),
+    });
+    expect(criacao.status()).toBe(422);
+    expect(await camposDe(criacao)).toEqual(['clienteId']);
+    expect((await lerLista(await listar(request, c.admin))).total).toBe(0);
+  });
+
+  test('dois clientes no mesmo horário: um 201 e um 409', async ({ request }) => {
+    const c = await criarCenario(request, 'Agenda App Corrida');
+    const ana = await clienteDaBarbearia(request, c, 'Ana');
+    const bruno = await clienteDaBarbearia(request, c, 'Bruno');
+    const corpo = {
+      profissionalId: c.principal,
+      servicoIds: [c.corte],
+      inicio: horario('10:00'),
+    };
+
+    const respostas = await Promise.all([
+      agendar(request, ana, corpo, { 'Idempotency-Key': `chave-${randomUUID()}` }),
+      agendar(request, bruno, corpo, { 'Idempotency-Key': `chave-${randomUUID()}` }),
+    ]);
+
+    expect(respostas.map((r) => r.status()).sort()).toEqual([201, 409]);
+  });
+
+  test('repetir com "qualquer" e a mesma chave devolve o mesmo id, visível na agenda', async ({
+    request,
+  }) => {
+    const c = await criarCenario(request, 'Agenda App Repeticao');
+    const ana = await clienteDaBarbearia(request, c, 'Ana');
+    const chave = `${Date.now().toString(36)}-repeticao`;
+    const corpo = {
+      profissionalId: 'qualquer',
+      servicoIds: [c.corte],
+      inicio: horario('10:00'),
+    };
+
+    const primeira = await agendar(request, ana, corpo, { 'Idempotency-Key': chave });
+    const segunda = await agendar(request, ana, corpo, { 'Idempotency-Key': chave });
+
+    expect([primeira.status(), segunda.status()]).toEqual([201, 201]);
+    const id = ((await primeira.json()) as AgendamentoApi).id;
+    expect(((await segunda.json()) as AgendamentoApi).id).toBe(id);
+    const agenda = await request.get(`${API}/v1/agendamentos/agenda?data=${DIA}`, {
+      headers: comoAtor(c.admin),
+    });
+    expect(agenda.status()).toBe(200);
+    const { agendamentos } = (await agenda.json()) as { agendamentos: { id: string }[] };
+    expect(agendamentos.map((a) => a.id)).toEqual([id]);
+  });
+});

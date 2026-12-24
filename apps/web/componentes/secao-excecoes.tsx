@@ -1,8 +1,9 @@
 'use client';
 
-import type { ConsultaExcecoes, Resultado } from '@corteo/cliente-api';
+import type { AgendamentoNoAviso, ConsultaExcecoes, Resultado } from '@corteo/cliente-api';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useRef, useState, type ReactNode } from 'react';
+import { AvisoAfetados } from './aviso-afetados';
 import { Carregando, ErroDeCarga } from './estados-carga';
 import { mensagemDaLinha } from './mensagem-erro';
 import { contarPaginas, lerPagina, Paginacao } from './paginacao';
@@ -34,7 +35,7 @@ interface Propriedades<T> {
   listar: (consulta: ConsultaExcecoes) => Promise<Resultado<Pagina<T>>>;
   remover: (id: string) => Promise<Resultado<null>>;
   descrever: (item: T) => { principal: string; detalhe?: string | null; alvo: string };
-  formulario: (aoCriar: (aviso: string) => void) => ReactNode;
+  formulario: (aoCriar: (aviso: string, afetados: AgendamentoNoAviso[]) => void) => ReactNode;
   edicao: (item: T, controles: ControlesDaEdicao) => ReactNode;
   aoProibir: () => Promise<void>;
   aoGravar: () => void;
@@ -52,6 +53,7 @@ export function SecaoExcecoes<T extends { id: string }>(propriedades: Propriedad
   const pagina = lerPagina(parametros.get(`${chave}Pagina`));
   const [aviso, setAviso] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
+  const [afetados, setAfetados] = useState<AgendamentoNoAviso[]>([]);
   const cabecalho = useRef<HTMLHeadingElement>(null);
 
   // `listar` é recriada a cada renderização; a ref mantém `buscar` estável.
@@ -70,8 +72,9 @@ export function SecaoExcecoes<T extends { id: string }>(propriedades: Propriedad
     return consulta === '' ? caminho : `${caminho}?${consulta}`;
   }
 
-  function gravado(mensagem: string) {
+  function gravado(mensagem: string, novosAfetados: AgendamentoNoAviso[] = []) {
     setAviso(mensagem);
+    setAfetados(novosAfetados);
     void carregar(true);
     aoGravar();
   }
@@ -120,6 +123,7 @@ export function SecaoExcecoes<T extends { id: string }>(propriedades: Propriedad
       <div role="status" aria-live="polite" className={aviso ? 'aviso' : 'aviso-vazio'}>
         {aviso}
       </div>
+      <AvisoAfetados itens={afetados} />
       <div className="campo">
         <label htmlFor={`periodo-${chave}`}>Período de {titulo.toLowerCase()}</label>
         <select

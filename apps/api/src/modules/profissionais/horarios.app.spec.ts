@@ -26,6 +26,7 @@ import {
   type ExcecoesDoPeriodo,
   type Registro,
 } from './application/horarios/portas-excecoes.js';
+import { AgendamentosAfetados } from './application/horarios/afetados.js';
 import type { DadosAusencia, DadosBloqueio, DadosFolga } from './domain/horarios/excecoes.js';
 
 // Dados FICTÍCIOS. HTTP real (guardas, papéis, validação, tradução de erro, `no-store`) sem Docker: a
@@ -310,7 +311,7 @@ class ExcecoesEmMemoria extends ExcecoesNoPeriodo {
       ausencias: ausencias
         .doProfissional(barbeariaId, profissionalId)
         .filter((a) => a.dataInicio <= ate && de <= a.dataFim)
-        .map((a) => ({ dataInicio: a.dataInicio, dataFim: a.dataFim })),
+        .map((a) => ({ dataInicio: a.dataInicio, dataFim: a.dataFim, tipo: a.tipo })),
       bloqueios: bloqueios
         .doProfissional(barbeariaId, profissionalId)
         .filter((b) => de <= b.data && b.data <= ate)
@@ -357,6 +358,8 @@ describe('horários do profissional: HTTP (app, sem Docker)', () => {
       .useValue(new ProfissionaisEmMemoria())
       .overrideProvider(RepositorioJornada)
       .useValue(new JornadaEmMemoria())
+      .overrideProvider(AgendamentosAfetados)
+      .useValue({ noPeriodo: () => Promise.resolve([]) })
       .overrideProvider(ExcecoesNoPeriodo)
       .useValue(new ExcecoesEmMemoria())
       .overrideProvider(RepositorioFolgas)

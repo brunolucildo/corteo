@@ -124,6 +124,38 @@ export class BloqueioDto extends RegistroDto {
   motivo!: string | null;
 }
 
+export class AgendamentoNoAvisoDto {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
+  @ApiProperty({ format: 'date-time', description: 'Em UTC.' })
+  inicio!: string;
+
+  @ApiProperty({ format: 'date', description: 'Data local da barbearia.' })
+  data!: string;
+
+  @ApiProperty({ example: '10:00', description: 'Hora local da barbearia.' })
+  hora!: string;
+}
+
+const AFETADOS =
+  'Agendados e confirmados que o registro cobre. Só aviso: nada é cancelado nem movido. Vazia: sem aviso.';
+
+export class FolgaCriadaDto extends FolgaDto {
+  @ApiProperty({ type: [AgendamentoNoAvisoDto], description: AFETADOS })
+  agendamentosAfetados!: AgendamentoNoAvisoDto[];
+}
+
+export class AusenciaCriadaDto extends AusenciaDto {
+  @ApiProperty({ type: [AgendamentoNoAvisoDto], description: AFETADOS })
+  agendamentosAfetados!: AgendamentoNoAvisoDto[];
+}
+
+export class BloqueioCriadoDto extends BloqueioDto {
+  @ApiProperty({ type: [AgendamentoNoAvisoDto], description: AFETADOS })
+  agendamentosAfetados!: AgendamentoNoAvisoDto[];
+}
+
 class PaginaDto {
   @ApiProperty({ example: 1 })
   pagina!: number;

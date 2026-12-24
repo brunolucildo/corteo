@@ -30,10 +30,8 @@ export function lerConsultaDeHorarios(consulta: Record<string, unknown>): Filtro
     }
   };
 
+  // Sem `data`, o caso de uso usa o hoje da barbearia.
   const data = ler(() => lerDia(consulta, 'data'));
-  if (consulta['data'] === undefined) {
-    erros.push({ campo: 'data', mensagem: 'Use uma data AAAA-MM-DD.' });
-  }
   const servicoIds = lerServicos(consulta['servicoIds']);
   if (servicoIds === undefined) {
     erros.push({
@@ -50,11 +48,11 @@ export function lerConsultaDeHorarios(consulta: Record<string, unknown>): Filtro
   }
   const desconsiderar = ler(() => lerFiltroId(consulta, 'desconsiderarAgendamentoId'));
 
-  if (erros.length > 0 || !data || !servicoIds || !profissionalId) {
+  if (erros.length > 0 || !servicoIds || !profissionalId) {
     throw new RequisicaoInvalidaException(erros);
   }
   return {
-    data,
+    ...(data === undefined ? {} : { data }),
     servicoIds,
     profissionalId,
     ...(desconsiderar === undefined ? {} : { desconsiderarAgendamentoId: desconsiderar }),

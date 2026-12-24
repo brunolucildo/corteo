@@ -25,7 +25,7 @@ export function lerDia(consulta: Record<string, unknown>, campo: string): string
 }
 
 /** Lista por vírgula: o parâmetro repetido é 400 (ADR 0028). */
-function lerStatus(consulta: Record<string, unknown>): StatusAgendamento[] | undefined {
+export function lerStatus(consulta: Record<string, unknown>): StatusAgendamento[] | undefined {
   const valor = consulta['status'];
   if (valor === undefined) return undefined;
   const pedidos = typeof valor === 'string' ? valor.split(',') : [];

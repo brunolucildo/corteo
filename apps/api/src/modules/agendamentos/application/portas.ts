@@ -101,10 +101,12 @@ export interface OcupacaoDoProfissional {
 
 /** Grupo `agendamentos`: só identificadores, sem detalhes. */
 export interface AuditoriaAgendamento {
-  acao: 'agendamento.criado' | 'agendamento.cancelado';
+  acao: 'agendamento.criado' | 'agendamento.cancelado' | 'agendamento.alterado';
   agendamentoId: string;
   atorContaId: string;
   ocorridaEm: Date;
+  /** Na edição, só os NOMES dos campos alterados. */
+  campos?: string[];
 }
 
 /**

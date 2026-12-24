@@ -120,6 +120,7 @@ Sob `/v1/profissionais/{id}`; todas exigem `Authorization: Bearer` e `X-Barbeari
 - **Horas e datas:** `HH:MM` local da barbearia (o fim aceita `24:00`) e `AAAA-MM-DD`, de 2000-01-01 a 2100-12-31. `inicioEm` e `fimEm` são instantes UTC.
 - **Jornada:** cada lista enviada **substitui** a do dia e `[]` limpa; até 10 por lista, sem sobreposição (tocar na borda pode); intervalo dentro das faixas contíguas. Vale o estado resultante: encolher a jornada deixando um intervalo de fora é `400`.
 - **Exceções:** `tipo` é `ferias` ou `ausencia`; `motivo` de 1 a 200, obrigatório em `ausencia`, só o administrador o lê; no `PATCH`, `motivo: null` apaga. `periodo`: `atuais` (padrão; termina hoje ou depois, crescente), `passados` ou `todos` (decrescentes), com "hoje" no fuso da barbearia. `DELETE` apaga de fato.
+- **Aviso de agendamentos afetados (spec 0014):** o `201` de folga, ausência e bloqueio traz `agendamentosAfetados: [{ id, inicio, data, hora }]` (`data` e `hora` locais), com os agendados e confirmados do profissional que o período cruza (borda encostada não conta); lista vazia é sem aviso. Só avisa: o registro é criado e nenhum agendamento muda. `PATCH` e jornada não avisam.
 - **Disponibilidade:** `data` padrão é hoje no fuso; `dias` de 1 a 7 (padrão 1). Não traz motivo nem a causa da ausência de janelas e não considera agendamentos.
 - **Erros:** `400` por campo (`faixas`, `intervalos`, `diaSemana`, `data`, `dataInicio`, `dataFim`, `inicio`, `fim`, `tipo`, `motivo`, `periodo`, `dias`, `pagina`, `tamanho`); `PATCH` sem campo é `400`; `403` por papel; `404` único para profissional ou regra inexistente, de outra barbearia ou de outro profissional.
 
@@ -141,7 +142,7 @@ Todas exigem `Authorization: Bearer` e `X-Barbearia`, são **só do administrado
 
 ### Rotas de agendamentos (spec 0011, ADR 0033 `proposto`)
 
-Todas exigem `Authorization: Bearer` e `X-Barbearia` e respondem `Cache-Control: no-store`. Não há exclusão. Editar e reagendar chegam na spec 0014.
+Todas exigem `Authorization: Bearer` e `X-Barbearia` e respondem `Cache-Control: no-store`. Não há exclusão. Editar é da spec 0014 (abaixo); o reagendamento pelo cliente chega na 0017.
 
 | Método e caminho | Acesso | Resposta | `operationId` |
 | --- | --- | --- | --- |
@@ -150,6 +151,10 @@ Todas exigem `Authorization: Bearer` e `X-Barbearia` e respondem `Cache-Control:
 | `GET /v1/agendamentos/{id}` | os três papéis | `200` detalhe; `403`; `404` | `consultarAgendamento` |
 | `POST /v1/agendamentos/{id}/cancelar` `{ motivo? }` | administrador, cliente | `200` detalhe; `400`; `403`; `404`; `422` | `cancelarAgendamento` |
 | `GET /v1/agendamentos/horarios-disponiveis` (`data`, `servicoIds`, `profissionalId`, `desconsiderarAgendamentoId?`) | os três papéis | `200`; `400`; `403`; `404`; `422` | `consultarHorariosDisponiveis` (spec 0012) |
+| `PATCH /v1/agendamentos/{id}` `{ profissionalId?, servicoIds?, inicio?, observacoes? }` | administrador | `200` detalhe; `400`; `403`; `404`; `409`; `422`; `503` | `editarAgendamento` (spec 0014) |
+| `GET /v1/agendamentos/agenda` (`visao?`, `data?`, `profissionalId?`) | administrador | `200`; `400`; `403` | `consultarAgenda` (spec 0014) |
+| `GET /v1/agendamentos/contagem-por-dia` (`mes?`, `profissionalId?`, `servicoId?`, `status?`) | administrador | `200`; `400`; `403` | `contarAgendamentosPorDia` (spec 0014) |
+| `GET /v1/agendamentos/{id}/profissionais-disponiveis` (`inicio?`, `servicoIds?`) | administrador | `200` `[{ id, nome }]`; `400`; `403`; `404`; `422` | `consultarProfissionaisDisponiveis` (spec 0014) |
 
 - **Criação:** `clienteId` é obrigatório para o administrador; para o cliente vem do cadastro da conta (enviar outro é `403`). `inicio` é ISO 8601 com fuso (`Z` ou `±hh:mm`), em minuto inteiro, entre 2000 e 2100; `servicoIds` de 1 a 20, sem repetição; `observacoes` até 300. O fim é o início mais a soma das durações e o **maior** tempo adicional, e o intervalo inteiro precisa caber numa janela da data local do início.
 - **Janela do cliente (spec 0012):** o início fica entre `agora + 1 h` e `agora + 7 × 24 h`, limites inclusos; fora disso, `422`. O administrador não tem janela, mas não marca no passado. A criação não exige que o início esteja na grade oferecida pela consulta.
@@ -168,15 +173,25 @@ Todas exigem `Authorization: Bearer` e `X-Barbearia` e respondem `Cache-Control:
 | `409` | só sobreposição: `Este horário não está mais disponível.`, sem dado do outro agendamento |
 | `422` | regra: observações ou motivo longos, motivo do cliente, passado, janela do cliente, fora da jornada, folga, ausência ou bloqueio (mensagem única), serviço não executado, cliente, profissional ou serviço inativo ou inexistente (mesma mensagem), prazo, situação, chave reutilizada |
 
+#### Edição e agenda do administrador (spec 0014, ADR 0036 `proposto`)
+
+- **Edição:** só o que é enviado muda; `servicoIds` é a lista final. Vale para `agendado` e `confirmado`, antes do início. Item mantido conserva preço e duração copiados (mesmo com o serviço inativo); item novo usa o valor vigente. Trocar profissional é este mesmo `PATCH` (`"qualquer"` é `400`). Não há trava otimista: no mesmo campo vale a última gravação; `409` só por sobreposição. Sem mudança real: `200`, sem gravar, sem evento e sem auditoria.
+- **O que é revalidado:** só observações, nada; serviço novo, ativo e executado; outro profissional, ativo, executa todos, jornada e exceções; outro início ou fim maior, profissional ativo, jornada e exceções (início novo no futuro); fim menor, não confere jornada.
+- **Recusas com `campo`:** os `422` de agendamento (criação e edição) trazem `erros` com `clienteId`, `profissionalId`, `servicoIds`, `inicio`, `status` ou `observacoes`.
+- **Agenda:** `visao` `dia` (padrão) ou `semana` (domingo a sábado); sem `data`, hoje no fuso. Resposta `{ fuso, hoje, de, ate, profissionais: [{ id, nome, ativo, dias: [{ data, faixas, indisponiveis: [{ tipo, inicio, fim }] }] }], agendamentos }`, com horas `HH:MM` locais e `tipo` entre `intervalo`, `folga`, `ferias`, `ausencia` e `bloqueio`, sem motivo. Entram os profissionais ativos e os inativos com agendamento no período. `agendamentos` são itens da lista (§ acima) de **todos** os status, inclusive cancelados (a tela os oculta), sem paginação.
+- **Contagem:** `{ mes, fuso, hoje, dias: [{ data, total }] }`, todos os dias do mês pelo limite do dia local; sem `status`, cancelados não contam.
+- **Profissionais disponíveis:** quem pode ficar com o agendamento nos valores atuais ou nos pedidos, pelas regras do `PATCH`; pode incluir o atual.
+- **`horarios-disponiveis` com `desconsiderarAgendamentoId`:** serviço que já é item usa a duração e o adicional copiados e vale mesmo inativo; o intervalo da grade vem do cadastro atual. O profissional atual só precisa executar os serviços novos.
+
 #### Horários disponíveis (spec 0012, ADR 0034 `proposto`)
 
 `GET /v1/agendamentos/horarios-disponiveis`, `operationId` `consultarHorariosDisponiveis`, `Cache-Control: no-store`, sem efeito colateral.
 
-- **Parâmetros:** `data` (`AAAA-MM-DD`, local da barbearia); `servicoIds` (1 a 20 UUIDs separados por vírgula; parâmetro repetido é `400`); `profissionalId` (UUID ou `qualquer`); `desconsiderarAgendamentoId` (opcional, para editar ou reagendar).
+- **Parâmetros:** `data` (`AAAA-MM-DD`, local da barbearia; opcional desde a spec 0015: sem ela, hoje no fuso, e a resposta diz qual); `servicoIds` (1 a 20 UUIDs separados por vírgula; parâmetro repetido é `400`); `profissionalId` (UUID ou `qualquer`); `desconsiderarAgendamentoId` (opcional, para editar ou reagendar).
 - **Resposta:** `{ data, fuso, inicios: [{ inicio, hora }], proximoDiaDisponivel }`, com `inicio` em UTC e `hora` em `HH:MM` da barbearia. `proximoDiaDisponivel` só vem quando a data não tem inícios: cliente, até hoje+7; administrador e barbeiro, nos 7 dias seguintes; senão `null`. A resposta não traz cliente, agendamento, causa da indisponibilidade nem quem está livre.
 - **Grade:** passos do maior `intervaloInicioMinutos` dos serviços a partir do começo de cada faixa da jornada; o período ocupado é a soma das durações mais o maior tempo adicional.
 - **Por papel:** o cliente vê só a janela de 1 h a 7 dias (data além de hoje+7 é `422`) e só desconsidera um agendamento seu (alheio `403`); o barbeiro não usa `desconsiderarAgendamentoId` (`403`); o administrador desconsidera qualquer um. Agendamento inexistente ou de outra barbearia: `404`.
-- **Erros:** `400` pedido malformado; `422` data passada ou fora da janela, cliente sem cadastro ou inativo, serviço ou profissional inativo ou inexistente, profissional que não executa o serviço. "Qualquer" sem ninguém que execute tudo responde `200` com lista vazia.
+- **Erros:** `400` pedido malformado; `422` data passada ou fora da janela, cliente sem cadastro ou inativo, serviço ou profissional inativo ou inexistente, profissional que não executa o serviço. Desde a spec 0015 (ADR 0037 `proposto`), o `422` traz `erros` com o campo: `data`, `clienteId` (também na criação sem cadastro), `servicoIds` ou `profissionalId`. "Qualquer" sem ninguém que execute tudo responde `200` com lista vazia.
 
 ### Erros das rotas de autenticação (spec 0003)
 
@@ -265,7 +280,7 @@ Cada evento vem em `data:` como JSON, com `id`, `tipo` e `instante`; só identif
 | `conexao.encerrada` | `motivo`: `sessao_expirada`, `acesso_alterado`, `limite` ou `servidor` | a própria conexão |
 
 - `dataInicio` e `dataFim` são datas locais da barbearia; `null` nas duas significa "qualquer data".
-- `agendamento.alterado` e `.status_alterado` ainda não têm produtor.
+- `agendamento.alterado` é publicado por toda edição com mudança (spec 0014); `disponibilidade.alterada` só o acompanha se profissional, início ou fim mudaram. `.status_alterado` ainda não tem produtor.
 - Jornada, folga, ausência e bloqueio geram `disponibilidade.alterada` só quando algo muda.
 - Limites: 5 conexões por conta (a 6ª encerra a mais antiga), batimento a cada 25 s, corte de quem não lê (64 KiB) e fim no prazo do token.
 - Não há retomada (`Last-Event-ID`): a tela reconsulta a cada `conexao.aberta`.
@@ -293,6 +308,7 @@ Cada evento vem em `data:` como JSON, com `id`, `tipo` e `instante`; só identif
 | Rotas de horários, erros 400/403/404/409, `periodo` e disponibilidade configurada | premissa não confirmada (ADR 0030) | spec 0008 | web, mobile e Fase 2 | Bruno Lucildo |
 | Rotas de clientes, CPF mascarado e só no detalhe, erros 400/404/409 e busca sem CPF | premissa não confirmada (ADR 0031) | spec 0009 | web, mobile e Fase 2 | Bruno Lucildo |
 | Rotas de agendamentos, `422`, `Idempotency-Key` sem expirar | premissa não confirmada (ADR 0033) | spec 0011 | web, mobile e specs 0012 a 0019 | Bruno Lucildo |
+| Edição, agenda, contagem, profissionais disponíveis e aviso de afetados | premissa não confirmada (ADR 0036) | spec 0014 | web e specs 0017 e 0019 | Bruno Lucildo |
 | Fluxo `GET /v1/eventos`, catálogo, limites e reação do cliente | premissa não confirmada (ADR 0035) | spec 0013 | web, mobile e specs 0014 a 0020 | Bruno Lucildo |
 | Horários disponíveis, `"qualquer"`, janela do cliente, `422` do intervalo de início e criação sem exigir a grade | premissa não confirmada (ADR 0034) | spec 0012 | web, mobile e specs 0013 a 0019 | Bruno Lucildo |
 | SSE no React Native: leitor próprio sobre `fetch`, sem biblioteca | premissa não confirmada (ADR 0035; iOS não verificado) | spec 0013 | mobile | Bruno Lucildo |

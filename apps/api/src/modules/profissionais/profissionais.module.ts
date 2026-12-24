@@ -10,6 +10,7 @@ import {
   LocalizarContaPorEmail,
 } from '../identidade-acesso/index.js';
 import { ServicosDaBarbearia, ServicosModule } from '../servicos/index.js';
+import { AgendaDosProfissionais } from './application/agenda-dos-profissionais.js';
 import { AssociarConta } from './application/associar-conta.js';
 import { AlterarProfissional } from './application/alterar-profissional.js';
 import { ConsultarProfissional } from './application/consultar-profissional.js';
@@ -21,6 +22,7 @@ import { ContaDoProfissional, RepositorioProfissional } from './application/port
 import { ProfissionaisDaBarbearia } from './application/profissionais-da-barbearia.js';
 import { RemoverConta } from './application/remover-conta.js';
 import { VisaoDeProfissionais } from './application/visao.js';
+import { AgendaDosProfissionaisPostgres } from './infrastructure/agenda-dos-profissionais-postgres.js';
 import { ContaDoProfissionalPostgres } from './infrastructure/conta-do-profissional-postgres.js';
 import { ProfissionaisDaBarbeariaPostgres } from './infrastructure/profissionais-da-barbearia-postgres.js';
 import { RepositorioProfissionalPostgres } from './infrastructure/repositorio-profissional-postgres.js';
@@ -114,6 +116,14 @@ import { ProfissionaisController } from './presentation/profissionais.controller
         ConsultarFusoDaBarbearia,
       ],
     },
+    {
+      provide: AgendaDosProfissionais,
+      useFactory: (
+        jornadas: RepositorioJornada,
+        excecoes: ExcecoesNoPeriodo,
+      ): AgendaDosProfissionais => new AgendaDosProfissionaisPostgres(jornadas, excecoes),
+      inject: [RepositorioJornada, ExcecoesNoPeriodo],
+    },
     { provide: ContaDoProfissional, useFactory: () => new ContaDoProfissionalPostgres() },
     {
       provide: AssociarConta,
@@ -164,6 +174,6 @@ import { ProfissionaisController } from './presentation/profissionais.controller
       ],
     },
   ],
-  exports: [ProfissionaisDaBarbearia],
+  exports: [ProfissionaisDaBarbearia, AgendaDosProfissionais],
 })
 export class ProfissionaisModule {}

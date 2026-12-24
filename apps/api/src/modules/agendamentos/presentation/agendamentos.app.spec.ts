@@ -919,7 +919,6 @@ describe('agendamentos: HTTP (app, sem Docker)', () => {
     });
 
     it.each([
-      ['sem data', `?servicoIds=${SERVICO_CORTE}&profissionalId=qualquer`, 'data'],
       [
         'data impossível',
         `?data=2027-02-30&servicoIds=${SERVICO_CORTE}&profissionalId=qualquer`,
@@ -946,6 +945,27 @@ describe('agendamentos: HTTP (app, sem Docker)', () => {
       const r = await consultar(TOKEN.admin, consulta);
       expect(r.status).toBe(400);
       expect((r.body as { erros: { campo: string }[] }).erros.map((e) => e.campo)).toContain(campo);
+    });
+
+    it('sem `data`, consulta o dia de hoje no fuso da barbearia', async () => {
+      for (const token of [TOKEN.admin, TOKEN.cliente]) {
+        const r = await consultar(
+          token,
+          `?servicoIds=${SERVICO_CORTE}&profissionalId=${PROFISSIONAL_1}`,
+        );
+        expect(r.status).toBe(200);
+        expect(r.body).toMatchObject({ data: '2027-01-05', fuso: 'America/Sao_Paulo' });
+      }
+    });
+
+    it('422 da consulta diz o campo: serviço e profissional', async () => {
+      const campos = async (consulta: string): Promise<string[]> => {
+        const r = await consultar(TOKEN.admin, consulta);
+        expect(r.status).toBe(422);
+        return (r.body as { erros: { campo: string }[] }).erros.map((e) => e.campo);
+      };
+      expect(await campos(base.replace(SERVICO_CORTE, INEXISTENTE))).toEqual(['servicoIds']);
+      expect(await campos(base.replace(PROFISSIONAL_1, INEXISTENTE))).toEqual(['profissionalId']);
     });
 
     it('422 para data passada, janela do cliente e serviço inexistente; 404 e 403 ao desconsiderar', async () => {

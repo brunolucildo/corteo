@@ -26,7 +26,7 @@ type AssuntoAuditoria =
     }
   | {
       grupo: 'agendamentos';
-      acao: 'agendamento.criado' | 'agendamento.cancelado';
+      acao: 'agendamento.criado' | 'agendamento.cancelado' | 'agendamento.alterado';
       alvo: { tipo: 'agendamento'; id: string };
     };
 

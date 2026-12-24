@@ -206,8 +206,8 @@ Premissas não confirmadas até a aceitação do ADR 0033. Migrations `0014` e `
 
 | Tabela | Conteúdo | Papel da aplicação |
 | --- | --- | --- |
-| `agendamento` | `cliente_id`, `profissional_id`, `inicio`, `fim` (`timestamptz`), `status`, `origem` (`administrador` ou `cliente`), `observacoes`, `motivo_cancelamento`, `criado_por_conta_id`, `chave_idempotencia`, `resumo_pedido`, `criado_em`, `atualizado_em` | `SELECT`, `INSERT`, `UPDATE` só de `status`, `motivo_cancelamento` e `atualizado_em` |
-| `agendamento_item` | serviço, posição e a cópia do momento: nome, preço em centavos, duração e tempo adicional | `SELECT`, `INSERT` |
+| `agendamento` | `cliente_id`, `profissional_id`, `inicio`, `fim` (`timestamptz`), `status`, `origem` (`administrador` ou `cliente`), `observacoes`, `motivo_cancelamento`, `criado_por_conta_id`, `chave_idempotencia`, `resumo_pedido`, `criado_em`, `atualizado_em` | `SELECT`, `INSERT`, `UPDATE` só de `status`, `motivo_cancelamento`, `atualizado_em`, `profissional_id`, `inicio`, `fim` e `observacoes` (os quatro últimos pela migration `0017`) |
+| `agendamento_item` | serviço, posição e a cópia do momento: nome, preço em centavos, duração e tempo adicional | `SELECT`, `INSERT`, `DELETE` (`0017`; sem `UPDATE`) |
 | `agendamento_historico_status` | situação anterior e nova, conta e papel do ator, instante | `SELECT`, `INSERT` |
 | `evento_dominio` | `tipo`, `agregado_id`, `dados` (`jsonb`), `ocorrido_em` | `SELECT`, `INSERT` |
 
@@ -215,7 +215,8 @@ Premissas não confirmadas até a aceitação do ADR 0033. Migrations `0014` e `
 - **`CHECK`:** `inicio < fim`, seis situações, origem, observações até 300, motivo até 200 e só com `cancelado`, chave e resumo juntos, valores não negativos.
 - **Idempotência:** único parcial `(tenant_id, criado_por_conta_id, chave_idempotencia)`; a chave fica enquanto o agendamento existir.
 - **Concorrência:** travas na ordem agendamento, profissionais (por id), serviços e cliente (ADR 0033).
-- **Evento:** `dados` tem só `agendamentoId`, `clienteId`, `profissionalId`, `inicio`, `fim`, `atorContaId` e `atorPapel`. O controle de consumo chega na spec 0020.
+- **Evento:** `dados` tem só `agendamentoId`, `clienteId`, `profissionalId`, `inicio`, `fim`, `atorContaId` e `atorPapel`. O controle de consumo chega na spec 0020. `AgendamentoAlterado` (spec 0014) acrescenta `anterior` (`profissionalId`, `inicio`, `fim`), `mudouHorario` (o início mudou) e `mudouProfissional`.
+- **Edição (spec 0014):** trava o agendamento, os profissionais atual e novo (por id) e os serviços novos; o item removido é apagado e o novo entra com posição após a maior. Nada vai para o histórico, que é só de situação.
 - **Horários disponíveis (spec 0012):** sem tabela nem índice novos. `ocupacoes` lê por lista de profissionais, com `inicio` limitado dos dois lados, sobre `agendamento_profissional_idx`. Medido com PostgreSQL real, 20 profissionais e passo de 1 minuto: 21 a 23 ms e 13 consultas; o plano de `ocupacoes` depende das estatísticas da tabela (conferido com `analyze`).
 
 ## Decisões e premissas

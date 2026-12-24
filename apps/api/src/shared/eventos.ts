@@ -37,14 +37,17 @@ export interface AgendamentoCancelado extends EventoDominio, DadosDeEventoDeAgen
   nome: 'AgendamentoCancelado';
 }
 
-export type EventoDeAgendamento = AgendamentoCriado | AgendamentoCancelado;
-
-/** Mudou de horário ou de profissional. Sem produtor até as specs 0014 e 0017. */
+/** Qualquer edição gravada (spec 0014; a 0017 também publica). */
 export interface AgendamentoAlterado extends EventoDominio, DadosDeEventoDeAgendamento {
   nome: 'AgendamentoAlterado';
   /** Como era, para avisar o profissional e as datas antigas. */
   anterior: { profissionalId: string; inicio: string; fim: string };
+  /** O início mudou (R16). */
+  mudouHorario: boolean;
+  mudouProfissional: boolean;
 }
+
+export type EventoDeAgendamento = AgendamentoCriado | AgendamentoCancelado | AgendamentoAlterado;
 
 /** Sem produtor até a spec 0019. */
 export interface AgendamentoStatusAlterado extends EventoDominio, DadosDeEventoDeAgendamento {

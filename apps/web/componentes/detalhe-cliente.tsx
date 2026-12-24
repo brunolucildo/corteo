@@ -15,6 +15,7 @@ import {
 } from './dados-cliente';
 import { Carregando, ErroDeCarga } from './estados-carga';
 import { GuardaAdministrador, useRevalidarVinculo } from './guarda-administrador';
+import { HistoricoAgendamentos } from './historico-agendamentos';
 import { mensagemDaLinha } from './mensagem-erro';
 import { useCarga } from './usar-carga';
 
@@ -110,6 +111,11 @@ function Conteudo({ barbearia, id }: { barbearia: Vinculo; id: string }) {
           </p>
         )}
       </div>
+      <HistoricoAgendamentos
+        barbeariaId={barbeariaId}
+        filtro={{ clienteId: id }}
+        aoProibir={revalidar}
+      />
       <p>
         <Link href="/area/clientes">Voltar para Clientes</Link>
       </p>

@@ -39,3 +39,5 @@ O modelo está em `.docs/RULES.md`, seção 5. Crie ADR quando a decisão mudar 
 | 0033 | Agendamentos: restrição de exclusão, ordem das travas, idempotência, tabela de eventos e 400 x 422 | proposto |
 | 0034 | Horários disponíveis: grade de inícios, janela do cliente, "qualquer profissional" e leituras em lote | proposto |
 | 0035 | Tempo real: SSE sobre `fetch`, filtro único, revogação por revalidação e instância única | proposto |
+| 0036 | Edição de agendamento: privilégios, revalidação por mudança e porta de afetados | proposto |
+| 0037 | Agendamento no app: `data` opcional, campo nos 422, chave de idempotência e rotas do fluxo | proposto |

@@ -120,6 +120,13 @@
       "when": 1798055853903,
       "tag": "0016_servico_intervalo_inicio",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1798063623252,
+      "tag": "0017_edicao_agendamento",
+      "breakpoints": true
     }
   ]
 }

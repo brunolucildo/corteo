@@ -74,6 +74,9 @@ export function TelaInicio() {
           {selecionada.papel === 'administrador' ? (
             <Texto>Para administrar a barbearia, use a versão web do Corteo.</Texto>
           ) : null}
+          {selecionada.papel === 'cliente' ? (
+            <Botao rotulo="Agendar horário" aoTocar={() => roteador.push('/agendar')} />
+          ) : null}
           {falhou ? (
             <>
               <Alerta>Não foi possível confirmar seu acesso.</Alerta>

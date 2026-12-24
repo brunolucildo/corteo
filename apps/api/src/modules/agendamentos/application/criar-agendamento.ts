@@ -25,7 +25,13 @@ import {
 } from '../domain/erros.js';
 import { conferirInicio, type EscolherProfissional } from './escolher-profissional.js';
 import { eventoDeAgendamento } from './eventos.js';
-import { CHAVE_REUTILIZADA, FORA_DO_HORARIO, INDISPONIVEL, NAO_EXECUTA } from './mensagens.js';
+import {
+  CHAVE_REUTILIZADA,
+  FORA_DO_HORARIO,
+  INDISPONIVEL,
+  NAO_EXECUTA,
+  noCampo,
+} from './mensagens.js';
 import type { Agendamento, RepositorioAgendamento } from './portas.js';
 import type { AgendamentoDetalhado, VisaoDeAgendamentos } from './visao.js';
 
@@ -210,7 +216,7 @@ export class CriarAgendamento {
   ): Promise<string> {
     if (papel === 'administrador') return clienteId!;
     const proprio = await this.clientes.idDaConta(tx, barbeariaId, contaId);
-    if (proprio === undefined) throw new RegraVioladaError(INDISPONIVEL);
+    if (proprio === undefined) throw new RegraVioladaError(...noCampo('clienteId', INDISPONIVEL));
     if (clienteId !== undefined && clienteId !== proprio) throw new AgendamentoNaoPermitidoError();
     return proprio;
   }
@@ -244,20 +250,23 @@ export class CriarAgendamento {
     const clienteAtivo = await this.clientes.travarAtivo(tx, barbeariaId, clienteId);
     const porId = new Map(ativos.map((servico) => [servico.id, servico]));
     const escolhidos = servicoIds.flatMap((id) => porId.get(id) ?? []);
-    if (!clienteAtivo || escolhidos.length !== servicoIds.length) {
-      throw new RegraVioladaError(INDISPONIVEL);
+    if (!clienteAtivo) throw new RegraVioladaError(...noCampo('clienteId', INDISPONIVEL));
+    if (escolhidos.length !== servicoIds.length) {
+      throw new RegraVioladaError(...noCampo('servicoIds', INDISPONIVEL));
     }
-    if (!profissional?.ativo) throw new ProfissionalIndisponivelError(INDISPONIVEL);
+    if (!profissional?.ativo) {
+      throw new ProfissionalIndisponivelError(...noCampo('profissionalId', INDISPONIVEL));
+    }
 
     // Depois das travas: a espera por elas não pode deixar passar um horário que já venceu.
     const agora = this.relogio.agora();
     conferirInicio(inicio, agora, papel);
     if (!(await this.profissionais.executaTodos(tx, barbeariaId, profissionalId, servicoIds))) {
-      throw new ProfissionalIndisponivelError(NAO_EXECUTA);
+      throw new ProfissionalIndisponivelError(...noCampo('profissionalId', NAO_EXECUTA));
     }
     const fim = calcularFim(inicio, escolhidos);
     if (!(await this.profissionais.estaDisponivel(tx, barbeariaId, profissionalId, inicio, fim))) {
-      throw new ProfissionalIndisponivelError(FORA_DO_HORARIO);
+      throw new ProfissionalIndisponivelError(...noCampo('inicio', FORA_DO_HORARIO));
     }
 
     return this.agendamentos.inserir(tx, barbeariaId, {
