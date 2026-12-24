@@ -120,6 +120,16 @@ Web (spec 0003, sem Tailwind nem shadcn por ora): telas de cadastro, entrar, ár
 - **Ao vivo:** reconsulta silenciosa; falha mantém a grade com aviso de desatualizada e o botão "Atualizar".
 - **Histórico** de agendamentos, paginado, no detalhe do cliente e na edição do profissional; aviso dos agendamentos cobertos por folga, férias, ausência ou bloqueio (agenda e horários).
 
+**Agendamento no app (spec 0015, premissas não confirmadas):**
+
+- **Entrada:** "Agendar horário" no início, só para cliente. Passos em `app/agendar/`: serviços (por categoria, `checkbox`), profissional (`radio`, com "Qualquer profissional"), dia e horário (8 dias em botões de opção, horários no fuso da barbearia, indicado na tela), resumo e confirmação. Sem abas e sem foto.
+- **Navegação:** cada passo tem "Voltar" e mantém as escolhas; "Continuar" fica ativo e explica o que falta. Criado o agendamento, os passos saem da pilha.
+- **Opções:** seleção por marca e contorno na cor do texto, não só por cor; a marca não cresce com a fonte.
+- **Estados:** carregando, vazio, erro com "Tentar novamente", lista desatualizada com "Atualizar", recusa com o passo que a resolve e envio sem resposta ("não será criado em dobro").
+- **Observações:** contador de 300 e "Não informe dados de saúde.".
+
+Verificado no emulador Android (evidência no plano 0015): tema escuro, fonte 2,0, tela 360×640 e teclado sobre as observações. Não verificados: TalkBack (só a árvore de acessibilidade) e iOS.
+
 Demais telas do app: nada implementado.
 
 ## Decisões e premissas

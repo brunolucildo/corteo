@@ -187,11 +187,11 @@ Todas exigem `Authorization: Bearer` e `X-Barbearia` e respondem `Cache-Control:
 
 `GET /v1/agendamentos/horarios-disponiveis`, `operationId` `consultarHorariosDisponiveis`, `Cache-Control: no-store`, sem efeito colateral.
 
-- **Parâmetros:** `data` (`AAAA-MM-DD`, local da barbearia); `servicoIds` (1 a 20 UUIDs separados por vírgula; parâmetro repetido é `400`); `profissionalId` (UUID ou `qualquer`); `desconsiderarAgendamentoId` (opcional, para editar ou reagendar).
+- **Parâmetros:** `data` (`AAAA-MM-DD`, local da barbearia; opcional desde a spec 0015: sem ela, hoje no fuso, e a resposta diz qual); `servicoIds` (1 a 20 UUIDs separados por vírgula; parâmetro repetido é `400`); `profissionalId` (UUID ou `qualquer`); `desconsiderarAgendamentoId` (opcional, para editar ou reagendar).
 - **Resposta:** `{ data, fuso, inicios: [{ inicio, hora }], proximoDiaDisponivel }`, com `inicio` em UTC e `hora` em `HH:MM` da barbearia. `proximoDiaDisponivel` só vem quando a data não tem inícios: cliente, até hoje+7; administrador e barbeiro, nos 7 dias seguintes; senão `null`. A resposta não traz cliente, agendamento, causa da indisponibilidade nem quem está livre.
 - **Grade:** passos do maior `intervaloInicioMinutos` dos serviços a partir do começo de cada faixa da jornada; o período ocupado é a soma das durações mais o maior tempo adicional.
 - **Por papel:** o cliente vê só a janela de 1 h a 7 dias (data além de hoje+7 é `422`) e só desconsidera um agendamento seu (alheio `403`); o barbeiro não usa `desconsiderarAgendamentoId` (`403`); o administrador desconsidera qualquer um. Agendamento inexistente ou de outra barbearia: `404`.
-- **Erros:** `400` pedido malformado; `422` data passada ou fora da janela, cliente sem cadastro ou inativo, serviço ou profissional inativo ou inexistente, profissional que não executa o serviço. "Qualquer" sem ninguém que execute tudo responde `200` com lista vazia.
+- **Erros:** `400` pedido malformado; `422` data passada ou fora da janela, cliente sem cadastro ou inativo, serviço ou profissional inativo ou inexistente, profissional que não executa o serviço. Desde a spec 0015 (ADR 0037 `proposto`), o `422` traz `erros` com o campo: `data`, `clienteId` (também na criação sem cadastro), `servicoIds` ou `profissionalId`. "Qualquer" sem ninguém que execute tudo responde `200` com lista vazia.
 
 ### Erros das rotas de autenticação (spec 0003)
 

@@ -169,7 +169,12 @@ export class AgendamentosController {
   @Papeis('administrador', 'barbeiro', 'cliente')
   @Get('horarios-disponiveis')
   @Rota('consultarHorariosDisponiveis', 'Inícios livres de um dia')
-  @ApiQuery({ name: 'data', required: true, type: String, description: 'AAAA-MM-DD.' })
+  @ApiQuery({
+    name: 'data',
+    required: false,
+    type: String,
+    description: 'AAAA-MM-DD; padrão: hoje no fuso da barbearia.',
+  })
   @ApiQuery({
     name: 'servicoIds',
     required: true,

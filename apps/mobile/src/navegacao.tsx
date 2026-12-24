@@ -12,6 +12,7 @@ export function Navegacao() {
         <Stack.Screen name="index" />
         <Stack.Screen name="barbearias" />
         <Stack.Screen name="codigo" />
+        <Stack.Screen name="agendar" />
       </Stack.Protected>
       <Stack.Protected guard={estado === 'anonima'}>
         <Stack.Screen name="entrar" />

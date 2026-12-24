@@ -94,6 +94,7 @@ Ordem obrigatória: `db:up` → `db:papeis` → `db:migrate`. Um `.env` criado a
 - [ ] Tema claro e escuro; estados vazio, carregando e erro.
 - [ ] Permissão e recebimento de notificação push (Fase 2 em diante).
 - [ ] Roteiro específico da spec, no plano (0010: `.plans/0010-app-esqueleto-login-plan.md` §6). **Ainda não executado; iOS não verificado (sem macOS).**
+- [ ] Agendamento pelo cliente (0015): roteiro do plano executado no emulador Android (TalkBack e iOS não verificados; evidência no plano).
 - [ ] Tempo real (0013): stream em partes, ao vivo, rede cortada e devolvida, segundo plano executados no emulador Android; retorno do segundo plano, reinício da API e iOS pendentes (evidência no plano).
 
 **API**

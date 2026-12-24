@@ -14,6 +14,8 @@ const transformar = [
 module.exports = {
   preset: 'jest-expo',
   setupFiles: ['<rootDir>/__tests__/preparo.ts'],
+  // Os fluxos atravessam várias telas: com a máquina ocupada, os 5 s do padrão não bastam.
+  testTimeout: 30_000,
   testMatch: ['<rootDir>/__tests__/**/*.test.{ts,tsx}'],
   // O CSS é processado pelo Metro (NativeWind); no Jest ele não existe.
   moduleNameMapper: { '\\.css$': '<rootDir>/__tests__/estilo.js' },

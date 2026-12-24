@@ -1,13 +1,13 @@
 # Plano — Agendamento pelo cliente no app
 
-- **Status:** pronto para implementar
+- **Status:** implementado (aguarda PR e revisão)
 - **Slug:** app-agendar-cliente
 - **Spec:** `.specs/0015-app-agendar-cliente.md`
 - **Data:** 2026-12-22
 - **Fase:** 2 — Agendamentos
-- **Branch sugerida:** feat/0015-app-agendar-cliente
+- **Branch:** feat/0015-app-agendar-cliente
 - **Depende de (planos):** 0010-app-esqueleto-login-plan, 0012-agendamentos-disponibilidade-plan, 0013-agendamentos-tempo-real-plan (e 0011 por transitividade; 0006/0007 para serviços e profissionais)
-- **Bloqueios herdados da spec:** nenhuma pergunta bloqueante na spec. Bloqueios do plano: gates A DEFINIR (0001); validação do Advisor pendente.
+- **Bloqueios:** nenhum. O Advisor validou o plano ("Reconciliação com o Advisor").
 
 ## Reconciliação com o Advisor (2026-12-23)
 **Prevalece** sobre as seções seguintes (rotas, caminhos, fatias, riscos e perguntas antigas).
@@ -121,6 +121,26 @@ iOS: registrar como não verificado; o critério "Android e iOS" da §6 da spec 
 - Contraste baixo de `borda` (pendência conhecida): nas opções, usar contorno na cor de texto, como em `Aceite`.
 - Commits e PR **sem atribuição de IA** (RULES §2.3), mesmo que a ferramenta sugira.
 
+## Evidência — 0015 (2026-12-23)
+- **Ambiente:** local; Windows 11; AVD `Medium_Phone_API_37.0` (Android 17); Expo Go; dados fictícios criados pela CLI e pela API.
+- **Fatias 1 a 8:** feitas. A "Fatias de implementação" antiga, abaixo, é substituída pela §7.
+
+| Item do §8 | Resultado |
+| --- | --- |
+| 1. Fluxo completo e `/area/agenda` | passou: o agendamento aparece na agenda web (Chromium sobre `next dev`) |
+| 2. Aparelho em outro fuso | passou: em `Asia/Tokyo`, mesmos dias e horas de `America/Sao_Paulo` |
+| 3. Horário ocupado com a lista aberta | passou: o horário saiu, a escolha foi limpa com aviso. A ocupação foi um bloqueio pela API administrativa, não pelo clique na web |
+| 4. Modo avião antes da confirmação | passou: aviso de dúvida; repetir criou um só |
+| 4. Falha durante a confirmação | passou com proxy de teste que entregou o `POST` à API (`201`) e cortou a resposta: a repetição, com a mesma chave, devolveu o mesmo agendamento. Modo avião no meio do envio não foi feito. Com o banco travado (`503` em 2 s), o aviso também apareceu |
+| 5. Voltar do Android | passou em cada passo e após o sucesso (vai ao início) |
+| 6. Tema escuro, fonte 2,0, 360×640, teclado | passou depois de uma correção: a marca de opção era cortada com fonte 2,0 |
+| 6. TalkBack | **não verificado** (só a árvore de acessibilidade, com rótulos e estado marcado) |
+| 7. `adb logcat` | passou: sem e-mail, nome, observação ou token do app (as ocorrências são do `adb shell input` do próprio teste) |
+
+Correções da revisão (mesma data), com o teste vermelho antes (`__tests__/agendar-revisao.test.tsx`): chave por conteúdo, trava de envio no fluxo, recados, virada do dia, respostas atrasadas, recusa que invalida a lista e acessibilidade. No emulador, com nomes longos e fonte 2,0: serviço e profissional quebram linha, sem corte, e a tela de sucesso e a marca `✓` foram vistas. Voltar durante o envio (resposta atrasada em 8,5 s por proxy): o horário continuou escolhido, o resumo reaberto mostrou o botão ocupado, houve um só `POST` e a tela de sucesso apareceu. Com atraso de 25 s o app desistiu aos 10 s e avisou a dúvida.
+
+Extra: retorno do segundo plano manteve passo e escolha. **iOS não verificado** (sem macOS): o critério "Android e iOS" da spec §6 fica parcial.
+
 ## Contexto
 O app tem login e escolha de barbearia (0010), e a API já oferece horários (0012) e criação com idempotência (0011). Falta o primeiro fluxo de negócio do cliente: escolher serviços, profissional, data e horário, ver o resumo e confirmar. A validação final é do servidor; a tela trata o conflito com clareza.
 
@@ -180,13 +200,13 @@ API própria e SSE da 0013 (cliente de `packages/`). Chave de idempotência gera
 ## Fatias de implementação
 | # | Fatia | Requisitos | Testes | Status |
 | - | ----- | ---------- | ------ | ------ |
-| 1 | Caminho mais fino: um serviço → "qualquer profissional" → primeiro horário do dia → confirmar → sucesso mostrando o profissional atribuído | R1, R5, R9 | Componente: fluxo feliz com API simulada (cliente gerado mockado); cliente desativado vê a mensagem e nada é criado; validação manual contra a API local (Android) | pendente |
-| 2 | Vários serviços e escolha de profissional | R1, R2 | Componente: nenhum selecionado não avança; dois serviços mostram só profissionais que executam os dois + "qualquer"; estados vazios | pendente |
-| 3 | Data (≤ 7 dias), horários no fuso da barbearia e estado vazio com próximo dia | R3, R10 | Componente: dia além de 7 não selecionável; fuso do aparelho diferente exibe fuso da barbearia; dia sem horários mostra a sugestão da API | pendente |
-| 4 | Resumo e observações | R4, R8 | Componente: soma de duração e preço coincide; observações > 300 recusadas com mensagem | pendente |
-| 5 | Conflito, idempotência e retry de rede | R6, R5 | Componente: 409 mostra "esse horário acabou de ser ocupado", recarrega e mantém escolhas; repetir a confirmação reutiliza a chave (uma só criação); botão bloqueado no envio | pendente |
-| 6 | Ao vivo | R7 | Componente: evento do SSE remove horário da lista; reconexão reconsulta | pendente |
-| 7 | Tema, acessibilidade, logs e fechamento | R10, R11 | Componente: rótulos e tema escuro; log sem PII; checklist manual de `QA.md` §5 em Android e iOS (quando possível); conferência de ponta a ponta: o agendamento aparece na agenda administrativa (0014) | pendente |
+| 1 | Caminho mais fino: um serviço → "qualquer profissional" → primeiro horário do dia → confirmar → sucesso mostrando o profissional atribuído | R1, R5, R9 | Componente: fluxo feliz com API simulada (cliente gerado mockado); cliente desativado vê a mensagem e nada é criado; validação manual contra a API local (Android) | concluída |
+| 2 | Vários serviços e escolha de profissional | R1, R2 | Componente: nenhum selecionado não avança; dois serviços mostram só profissionais que executam os dois + "qualquer"; estados vazios | concluída |
+| 3 | Data (≤ 7 dias), horários no fuso da barbearia e estado vazio com próximo dia | R3, R10 | Componente: dia além de 7 não selecionável; fuso do aparelho diferente exibe fuso da barbearia; dia sem horários mostra a sugestão da API | concluída |
+| 4 | Resumo e observações | R4, R8 | Componente: soma de duração e preço coincide; observações > 300 recusadas com mensagem | concluída |
+| 5 | Conflito, idempotência e retry de rede | R6, R5 | Componente: 409 mostra "esse horário acabou de ser ocupado", recarrega e mantém escolhas; repetir a confirmação reutiliza a chave (uma só criação); botão bloqueado no envio | concluída |
+| 6 | Ao vivo | R7 | Componente: evento do SSE remove horário da lista; reconexão reconsulta | concluída |
+| 7 | Tema, acessibilidade, logs e fechamento | R10, R11 | Componente: rótulos e tema escuro; log sem PII; checklist manual de `QA.md` §5 em Android e iOS (quando possível); conferência de ponta a ponta: o agendamento aparece na agenda administrativa (0014) | concluída |
 
 ## Arquivos previstos
 - `apps/mobile/app/(cliente)/agendar/` — telas dos passos (estrutura final conforme o ADR do mobile da 0010)
@@ -208,17 +228,22 @@ API própria e SSE da 0013 (cliente de `packages/`). Chave de idempotência gera
 - Rollback: reverter o PR; é só código do app (a API não muda aqui).
 
 ## Critério de pronto
-- [ ] R1–R11 e os 5 critérios da §6 verificados.
-- [ ] Suíte de componente passando; gates de `QA.md` §3 passando (comandos A DEFINIR na 0001).
-- [ ] Checklist manual do mobile executado e evidência registrada (sem dados pessoais).
-- [ ] Nenhum PII em log do app.
-- [ ] Docs: `DESIGN.md` se criar padrão novo; sem ADR novo salvo decisão de navegação/biblioteca.
+- [ ] R1–R11 e os 5 critérios da §6 verificados — parcial: verificados em teste de componente e no Android; **iOS não verificado**.
+- [x] Suíte de componente e gates passando.
+- [x] Checklist manual do mobile executado e evidência registrada (sem dados pessoais); TalkBack e iOS ficaram de fora.
+- [x] Nenhum PII em log do app (conferido no `adb logcat`).
+- [x] Docs: `DESIGN.md`, `DESIGN_SYSTEM.md`, `API.md`, `QA.md` e ADR 0037.
 
 ## Perguntas abertas
-| Pergunta | Impacto | Bloqueante? | Quem decide |
-| -------- | ------- | ----------- | ----------- |
-| Validação do plano pelo Advisor (Opus) pendente | liberar código | Sim (para implementar) | Bruno Lucildo / Advisor |
-| Comandos dos gates de `QA.md` "A DEFINIR" até a 0001 | gates | Sim (até a 0001) | Bruno Lucildo |
-| Nome do cabeçalho de idempotência (definido no plano da 0011/`API.md`) | contrato | Não | Bruno Lucildo |
-| Filtro por vários serviços na consulta de profissionais da 0007 | R2 | Não | Bruno Lucildo |
-| Foto do profissional na escolha | design | Não (sem foto por ora) | Bruno Lucildo |
+Nenhuma bloqueante. As perguntas anteriores (Advisor, gates, cabeçalho de idempotência e filtro da 0007) foram resolvidas na reconciliação.
+
+## Pendências
+| Pendência | Efeito | Quem decide |
+| --------- | ------ | ----------- |
+| iOS não verificado (sem macOS) | critério "Android e iOS" parcial | Bruno Lucildo |
+| TalkBack não verificado | só árvore de acessibilidade e rótulos em teste | Bruno Lucildo |
+| Sair do fluxo (ao início) ou fechar o app com envio no ar ou sem resposta perde chaves e trava | com "qualquer profissional", refazer pode duplicar (premissa P3) | Bruno Lucildo |
+| Envio sem resposta que criou o agendamento: ao voltar aos horários, o horário sai da lista e a escolha é limpa | a repetição com a mesma chave só é possível sem sair do resumo ou se o horário voltar a ser oferecido; o app manda conferir com a barbearia | Bruno Lucildo |
+| `409` recebido com o resumo já fechado não força nova consulta | a lista se atualiza pelo evento ao vivo ou ao voltar ao passo | Bruno Lucildo |
+| Marca `✓` do `Aceite` (cadastro) pode cortar com fonte grande, como a das opções cortava | não alterado nesta spec | Bruno Lucildo |
+| Foto do profissional na escolha | fora do escopo | Bruno Lucildo |

@@ -242,6 +242,38 @@ describe('agendamentos: disponibilidade e escolha do profissional (PostgreSQL re
       }
     });
 
+    it('sem data: hoje no fuso da barbearia, mesmo com o UTC já no dia seguinte', async () => {
+      const servico = await novoServico({ intervalo: 30 });
+      const prof = await novoProfissional([servico]);
+      // 2026-12-23 01:00 UTC ainda é dia 22 em São Paulo.
+      m.relogio.definir(new Date('2026-12-23T01:00:00.000Z'));
+      const sem = await consultar({ servicoIds: [servico], profissionalId: prof, data: undefined });
+      expect(sem.data).toBe('2026-12-22');
+      expect(sem.proximoDiaDisponivel).toBe('2026-12-23');
+    });
+
+    it('422 diz o campo da recusa, inclusive cliente sem cadastro ativo', async () => {
+      const servico = await novoServico({ intervalo: 30 });
+      const prof = await novoProfissional([servico]);
+      const inativo = await novoProfissional([servico], false);
+      const desativado = await novoServico({ ativo: false });
+      const conta = await criarConta(ambiente.poolAdmin, 'Sem cadastro');
+      await vincular(ambiente.poolAdmin, BARBEARIA_A, conta, 'cliente');
+      const filtro = { servicoIds: [servico], profissionalId: prof };
+      const campos = async (promessa: Promise<unknown>): Promise<string[]> => {
+        const erro = await capturarErro(promessa);
+        expect(erro).toBeInstanceOf(RegraVioladaError);
+        return (erro as RegraVioladaError).erros.map((e) => e.campo);
+      };
+      expect(await campos(consultar(filtro, 'cliente', conta))).toEqual(['clienteId']);
+      expect(await campos(consultar({ ...filtro, profissionalId: inativo }))).toEqual([
+        'profissionalId',
+      ]);
+      expect(await campos(consultar({ ...filtro, servicoIds: [desativado] }))).toEqual([
+        'servicoIds',
+      ]);
+    });
+
     it('desconsiderar: administrador e dono veem 10:15; não dono e barbeiro 403; inexistente 404', async () => {
       const servico = await novoServico({ intervalo: 15 });
       const prof = await novoProfissional([servico]);

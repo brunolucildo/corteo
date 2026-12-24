@@ -27,11 +27,12 @@ import {
   RegraVioladaError,
 } from '../domain/erros.js';
 import type { AgendaDoProfissional, LeituraDaAgenda } from './agenda.js';
-import { DATA_NO_PASSADO, INDISPONIVEL, NAO_EXECUTA } from './mensagens.js';
+import { DATA_NO_PASSADO, INDISPONIVEL, NAO_EXECUTA, noCampo } from './mensagens.js';
 import type { Agendamento, RepositorioAgendamento } from './portas.js';
 
 export interface FiltroDeHorarios {
-  data: string;
+  /** Ausente: hoje no fuso da barbearia. */
+  data?: string | undefined;
   servicoIds: string[];
   /** Um id ou "qualquer". */
   profissionalId: string;
@@ -78,12 +79,13 @@ export class ConsultarHorarios {
     papel,
     filtro,
   }: PedidoDeHorarios): Promise<HorariosDisponiveis> {
-    const { data, servicoIds, desconsiderarAgendamentoId: exceto } = filtro;
+    const { servicoIds, desconsiderarAgendamentoId: exceto } = filtro;
     return this.executor.comBarbearia(barbeariaId, async (tx) => {
       const atual = await this.conferirQuemPede(tx, barbeariaId, contaId, papel, exceto);
       const fuso = await this.fusos.executar(tx, barbeariaId);
       const agora = this.relogio.agora();
       const hoje = dataLocal(agora, fuso);
+      const data = filtro.data ?? hoje;
       if (data < hoje) throw recusaDeData(DATA_NO_PASSADO);
       const limiteDoCliente = somarDias(hoje, DIAS_DA_JANELA_DO_CLIENTE);
       const cliente = papel === 'cliente';
@@ -156,7 +158,7 @@ export class ConsultarHorarios {
     if (papel === 'cliente') {
       proprio = await this.clientes.idDaConta(tx, barbeariaId, contaId);
       if (proprio === undefined || !(await this.clientes.estaAtivo(tx, barbeariaId, proprio))) {
-        throw new RegraVioladaError(INDISPONIVEL);
+        throw new RegraVioladaError(...noCampo('clienteId', INDISPONIVEL));
       }
     }
     if (exceto === undefined) return undefined;
@@ -182,7 +184,9 @@ export class ConsultarHorarios {
     const novos = servicoIds.filter((id) => !copiados.has(id));
     const mantidos = servicoIds.filter((id) => copiados.has(id));
     const ativos = await this.servicos.lerParaConsulta(tx, barbeariaId, novos);
-    if (ativos.length !== novos.length) throw new RegraVioladaError(INDISPONIVEL);
+    if (ativos.length !== novos.length) {
+      throw new RegraVioladaError(...noCampo('servicoIds', INDISPONIVEL));
+    }
     if (mantidos.length === 0) return { servicos: ativos, novos };
     const cadastro = await this.servicos.lerParaConsulta(tx, barbeariaId, mantidos, {
       incluirInativos: true,
@@ -209,9 +213,11 @@ export class ConsultarHorarios {
       return this.profissionais.candidatos(tx, barbeariaId, servicoIds);
     }
     const profissional = await this.profissionais.consultar(tx, barbeariaId, profissionalId);
-    if (!profissional?.ativo) throw new RegraVioladaError(INDISPONIVEL);
+    if (!profissional?.ativo) {
+      throw new RegraVioladaError(...noCampo('profissionalId', INDISPONIVEL));
+    }
     if (!(await this.profissionais.executaTodos(tx, barbeariaId, profissionalId, exigidos))) {
-      throw new RegraVioladaError(NAO_EXECUTA);
+      throw new RegraVioladaError(...noCampo('profissionalId', NAO_EXECUTA));
     }
     return [profissionalId];
   }

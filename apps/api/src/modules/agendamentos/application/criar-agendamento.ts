@@ -216,7 +216,7 @@ export class CriarAgendamento {
   ): Promise<string> {
     if (papel === 'administrador') return clienteId!;
     const proprio = await this.clientes.idDaConta(tx, barbeariaId, contaId);
-    if (proprio === undefined) throw new RegraVioladaError(INDISPONIVEL);
+    if (proprio === undefined) throw new RegraVioladaError(...noCampo('clienteId', INDISPONIVEL));
     if (clienteId !== undefined && clienteId !== proprio) throw new AgendamentoNaoPermitidoError();
     return proprio;
   }
